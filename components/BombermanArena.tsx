@@ -14,10 +14,20 @@ import {
   ShieldAlert,
   Shuffle,
   Snowflake,
+  Square,
   Trophy,
   Zap,
 } from 'lucide-react';
 import { drawModernCourtBackground } from '../game/modernCourtRenderer';
+import {
+  blurActiveButton,
+  isP1FireCode,
+  isP2FireCode,
+  isTextInputFocused,
+  makeHoldButtonProps,
+  makeTapButtonProps,
+} from '../game/controlHelpers';
+import { getNanoSprite } from '../game/nanoBananaThemes';
 import { soundEngine } from '../game/soundEngine';
 import { useArcadeFullscreen } from '../game/useArcadeFullscreen';
 import {
@@ -460,11 +470,20 @@ export const BombermanArena: React.FC<BombermanArenaProps> = ({
     }
   }, []);
 
+  const stopGame = useCallback(() => {
+    soundEngine.stopMusic();
+    playStateRef.current = 'idle';
+    setPlayState('idle');
+    setWinnerSide(null);
+    setCallout(null);
+    setIgorBanner(null);
+    initRound();
+  }, [initRound]);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) return;
-      if (e.code === 'KeyF') {
+      if (isTextInputFocused(e.target)) return;
+      if (e.code === 'KeyF' && !keysRef.current.has('KeyW') && !keysRef.current.has('KeyA') && !keysRef.current.has('KeyS') && !keysRef.current.has('KeyD')) {
         e.preventDefault();
         toggleFullscreen();
         return;
@@ -481,17 +500,18 @@ export const BombermanArena: React.FC<BombermanArenaProps> = ({
         }
         return;
       }
-      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter', 'NumpadEnter'].includes(e.code)) {
         e.preventDefault();
+        blurActiveButton();
       }
       keysRef.current.add(e.code);
 
-      if (playStateRef.current === 'playing') {
-        if (e.code === 'Space') {
+      if (playStateRef.current === 'playing' && !e.repeat) {
+        if (isP1FireCode(e.code)) {
           const p1 = bombersRef.current[0];
           if (p1) placeBomb(p1);
         }
-        if ((e.code === 'Enter' || e.code === 'ShiftRight') && mode === 'local2p') {
+        if (isP2FireCode(e.code) && mode === 'local2p') {
           const p2 = bombersRef.current.find((b) => b.id === 'p2');
           if (p2) placeBomb(p2);
         }
@@ -499,16 +519,24 @@ export const BombermanArena: React.FC<BombermanArenaProps> = ({
         if (e.code === 'Digit2') triggerPlayerTrick(2);
         if (e.code === 'Digit3') triggerPlayerTrick(3);
         if (e.code === 'Digit4') triggerPlayerTrick(4);
-      } else if (playStateRef.current === 'idle' && e.code === 'Space') {
+      } else if (playStateRef.current === 'idle' && (e.code === 'Space' || e.code === 'Enter')) {
         startGame();
       }
     };
     const onKeyUp = (e: KeyboardEvent) => keysRef.current.delete(e.code);
+    const clearKeys = () => keysRef.current.clear();
+    const onVisibility = () => {
+      if (document.hidden) keysRef.current.clear();
+    };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', clearKeys);
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', clearKeys);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [mode, togglePause, toggleFullscreen, exitFullscreen, isFullscreenRef, placeBomb, triggerPlayerTrick, startGame]);
 
@@ -783,18 +811,27 @@ export const BombermanArena: React.FC<BombermanArenaProps> = ({
         const pulse = 1 + Math.sin(nowPerf * 0.018) * 0.14;
         ctx.save();
         if (bm.isDecoy) ctx.globalAlpha = 0.55;
-        ctx.fillStyle = bm.isDecoy ? '#C084FC' : '#0F172A';
-        ctx.strokeStyle = bm.owner === 'p1' ? '#F59E0B' : '#F43F5E';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(cx, cy, 16 * pulse, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        // Sparking fuse
-        ctx.fillStyle = '#FEF08A';
-        ctx.beginPath();
-        ctx.arc(cx + 8, cy - 12, 4, 0, Math.PI * 2);
-        ctx.fill();
+        const orbImg = theme === 'nano' ? getNanoSprite('orb') : null;
+        if (orbImg) {
+          ctx.translate(cx, cy);
+          ctx.rotate(nowPerf * 0.005);
+          ctx.globalCompositeOperation = 'screen';
+          const sz = 42 * pulse;
+          ctx.drawImage(orbImg, -sz / 2, -sz / 2, sz, sz);
+        } else {
+          ctx.fillStyle = bm.isDecoy ? '#C084FC' : '#0F172A';
+          ctx.strokeStyle = bm.owner === 'p1' ? '#F59E0B' : '#F43F5E';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 16 * pulse, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          // Sparking fuse
+          ctx.fillStyle = '#FEF08A';
+          ctx.beginPath();
+          ctx.arc(cx + 8, cy - 12, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       }
 
@@ -827,7 +864,7 @@ export const BombermanArena: React.FC<BombermanArenaProps> = ({
 
         ctx.save();
         ctx.fillStyle = bodyCol;
-        if (theme === 'modern' || isIgorMode) {
+        if (theme !== 'atari' || isIgorMode) {
           ctx.shadowColor = bodyCol;
           ctx.shadowBlur = 14;
         }
@@ -928,10 +965,16 @@ export const BombermanArena: React.FC<BombermanArenaProps> = ({
                 </button>
               )}
               {(playState === 'playing' || playState === 'paused') && (
-                <button type="button" onClick={togglePause} className="px-3 py-1.5 rounded-lg border border-white/20 hover:border-amber-400 text-slate-100 flex items-center gap-1.5 font-sans font-semibold whitespace-nowrap cursor-pointer">
-                  {playState === 'paused' ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
-                  {playState === 'paused' ? 'Продолжить' : 'Пауза'}
-                </button>
+                <>
+                  <button type="button" onClick={togglePause} className="px-3 py-1.5 rounded-lg border border-white/20 hover:border-amber-400 text-slate-100 flex items-center gap-1.5 font-sans font-semibold whitespace-nowrap cursor-pointer">
+                    {playState === 'paused' ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+                    {playState === 'paused' ? 'Продолжить' : 'Пауза'}
+                  </button>
+                  <button type="button" onClick={stopGame} className="px-3 py-1.5 rounded-lg border border-rose-500/45 bg-rose-950/35 hover:bg-rose-900/50 text-rose-200 flex items-center gap-1.5 font-sans font-semibold whitespace-nowrap cursor-pointer" title="Остановить игру">
+                    <Square className="w-3 h-3 fill-current" />
+                    Стоп
+                  </button>
+                </>
               )}
               <button type="button" onClick={toggleFullscreen} className="px-3 py-1.5 rounded-lg border border-white/20 bg-white/5 hover:bg-white/10 text-slate-100 flex items-center gap-1.5 font-sans font-semibold whitespace-nowrap cursor-pointer" title="Во весь экран (клавиша F)">
                 {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
@@ -1063,28 +1106,30 @@ export const BombermanArena: React.FC<BombermanArenaProps> = ({
           )}
 
           <div className={`text-xs shrink-0 ${mutedText}`}>
-            Управление: WASD / Стрелки · Бомба: Пробел (Игрок 2: Enter) · Полный экран: F · Пауза: P · Мьют: M
+            {mode === 'local2p'
+              ? 'Игрок 1: W A S D + Пробел / E / Левый Shift · Игрок 2: ↑ ↓ ← → + Enter / Правый Shift / Numpad 0 · Пауза: P'
+              : 'Управление: WASD / Стрелки · Бомба: Пробел / E · Полный экран: F · Пауза: P · Мьют: M'}
           </div>
         </div>
       </div>
 
       {/* Mobile Touch Pad */}
-      <div className="md:hidden flex items-center justify-between gap-4 max-w-sm mx-auto select-none">
+      <div className="md:hidden flex items-center justify-between gap-4 max-w-sm mx-auto select-none touch-none">
         <div className="grid grid-cols-3 gap-1.5">
           <div />
-          <button type="button" onPointerDown={() => holdKey('KeyW', true)} onPointerUp={() => holdKey('KeyW', false)} onPointerLeave={() => holdKey('KeyW', false)} className="w-12 h-12 rounded-lg border border-white/20 bg-white/5 flex items-center justify-center"><ArrowUp className="w-5 h-5" /></button>
+          <button type="button" {...makeHoldButtonProps((p) => holdKey('KeyW', p))} className="w-12 h-12 rounded-lg border border-white/20 bg-white/5 active:bg-amber-500/30 flex items-center justify-center touch-none select-none"><ArrowUp className="w-5 h-5" /></button>
           <div />
-          <button type="button" onPointerDown={() => holdKey('KeyA', true)} onPointerUp={() => holdKey('KeyA', false)} onPointerLeave={() => holdKey('KeyA', false)} className="w-12 h-12 rounded-lg border border-white/20 bg-white/5 flex items-center justify-center"><ArrowLeft className="w-5 h-5" /></button>
-          <button type="button" onPointerDown={() => holdKey('KeyS', true)} onPointerUp={() => holdKey('KeyS', false)} onPointerLeave={() => holdKey('KeyS', false)} className="w-12 h-12 rounded-lg border border-white/20 bg-white/5 flex items-center justify-center"><ArrowDown className="w-5 h-5" /></button>
-          <button type="button" onPointerDown={() => holdKey('KeyD', true)} onPointerUp={() => holdKey('KeyD', false)} onPointerLeave={() => holdKey('KeyD', false)} className="w-12 h-12 rounded-lg border border-white/20 bg-white/5 flex items-center justify-center"><ArrowRight className="w-5 h-5" /></button>
+          <button type="button" {...makeHoldButtonProps((p) => holdKey('KeyA', p))} className="w-12 h-12 rounded-lg border border-white/20 bg-white/5 active:bg-amber-500/30 flex items-center justify-center touch-none select-none"><ArrowLeft className="w-5 h-5" /></button>
+          <button type="button" {...makeHoldButtonProps((p) => holdKey('KeyS', p))} className="w-12 h-12 rounded-lg border border-white/20 bg-white/5 active:bg-amber-500/30 flex items-center justify-center touch-none select-none"><ArrowDown className="w-5 h-5" /></button>
+          <button type="button" {...makeHoldButtonProps((p) => holdKey('KeyD', p))} className="w-12 h-12 rounded-lg border border-white/20 bg-white/5 active:bg-amber-500/30 flex items-center justify-center touch-none select-none"><ArrowRight className="w-5 h-5" /></button>
         </div>
         <button
           type="button"
-          onClick={() => {
+          {...makeTapButtonProps(() => {
             const p1 = bombersRef.current[0];
             if (p1 && playStateRef.current === 'playing') placeBomb(p1);
-          }}
-          className="h-16 px-6 rounded-xl bg-amber-500 text-[#14100b] font-bold text-sm active:scale-95"
+          })}
+          className="h-16 px-6 rounded-xl bg-amber-500 text-[#14100b] font-bold text-sm active:scale-95 touch-none select-none"
         >
           БОМБА
         </button>

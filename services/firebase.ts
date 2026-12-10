@@ -126,6 +126,9 @@ function clampInt(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, Math.round(val)));
 }
 
+export const DEFAULT_STARTING_TOKENS = 10000;
+export const DEFAULT_DESIRED_STAKE = 1000;
+
 // --- Player Presence & Profile (/players/{uid}) ---
 
 export async function upsertPlayerPresence(
@@ -133,7 +136,13 @@ export async function upsertPlayerPresence(
   callsign: string,
   status: 'lobby' | 'in_match',
   roomId = '',
-  statsDelta?: { win?: boolean; loss?: boolean; rally?: number }
+  statsDelta?: {
+    win?: boolean;
+    loss?: boolean;
+    rally?: number;
+    tokensDelta?: number;
+    desiredStake?: number;
+  }
 ): Promise<PlayerProfile> {
   const path = `players/${user.uid}`;
   const ref = doc(db, 'players', user.uid);
@@ -143,6 +152,11 @@ export async function upsertPlayerPresence(
   try {
     const snap = await getDoc(ref);
     if (!snap.exists()) {
+      const initialStake = clampInt(
+        statsDelta?.desiredStake ?? DEFAULT_DESIRED_STAKE,
+        0,
+        1000000
+      );
       const initial = {
         uid: user.uid,
         callsign: safeName,
@@ -152,6 +166,8 @@ export async function upsertPlayerPresence(
         wins: statsDelta?.win ? 1 : 0,
         losses: statsDelta?.loss ? 1 : 0,
         bestRally: clampInt(statsDelta?.rally || 0, 0, 9999),
+        tokens: DEFAULT_STARTING_TOKENS,
+        desiredStake: initialStake,
         lastSeenAt: serverTimestamp(),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -160,10 +176,19 @@ export async function upsertPlayerPresence(
       return { ...initial, lastSeenAt: null, createdAt: null, updatedAt: null };
     }
 
-    const prev = snap.data() as PlayerProfile;
+    const prev = snap.data() as Partial<PlayerProfile>;
+    const prevTokens = typeof prev.tokens === 'number' ? prev.tokens : DEFAULT_STARTING_TOKENS;
+    const prevStake = typeof prev.desiredStake === 'number' ? prev.desiredStake : DEFAULT_DESIRED_STAKE;
     const nextWins = clampInt((prev.wins || 0) + (statsDelta?.win ? 1 : 0), 0, 999999);
     const nextLosses = clampInt((prev.losses || 0) + (statsDelta?.loss ? 1 : 0), 0, 999999);
     const nextRally = clampInt(Math.max(prev.bestRally || 0, statsDelta?.rally || 0), 0, 9999);
+    const delta = statsDelta?.tokensDelta ?? 0;
+    const cappedDelta = Math.max(-prevTokens, Math.min(1000000, Math.round(delta)));
+    const nextTokens = clampInt(prevTokens + cappedDelta, 0, 99999999);
+    const nextStake =
+      statsDelta?.desiredStake !== undefined
+        ? clampInt(statsDelta.desiredStake, 0, 1000000)
+        : clampInt(prevStake, 0, 1000000);
 
     await updateDoc(ref, {
       callsign: safeName,
@@ -172,22 +197,92 @@ export async function upsertPlayerPresence(
       wins: nextWins,
       losses: nextLosses,
       bestRally: nextRally,
+      tokens: nextTokens,
+      desiredStake: nextStake,
       lastSeenAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
 
     return {
-      ...prev,
+      uid: user.uid,
       callsign: safeName,
+      isPublic: true,
       status,
       roomId: safeRoom,
       wins: nextWins,
       losses: nextLosses,
       bestRally: nextRally,
+      tokens: nextTokens,
+      desiredStake: nextStake,
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
+}
+
+export function subscribeMyPlayer(
+  uid: string,
+  onData: (profile: PlayerProfile | null) => void
+): () => void {
+  const path = `players/${uid}`;
+  return onSnapshot(
+    doc(db, 'players', uid),
+    (snap) => {
+      if (!snap.exists()) {
+        onData(null);
+        return;
+      }
+      const raw = snap.data() as Partial<PlayerProfile>;
+      onData({
+        uid: raw.uid || uid,
+        callsign: raw.callsign || 'PONG72',
+        isPublic: raw.isPublic ?? true,
+        status: raw.status === 'in_match' ? 'in_match' : 'lobby',
+        roomId: raw.roomId || '',
+        wins: raw.wins || 0,
+        losses: raw.losses || 0,
+        bestRally: raw.bestRally || 0,
+        tokens: typeof raw.tokens === 'number' ? raw.tokens : DEFAULT_STARTING_TOKENS,
+        desiredStake: typeof raw.desiredStake === 'number' ? raw.desiredStake : DEFAULT_DESIRED_STAKE,
+        lastSeenAt: raw.lastSeenAt ?? null,
+        createdAt: raw.createdAt ?? null,
+        updatedAt: raw.updatedAt ?? null,
+      });
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.GET, path);
+      } catch {
+        // Logged
+      }
+    }
+  );
+}
+
+export async function adjustPlayerTokens(
+  user: User,
+  callsign: string,
+  delta: number,
+  status: 'lobby' | 'in_match' = 'lobby',
+  roomId = ''
+): Promise<number> {
+  const updated = await upsertPlayerPresence(user, callsign, status, roomId, {
+    tokensDelta: delta,
+  });
+  return updated.tokens;
+}
+
+export async function updatePlayerDesiredStake(
+  user: User,
+  callsign: string,
+  desiredStake: number,
+  status: 'lobby' | 'in_match' = 'lobby',
+  roomId = ''
+): Promise<number> {
+  const updated = await upsertPlayerPresence(user, callsign, status, roomId, {
+    desiredStake,
+  });
+  return updated.desiredStake;
 }
 
 export function subscribeOnlinePlayers(
@@ -201,7 +296,24 @@ export function subscribeOnlinePlayers(
     (snapshot) => {
       const now = Date.now();
       const players: PlayerProfile[] = snapshot.docs
-        .map((d) => d.data() as PlayerProfile)
+        .map((d) => {
+          const raw = d.data() as Partial<PlayerProfile>;
+          return {
+            uid: raw.uid || d.id,
+            callsign: raw.callsign || 'PONG72',
+            isPublic: raw.isPublic ?? true,
+            status: (raw.status === 'in_match' ? 'in_match' : 'lobby') as 'lobby' | 'in_match',
+            roomId: raw.roomId || '',
+            wins: raw.wins || 0,
+            losses: raw.losses || 0,
+            bestRally: raw.bestRally || 0,
+            tokens: typeof raw.tokens === 'number' ? raw.tokens : DEFAULT_STARTING_TOKENS,
+            desiredStake: typeof raw.desiredStake === 'number' ? raw.desiredStake : DEFAULT_DESIRED_STAKE,
+            lastSeenAt: raw.lastSeenAt ?? null,
+            createdAt: raw.createdAt ?? null,
+            updatedAt: raw.updatedAt ?? null,
+          };
+        })
         .filter((p) => {
           const ts = p.lastSeenAt?.toMillis?.() ?? now;
           return now - ts < 5 * 60 * 1000;
@@ -233,7 +345,10 @@ export function subscribePublicRooms(
     (snapshot) => {
       const now = Date.now();
       const rooms: MatchRoom[] = snapshot.docs
-        .map((d) => d.data() as MatchRoom)
+        .map((d) => {
+          const raw = d.data() as MatchRoom;
+          return { ...raw, stake: typeof raw.stake === 'number' ? raw.stake : 0 };
+        })
         .filter((r) => {
           if (r.status === 'finished') return false;
           const updatedMs = r.updatedAt?.toMillis?.() ?? now;
@@ -279,13 +394,15 @@ export async function createPongRoom(
   user: User,
   hostName: string,
   winScore: number,
-  crazyMode: boolean
+  crazyMode: boolean,
+  stake = 0
 ): Promise<MatchRoom> {
   const roomCode = generateRoomCode();
   const roomId = `pong_${roomCode}_${Date.now().toString(36)}`;
   const path = `rooms/${roomId}`;
   const safeHost = sanitizeCallsign(hostName || user.displayName, 'HOST72');
   const safeTarget = clampInt(winScore, 5, 15);
+  const safeStake = clampInt(stake, 0, 1000000);
 
   const payload = {
     roomId,
@@ -298,6 +415,7 @@ export async function createPongRoom(
     guestName: '',
     winScore: safeTarget,
     crazyMode: Boolean(crazyMode),
+    stake: safeStake,
     winnerUid: '',
     hostY: 500,
     guestY: 500,

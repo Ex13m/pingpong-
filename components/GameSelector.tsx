@@ -1,5 +1,14 @@
 import React from 'react';
-import { Bomb, Crosshair, Gamepad2, LayoutGrid, Shield } from 'lucide-react';
+import {
+  Bomb,
+  Crosshair,
+  Gamepad2,
+  Ghost,
+  LayoutGrid,
+  Orbit,
+  Shield,
+  Waves,
+} from 'lucide-react';
 import { ArcadeGameId, ModernDesignConfig, VisualTheme } from '../types';
 
 interface GameSelectorProps {
@@ -23,22 +32,29 @@ const ARCADE_GAMES: GameCatalogItem[] = [
     id: 'tanks',
     title: 'Танчики',
     year: '1977',
-    tagline: 'Лабиринт и снаряды',
+    tagline: 'Лабиринт и броня',
     icon: Shield,
   },
   {
     id: 'bomberman',
     title: 'Бомбермен',
     year: '1983',
-    tagline: 'Бомбы и бонусы',
+    tagline: 'Бомбы и турбо',
     icon: Bomb,
   },
   {
-    id: 'pong',
-    title: 'Пинг-Понг',
-    year: '1972',
-    tagline: 'Классика + Онлайн',
-    icon: Gamepad2,
+    id: 'pacman',
+    title: 'Пакман',
+    year: '1980',
+    tagline: 'Призраки и пилюли',
+    icon: Ghost,
+  },
+  {
+    id: 'asteroids',
+    title: 'Астероиды',
+    year: '1979',
+    tagline: 'Космос и гиперпрыжок',
+    icon: Orbit,
   },
   {
     id: 'breakout',
@@ -51,8 +67,22 @@ const ARCADE_GAMES: GameCatalogItem[] = [
     id: 'invaders',
     title: 'Захватчики',
     year: '1978',
-    tagline: 'Космос и НЛО',
+    tagline: 'Флот и красное НЛО',
     icon: Crosshair,
+  },
+  {
+    id: 'snake',
+    title: 'Змейка',
+    year: '1976',
+    tagline: 'Ускорение и дуэль',
+    icon: Waves,
+  },
+  {
+    id: 'pong',
+    title: 'Пинг-Понг',
+    year: '1972',
+    tagline: 'Классика + Онлайн',
+    icon: Gamepad2,
   },
 ];
 
@@ -67,7 +97,7 @@ export const GameSelector: React.FC<GameSelectorProps> = ({
 
   return (
     <section aria-label="Выбор игры Atari" className="w-full">
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
         {ARCADE_GAMES.map((game) => {
           const active = selectedGame === game.id;
           const Icon = game.icon;
@@ -77,7 +107,7 @@ export const GameSelector: React.FC<GameSelectorProps> = ({
               key={game.id}
               type="button"
               onClick={() => onSelectGame(game.id)}
-              className={`px-3.5 py-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-3 ${
+              className={`px-3 py-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-2.5 ${
                 active
                   ? isIgorMode
                     ? 'bg-rose-500/20 border-rose-400 text-white shadow-[0_0_24px_rgba(244,63,94,0.2)]'
@@ -98,7 +128,7 @@ export const GameSelector: React.FC<GameSelectorProps> = ({
               }
             >
               <div
-                className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
                   active
                     ? isIgorMode
                       ? 'bg-rose-500 text-white'

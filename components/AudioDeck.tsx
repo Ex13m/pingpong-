@@ -1,5 +1,6 @@
 import React from 'react';
-import { Monitor, Music, Shuffle, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { Monitor, Music, Palette, Shuffle, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { NANO_BANANA_DESIGNS } from '../game/nanoBananaThemes';
 import { ModernDesignConfig, MusicTrack, VisualTheme } from '../types';
 
 interface AudioDeckProps {
@@ -7,6 +8,9 @@ interface AudioDeckProps {
   onThemeChange: (theme: VisualTheme) => void;
   modernDesign: ModernDesignConfig;
   onRegenerateModernDesign: () => void;
+  nanoIndex: number;
+  onSelectNanoIndex: (index: number) => void;
+  onCycleNanoDesign: () => void;
   track: MusicTrack;
   onTrackChange: (track: MusicTrack) => void;
   muted: boolean;
@@ -24,6 +28,9 @@ export const AudioDeck: React.FC<AudioDeckProps> = ({
   onThemeChange,
   modernDesign,
   onRegenerateModernDesign,
+  nanoIndex,
+  onSelectNanoIndex,
+  onCycleNanoDesign,
   track,
   onTrackChange,
   muted,
@@ -36,6 +43,8 @@ export const AudioDeck: React.FC<AudioDeckProps> = ({
   onToggleCrt,
 }) => {
   const isAtari = theme === 'atari';
+  const isModern = theme === 'modern';
+  const isNano = theme === 'nano';
 
   return (
     <div
@@ -53,13 +62,13 @@ export const AudioDeck: React.FC<AudioDeckProps> = ({
           : undefined
       }
     >
-      {/* Visual & Audio Mode Switcher */}
+      {/* 3-Way Visual Mode Switcher: Atari 1972 | Супер Модерн | Nano Banana 3 */}
       <div className="flex items-center gap-2.5 flex-wrap">
         <span className="text-xs text-[#a89b89] font-medium whitespace-nowrap">
           Стиль:
         </span>
         <div
-          className={`inline-flex items-center p-1 rounded-lg ${
+          className={`inline-flex items-center p-1 rounded-lg flex-wrap gap-0.5 ${
             isAtari ? 'bg-[#100d0a] border border-[#3a2d20]' : 'bg-black/45 border border-white/10'
           }`}
         >
@@ -74,30 +83,66 @@ export const AudioDeck: React.FC<AudioDeckProps> = ({
           >
             Atari 1972
           </button>
+
           <button
             type="button"
-            onClick={() => onThemeChange('modern')}
+            onClick={() => {
+              if (isModern) {
+                onRegenerateModernDesign();
+              } else {
+                onThemeChange('modern');
+              }
+            }}
             className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
-              !isAtari
+              isModern
                 ? ''
                 : 'text-[#b6a997] hover:text-[#f4efe6]'
             }`}
             style={
-              !isAtari
+              isModern
                 ? {
                     backgroundColor: modernDesign.accentHex,
                     color: modernDesign.accentTextHex,
                   }
                 : undefined
             }
-            title="Включить Супер Модерн (генерирует новый вид)"
+            title="Случайный дизайн — меняет геометрию поля, формы объектов и палитру"
           >
             <Sparkles className="w-3.5 h-3.5" />
             Супер Модерн
           </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (isNano) {
+                onCycleNanoDesign();
+              } else {
+                onThemeChange('nano');
+              }
+            }}
+            className={`px-3 py-1.5 text-xs font-bold rounded-md transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+              isNano
+                ? ''
+                : 'text-amber-200/85 hover:text-amber-200'
+            }`}
+            style={
+              isNano
+                ? {
+                    backgroundColor: modernDesign.accentHex,
+                    color: modernDesign.accentTextHex,
+                  }
+                : undefined
+            }
+            title="Nano Banana 3 — нажмите, чтобы переключать 5 уникальных 3D-арт дизайнов"
+          >
+            <Palette className="w-3.5 h-3.5" />
+            Nano Banana 3 {isNano ? `(${nanoIndex + 1}/5)` : ''}
+          </button>
         </div>
 
-        {!isAtari && (
+        {/* Sub-controls for Super Modern */}
+        {isModern && (
           <div className="flex items-center gap-2.5">
             <button
               type="button"
@@ -109,8 +154,41 @@ export const AudioDeck: React.FC<AudioDeckProps> = ({
               Новый вид
             </button>
             <span className="hidden xl:inline text-xs text-slate-300/85 whitespace-nowrap">
-              {modernDesign.name} · {modernDesign.subtitle}
+              {modernDesign.name}
             </span>
+          </div>
+        )}
+
+        {/* Sub-controls for Nano Banana 3: 5 Direct Switchable Art Buttons */}
+        {isNano && (
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {NANO_BANANA_DESIGNS.map((design, idx) => {
+              const active = idx === nanoIndex;
+              return (
+                <button
+                  key={design.id}
+                  type="button"
+                  onClick={() => onSelectNanoIndex(idx)}
+                  className={`px-2 py-1 text-[11px] font-bold rounded-md border transition-all cursor-pointer whitespace-nowrap ${
+                    active
+                      ? 'text-[#0b0a08]'
+                      : 'border-white/15 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
+                  }`}
+                  style={
+                    active
+                      ? {
+                          backgroundColor: design.accentHex,
+                          borderColor: design.accentHex,
+                          color: design.accentTextHex,
+                        }
+                      : undefined
+                  }
+                  title={`${idx + 1}. ${design.name} — ${design.subtitle}`}
+                >
+                  {idx + 1}. {design.name}
+                </button>
+              );
+            })}
           </div>
         )}
       </div>

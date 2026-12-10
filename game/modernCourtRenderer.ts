@@ -1,4 +1,5 @@
 import { BallEffect, ModernDesignConfig } from '../types';
+import { getNanoArtworkImage, getNanoSprite } from './nanoBananaThemes';
 
 export interface ModernTrailPoint {
   x: number;
@@ -40,6 +41,46 @@ export function drawModernCourtBackground(
   }
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, width, height);
+
+  // Nano Banana 3 Bespoke 3D Studio Artwork Backdrop
+  if (design.artworkUrl) {
+    const img = getNanoArtworkImage(design.artworkUrl);
+    if (img) {
+      ctx.save();
+      // Cover-fit image cleanly onto any arena aspect ratio
+      const scale = Math.max(width / img.naturalWidth, height / img.naturalHeight);
+      const dw = img.naturalWidth * scale;
+      const dh = img.naturalHeight * scale;
+      const dx = (width - dw) / 2;
+      const dy = (height - dh) / 2;
+      ctx.globalAlpha = isIgorMode ? 0.52 : 0.88;
+      ctx.drawImage(img, dx, dy, dw, dh);
+
+      // Subtle center readability veil so moving sprites stay crisp
+      const veil = ctx.createRadialGradient(
+        width / 2,
+        height / 2,
+        Math.min(width, height) * 0.14,
+        width / 2,
+        height / 2,
+        Math.max(width, height) * 0.62
+      );
+      veil.addColorStop(0, isIgorMode ? 'rgba(20, 6, 16, 0.56)' : 'rgba(5, 8, 16, 0.42)');
+      veil.addColorStop(1, isIgorMode ? 'rgba(35, 6, 18, 0.36)' : 'rgba(5, 8, 16, 0.14)');
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = veil;
+      ctx.fillRect(0, 0, width, height);
+
+      // Animated subtle perimeter shimmer pulse
+      const pulseAlpha = 0.25 + Math.sin(t * 2.2) * 0.1;
+      ctx.strokeStyle = isIgorMode ? `rgba(251, 113, 133, ${pulseAlpha})` : design.accentHex;
+      ctx.globalAlpha = pulseAlpha;
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(8, 8, width - 16, height - 16);
+      ctx.restore();
+      return;
+    }
+  }
 
   const gridStroke = isIgorMode ? 'rgba(244, 63, 94, 0.14)' : design.gridColor;
   const lineStroke = isIgorMode ? 'rgba(251, 113, 133, 0.30)' : design.lineColor;
@@ -572,6 +613,20 @@ export function drawModernBall(
   ctx.save();
   ctx.shadowColor = glowColor;
   ctx.shadowBlur = ballEffect === 'normal' ? 18 : 28;
+
+  // Nano Banana 3 generated 3D Plasma Core Orb sprite
+  if (design.artworkUrl) {
+    const orbImg = getNanoSprite('orb');
+    if (orbImg) {
+      ctx.translate(x, y);
+      ctx.rotate(nowPerf * 0.006);
+      ctx.globalCompositeOperation = 'screen';
+      const size = radius * 3.1;
+      ctx.drawImage(orbImg, -size / 2, -size / 2, size, size);
+      ctx.restore();
+      return;
+    }
+  }
 
   switch (design.ballStyle) {
     case 'prism': {

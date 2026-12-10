@@ -1,22 +1,41 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
-import { LogOut, Rocket } from 'lucide-react';
+import { Coins, Crown, Flame, LogOut, Rocket, Shield, Sparkles, Zap } from 'lucide-react';
+import { AsteroidsArena } from './components/AsteroidsArena';
 import { AudioDeck } from './components/AudioDeck';
 import { BombermanArena } from './components/BombermanArena';
 import { BreakoutArena } from './components/BreakoutArena';
+import { CoinPaywallPrank } from './components/CoinPaywallPrank';
 import { DeployGuideModal } from './components/DeployGuideModal';
 import { GameSelector } from './components/GameSelector';
 import { InvadersArena } from './components/InvadersArena';
 import { OnlineLobby } from './components/OnlineLobby';
+import { OnlineLossSimModal } from './components/OnlineLossSimModal';
+import { PacManArena } from './components/PacManArena';
 import { PongArena } from './components/PongArena';
+import { SnakeArena } from './components/SnakeArena';
 import { TanksArena } from './components/TanksArena';
+import {
+  IGOR_EFFECT_CATALOG,
+  IgorEffectId,
+  IgorEffectItem,
+  TokenShopModal,
+} from './components/TokenShopModal';
 import { generateModernDesign } from './game/modernThemes';
+import {
+  NANO_BANANA_DESIGNS,
+  NANO_BANANA_MARQUEE_URL,
+  preloadNanoBananaArtworks,
+} from './game/nanoBananaThemes';
 import { soundEngine } from './game/soundEngine';
 import marqueeImageUrl from './src/assets/images/atari_pong_marquee_1796858787721.jpg';
 import {
+  adjustPlayerTokens,
   auth,
   cancelWaitingRoom,
   createPongRoom,
+  DEFAULT_DESIRED_STAKE,
+  DEFAULT_STARTING_TOKENS,
   fetchLeaderboard,
   findWaitingRoomByCode,
   forfeitGuestPongRoom,
@@ -27,9 +46,11 @@ import {
   signInWithGoogle,
   signOutUser,
   submitPongScore,
+  subscribeMyPlayer,
   subscribeOnlinePlayers,
   subscribePublicRooms,
   subscribeRoom,
+  updatePlayerDesiredStake,
   upsertPlayerPresence,
 } from './services/firebase';
 import {
@@ -42,33 +63,107 @@ import {
   MusicTrack,
   PlayerProfile,
   ScoreRecord,
+  TokenLedgerEntry,
   VisualTheme,
 } from './types';
 
 type NavTab = 'cpu' | 'iigor' | 'local2p' | 'online' | 'leaderboard';
 
 const LOCAL_BEST_RALLY_KEY = 'atari_pong_72_best_rally';
+const GAMES_USED_KEY = 'atari_arcade_free_games_used';
+const PRANK_UNLOCKED_KEY = 'atari_arcade_prank_unlocked';
+const LOCAL_TOKENS_KEY = 'atari_arcade_tokens_v1';
+const LOCAL_STAKE_KEY = 'atari_arcade_desired_stake_v1';
+const LOCAL_LEDGER_KEY = 'atari_arcade_token_ledger_v1';
+const LOCAL_IGOR_OWNED_FX_KEY = 'atari_arcade_igor_owned_fx_v1';
+const LOCAL_IGOR_ACTIVE_FX_KEY = 'atari_arcade_igor_active_fx_v1';
+const FREE_GAMES_LIMIT = 20;
 const MARQUEE_IMAGE_PATH = marqueeImageUrl;
 
 const App: React.FC = () => {
-  // Visual & Audio Preferences
+  // Visual & Audio Preferences (3 Themes: Atari 1972 | Супер Модерн | Nano Banana 3)
   const [theme, setTheme] = useState<VisualTheme>('atari');
   const [modernDesign, setModernDesign] = useState<ModernDesignConfig>(() => generateModernDesign());
+  const [nanoIndex, setNanoIndex] = useState<number>(0);
   const [track, setTrack] = useState<MusicTrack>('arcade72');
   const [muted, setMuted] = useState(false);
   const [musicEnabled, setMusicEnabled] = useState(true);
   const [sfxEnabled, setSfxEnabled] = useState(true);
   const [crtScanlines, setCrtScanlines] = useState(true);
 
-  const regenerateModernDesign = useCallback(() => {
-    setModernDesign((prev) => generateModernDesign(prev.signature));
+  useEffect(() => {
+    preloadNanoBananaArtworks();
   }, []);
+
+  const cycleNanoDesign = useCallback(() => {
+    setNanoIndex((prev) => (prev + 1) % NANO_BANANA_DESIGNS.length);
+  }, []);
+
+  const regenerateModernDesign = useCallback(() => {
+    if (theme === 'nano') {
+      setNanoIndex((prev) => (prev + 1) % NANO_BANANA_DESIGNS.length);
+    } else {
+      setModernDesign((prev) => generateModernDesign(prev.signature));
+    }
+  }, [theme]);
 
   const handleThemeChange = useCallback((nextTheme: VisualTheme) => {
     setTheme(nextTheme);
     setCrtScanlines(nextTheme === 'atari');
     if (nextTheme === 'modern') {
       setModernDesign((prev) => generateModernDesign(prev.signature));
+    }
+  }, []);
+
+  // Active design object passed to all 8 arenas (procedural for Modern, bespoke 3D art for Nano Banana 3)
+  const activeDesign: ModernDesignConfig =
+    theme === 'nano' ? NANO_BANANA_DESIGNS[nanoIndex] : modernDesign;
+
+  // 20 Free Games Coin-Op QR Prank Paywall State
+  const [gamesUsed, setGamesUsed] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem(GAMES_USED_KEY);
+      return saved ? Math.max(0, parseInt(saved, 10) || 0) : 0;
+    } catch {
+      return 0;
+    }
+  });
+  const [prankUnlocked, setPrankUnlocked] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(PRANK_UNLOCKED_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [prankOverlay, setPrankOverlay] = useState<'none' | 'qr' | 'reveal'>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('prank') === 'iigor') return 'reveal';
+    }
+    return 'none';
+  });
+
+  // Trigger QR paywall automatically once 20 free games are reached
+  useEffect(() => {
+    if (!prankUnlocked && gamesUsed >= FREE_GAMES_LIMIT && prankOverlay === 'none') {
+      setPrankOverlay('qr');
+    }
+  }, [gamesUsed, prankUnlocked, prankOverlay]);
+
+  const handleUnlockUnlimited = useCallback(() => {
+    setPrankUnlocked(true);
+    setPrankOverlay('none');
+    try {
+      localStorage.setItem(PRANK_UNLOCKED_KEY, '1');
+    } catch {
+      // Ignore storage error
+    }
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('prank')) {
+        url.searchParams.delete('prank');
+        window.history.replaceState({}, '', url.pathname + url.search);
+      }
     }
   }, []);
 
@@ -101,6 +196,82 @@ const App: React.FC = () => {
   const [leaderboard, setLeaderboard] = useState<ScoreRecord[]>([]);
   const [loadingLeaderboard, setLoadingLeaderboard] = useState(false);
   const [lobbyMessage, setLobbyMessage] = useState<string | null>(null);
+
+  // Token Wager Economy (10,000 start | $10 = 10k top-up) & II-Gor Purchasable Special Effects
+  const [myTokens, setMyTokens] = useState<number>(() => {
+    try {
+      const raw = localStorage.getItem(LOCAL_TOKENS_KEY);
+      if (raw !== null) {
+        const parsed = parseInt(raw, 10);
+        if (Number.isFinite(parsed) && parsed >= 0) return parsed;
+      }
+    } catch {
+      // Ignore storage error
+    }
+    return DEFAULT_STARTING_TOKENS;
+  });
+  const [myDesiredStake, setMyDesiredStake] = useState<number>(() => {
+    try {
+      const raw = localStorage.getItem(LOCAL_STAKE_KEY);
+      if (raw !== null) {
+        const parsed = parseInt(raw, 10);
+        if (Number.isFinite(parsed) && parsed >= 0) return parsed;
+      }
+    } catch {
+      // Ignore storage error
+    }
+    return DEFAULT_DESIRED_STAKE;
+  });
+  const [tokenLedger, setTokenLedger] = useState<TokenLedgerEntry[]>(() => {
+    try {
+      const raw = localStorage.getItem(LOCAL_LEDGER_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed.slice(0, 25);
+      }
+    } catch {
+      // Ignore storage error
+    }
+    return [];
+  });
+  const [ownedIgorEffects, setOwnedIgorEffects] = useState<IgorEffectId[]>(() => {
+    try {
+      const raw = localStorage.getItem(LOCAL_IGOR_OWNED_FX_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // Ignore storage error
+    }
+    return [];
+  });
+  const [activeIgorEffects, setActiveIgorEffects] = useState<IgorEffectId[]>(() => {
+    try {
+      const raw = localStorage.getItem(LOCAL_IGOR_ACTIVE_FX_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // Ignore storage error
+    }
+    return [];
+  });
+  const [tokenShopOpen, setTokenShopOpen] = useState(false);
+  const [tokenShopTab, setTokenShopTab] = useState<'topup' | 'igor_fx'>('topup');
+  const [lossSimOpen, setLossSimOpen] = useState(false);
+  const [lossSimStake, setLossSimStake] = useState<number>(2500);
+  const settledRoomsRef = useRef<Set<string>>(new Set());
+  const myTokensRef = useRef<number>(myTokens);
+  useEffect(() => {
+    myTokensRef.current = myTokens;
+    try {
+      localStorage.setItem(LOCAL_TOKENS_KEY, String(myTokens));
+    } catch {
+      // Ignore storage error
+    }
+  }, [myTokens]);
 
   // Sync SoundEngine
   useEffect(() => {
@@ -173,11 +344,18 @@ const App: React.FC = () => {
 
     const unsubPlayers = subscribeOnlinePlayers(setOnlinePlayers);
     const unsubRooms = subscribePublicRooms(setPublicRooms);
+    const unsubMe = subscribeMyPlayer(uid, (profile) => {
+      if (profile) {
+        setMyTokens(profile.tokens);
+        setMyDesiredStake(profile.desiredStake);
+      }
+    });
 
     return () => {
       window.clearInterval(heartbeatId);
       unsubPlayers();
       unsubRooms();
+      unsubMe();
     };
   }, [authReady, user, uid, activeRoomId]);
 
@@ -193,6 +371,184 @@ const App: React.FC = () => {
     });
     return unsub;
   }, [authReady, uid, activeRoomId]);
+
+  const openTokenShop = useCallback((tab: 'topup' | 'igor_fx' = 'topup') => {
+    setTokenShopTab(tab);
+    setTokenShopOpen(true);
+  }, []);
+
+  const applyTokenDelta = useCallback(
+    async (
+      delta: number,
+      type: TokenLedgerEntry['type'],
+      label: string
+    ): Promise<number> => {
+      const cleanDelta = Math.round(delta);
+      let nextBalance = Math.max(0, Math.min(99999999, myTokensRef.current + cleanDelta));
+
+      if (user) {
+        try {
+          nextBalance = await adjustPlayerTokens(
+            user,
+            sanitizeCallsign(callsign || user.displayName, 'PLAYER72'),
+            cleanDelta,
+            activeRoomId ? 'in_match' : 'lobby',
+            activeRoomId || ''
+          );
+        } catch {
+          // Keep optimistic local balance on transient error
+        }
+      }
+
+      setMyTokens(nextBalance);
+      myTokensRef.current = nextBalance;
+
+      const entry: TokenLedgerEntry = {
+        id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        type,
+        delta: cleanDelta,
+        balanceAfter: nextBalance,
+        label,
+        createdAt: Date.now(),
+      };
+      setTokenLedger((prev) => {
+        const updated = [entry, ...prev].slice(0, 25);
+        try {
+          localStorage.setItem(LOCAL_LEDGER_KEY, JSON.stringify(updated));
+        } catch {
+          // Ignore storage error
+        }
+        return updated;
+      });
+      return nextBalance;
+    },
+    [user, callsign, activeRoomId]
+  );
+
+  // Settle finished online 1v1 wager match once per roomId
+  useEffect(() => {
+    if (!activeRoom || !user) return;
+    if (activeRoom.status !== 'finished' || !activeRoom.winnerUid) return;
+    const roomStake = activeRoom.stake || 0;
+    if (roomStake <= 0) return;
+    if (settledRoomsRef.current.has(activeRoom.roomId)) return;
+
+    const isParticipant =
+      activeRoom.hostUid === user.uid || activeRoom.guestUid === user.uid;
+    if (!isParticipant) return;
+
+    settledRoomsRef.current.add(activeRoom.roomId);
+    const won = activeRoom.winnerUid === user.uid;
+    const rivalName =
+      activeRoom.hostUid === user.uid
+        ? activeRoom.guestName || 'Соперник'
+        : activeRoom.hostName || 'Соперник';
+
+    void applyTokenDelta(
+      won ? roomStake : -roomStake,
+      won ? 'wager_win' : 'wager_loss',
+      won
+        ? `Победа на кон против ${rivalName} (стол ${activeRoom.roomCode})`
+        : `Проигрыш на кон против ${rivalName} (стол ${activeRoom.roomCode})`
+    );
+  }, [activeRoom, user, applyTokenDelta]);
+
+  const handleUpdateMyStake = useCallback(
+    async (nextStake: number) => {
+      const clean = Math.max(0, Math.min(1000000, Math.round(nextStake)));
+      setMyDesiredStake(clean);
+      try {
+        localStorage.setItem(LOCAL_STAKE_KEY, String(clean));
+      } catch {
+        // Ignore storage error
+      }
+      if (user) {
+        await updatePlayerDesiredStake(
+          user,
+          sanitizeCallsign(callsign || user.displayName, 'PLAYER72'),
+          clean,
+          activeRoomId ? 'in_match' : 'lobby',
+          activeRoomId || ''
+        );
+      }
+      setLobbyMessage(
+        clean > 0
+          ? `Ваша ставка ${clean.toLocaleString('ru-RU')} 🪙 выставлена в списке игроков!`
+          : 'Ставка снята (игра без ставки).'
+      );
+    },
+    [user, callsign, activeRoomId]
+  );
+
+  const handleTopUpTokens = useCallback(
+    async (tokensAmount: number, usdAmount: number) => {
+      await applyTokenDelta(
+        tokensAmount,
+        'topup',
+        `Пополнение пакета $${usdAmount} (+${tokensAmount.toLocaleString('ru-RU')} 🪙)`
+      );
+    },
+    [applyTokenDelta]
+  );
+
+  const handleBuyIgorEffect = useCallback(
+    async (effect: IgorEffectItem): Promise<boolean> => {
+      if (ownedIgorEffects.includes(effect.id)) return true;
+      if (myTokensRef.current < effect.price) return false;
+      await applyTokenDelta(
+        -effect.price,
+        'igor_fx',
+        `Спецэффект И-И-горя: ${effect.name}`
+      );
+      setOwnedIgorEffects((prev) => {
+        const next = prev.includes(effect.id) ? prev : [...prev, effect.id];
+        try {
+          localStorage.setItem(LOCAL_IGOR_OWNED_FX_KEY, JSON.stringify(next));
+        } catch {
+          // Ignore storage error
+        }
+        return next;
+      });
+      setActiveIgorEffects((prev) => {
+        const next = prev.includes(effect.id) ? prev : [...prev, effect.id];
+        try {
+          localStorage.setItem(LOCAL_IGOR_ACTIVE_FX_KEY, JSON.stringify(next));
+        } catch {
+          // Ignore storage error
+        }
+        return next;
+      });
+      return true;
+    },
+    [ownedIgorEffects, applyTokenDelta]
+  );
+
+  const handleToggleIgorEffect = useCallback((effectId: IgorEffectId) => {
+    setActiveIgorEffects((prev) => {
+      const next = prev.includes(effectId)
+        ? prev.filter((id) => id !== effectId)
+        : [...prev, effectId];
+      try {
+        localStorage.setItem(LOCAL_IGOR_ACTIVE_FX_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage error
+      }
+      return next;
+    });
+    soundEngine.unlock();
+    soundEngine.playPowerup();
+  }, []);
+
+  const handleCommitLossSim = useCallback(
+    async (stakeLost: number, opponentName: string): Promise<number> => {
+      return applyTokenDelta(
+        -stakeLost,
+        'sim_loss',
+        `Симуляция онлайн-проигрыша против ${opponentName}`
+      );
+    },
+    [applyTokenDelta]
+  );
 
   // Leaderboard loader
   const loadLeaderboard = useCallback(async () => {
@@ -249,17 +605,35 @@ const App: React.FC = () => {
     setLobbyMessage(`Позывной «${clean}» сохранён.`);
   };
 
-  const handleCreateRoom = async (targetScore: number, crazy: boolean) => {
+  const handleCreateRoom = async (targetScore: number, crazy: boolean, stake: number) => {
     if (!user) return;
+    const cleanStake = Math.max(0, Math.min(1000000, Math.round(stake)));
+    if (cleanStake > myTokensRef.current) {
+      setLobbyMessage(
+        `Недостаточно токенов для ставки ${cleanStake.toLocaleString('ru-RU')} 🪙. Докупите пакет $10 = 10 000 🪙!`
+      );
+      openTokenShop('topup');
+      return;
+    }
     setLobbyMessage(null);
-    const created = await createPongRoom(user, callsign, targetScore, crazy);
+    const created = await createPongRoom(user, callsign, targetScore, crazy, cleanStake);
     setActiveRoomId(created.roomId);
     setActiveRoom(created);
-    await upsertPlayerPresence(user, callsign, 'in_match', created.roomId);
+    await upsertPlayerPresence(user, callsign, 'in_match', created.roomId, {
+      desiredStake: cleanStake,
+    });
   };
 
   const handleJoinRoom = async (room: MatchRoom) => {
     if (!user || room.hostUid === user.uid) return;
+    const requiredStake = room.stake || 0;
+    if (requiredStake > myTokensRef.current) {
+      setLobbyMessage(
+        `Для входа за этот стол нужно ${requiredStake.toLocaleString('ru-RU')} 🪙. Докупите токены ($10 = 10к)!`
+      );
+      openTokenShop('topup');
+      return;
+    }
     setLobbyMessage(null);
     await joinPongRoom(room.roomId, user, callsign);
     setActiveRoomId(room.roomId);
@@ -333,6 +707,17 @@ const App: React.FC = () => {
       playerScore: number;
       opponentScore: number;
     }) => {
+      // Count played games toward 20 free games limit (then trigger QR II-Gor prank!)
+      setGamesUsed((prev) => {
+        const next = prev + 1;
+        try {
+          localStorage.setItem(GAMES_USED_KEY, String(next));
+        } catch {
+          // Ignore storage error
+        }
+        return next;
+      });
+
       if (result.maxRally > localBestRally) {
         setLocalBestRally(result.maxRally);
         try {
@@ -382,19 +767,21 @@ const App: React.FC = () => {
   };
 
   const isAtari = theme === 'atari';
+  const isNano = theme === 'nano';
   const isIgorTab = activeTab === 'iigor' || (activeTab === 'cpu' && cpuDifficulty === 'iigor');
   const isOnlineMatchActive = Boolean(
     activeTab === 'online' &&
       activeRoom &&
       (activeRoom.status === 'playing' || activeRoom.status === 'finished')
   );
+  const remainingFree = Math.max(0, FREE_GAMES_LIMIT - gamesUsed);
 
   return (
     <div
       className={`min-h-screen flex flex-col transition-colors duration-300 ${
         isAtari ? 'bg-[#120f0c] text-[#f4efe6]' : 'text-slate-100'
       }`}
-      style={!isAtari ? { background: modernDesign.pageBgGradient } : undefined}
+      style={!isAtari ? { background: activeDesign.pageBgGradient } : undefined}
     >
       {/* Top Bar Contract: 3 zones — Wordmark | 5 Single-line Nav Links | 1 Primary Action */}
       <header
@@ -403,7 +790,7 @@ const App: React.FC = () => {
             ? 'bg-[#17120e] border-[#3d2e20]'
             : 'bg-black/55 backdrop-blur-md'
         }`}
-        style={!isAtari ? { borderColor: modernDesign.cabinetBorder } : undefined}
+        style={!isAtari ? { borderColor: activeDesign.cabinetBorder } : undefined}
       >
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-6">
           <button
@@ -415,7 +802,7 @@ const App: React.FC = () => {
             className={`text-sm md:text-base font-bold tracking-tight whitespace-nowrap shrink-0 cursor-pointer ${
               isAtari ? 'font-arcade text-amber-400' : ''
             }`}
-            style={!isAtari ? { color: modernDesign.accentHex } : undefined}
+            style={!isAtari ? { color: activeDesign.accentHex } : undefined}
           >
             ATARI ARCADE 72
           </button>
@@ -511,8 +898,8 @@ const App: React.FC = () => {
               <div className="relative h-28 md:h-36 w-full">
                 {!marqueeFailed ? (
                   <img
-                    src={MARQUEE_IMAGE_PATH}
-                    alt="Аркадный автомат Atari Pong 1972"
+                    src={isNano ? NANO_BANANA_MARQUEE_URL : MARQUEE_IMAGE_PATH}
+                    alt="Аркадный зал Atari Arcade"
                     referrerPolicy="no-referrer"
                     onError={() => setMarqueeFailed(true)}
                     className="w-full h-full object-cover object-center"
@@ -526,7 +913,7 @@ const App: React.FC = () => {
                       ? 'bg-gradient-to-r from-[#1d0a11]/94 via-[#1d0a11]/75 to-rose-950/35'
                       : isAtari
                         ? 'bg-gradient-to-r from-[#120e0b]/92 via-[#120e0b]/70 to-[#120e0b]/35'
-                        : 'bg-gradient-to-r from-slate-950/92 via-slate-950/72 to-cyan-950/35'
+                        : 'bg-gradient-to-r from-slate-950/90 via-slate-950/65 to-black/25'
                   }`}
                 />
                 <div className="absolute inset-0 px-6 flex flex-col justify-center gap-1.5">
@@ -542,21 +929,42 @@ const App: React.FC = () => {
                     {isIgorTab
                       ? 'РЕЖИМ И-И-ГОРЬ: ПЕРЕХВАТЫ, ЧИТЫ И ФИНТЫ'
                       : isAtari
-                        ? 'ATARI ARCADE — КОЛЛЕКЦИЯ 1972–1983'
-                        : `СУПЕР МОДЕРН · ${modernDesign.name.toUpperCase()}`}
+                        ? 'ATARI ARCADE — 8 ЛЕГЕНДАРНЫХ ИГР'
+                        : isNano
+                          ? `NANO BANANA 3 · ${nanoIndex + 1}/5 ${activeDesign.name.toUpperCase()}`
+                          : `СУПЕР МОДЕРН · ${activeDesign.name.toUpperCase()}`}
                   </h1>
                   <div className="text-xs md:text-sm text-[#ddd3c6] flex flex-wrap items-center gap-2">
                     <span>
                       {isAtari
-                        ? 'Танчики, Бомбермен, Пинг-Понг, Арканоид и Захватчики'
-                        : `Арена: ${modernDesign.subtitle}`}
+                        ? 'Танчики, Бомбермен, Пакман, Астероиды, Арканоид, Захватчики, Змейка, Понг'
+                        : `Арена: ${activeDesign.subtitle}`}
                     </span>
-                    <span aria-hidden="true">·</span>
-                    <span>Против ИИ, режим И-И-горь, На двоих и Онлайн</span>
                     <span aria-hidden="true">·</span>
                     <span className="font-mono-tabular text-amber-300">
                       Рекорд серии: {localBestRally}
                     </span>
+                    <span aria-hidden="true">·</span>
+                    <button
+                      type="button"
+                      onClick={() => openTokenShop('topup')}
+                      className="inline-flex items-center gap-1 text-xs font-mono-tabular font-bold text-amber-300 hover:text-amber-200 underline underline-offset-4 cursor-pointer"
+                      title="Ваш банк токенов (старт 10 000 🪙, докупка $10 = 10к)"
+                    >
+                      <Coins className="w-3.5 h-3.5 text-amber-400" />
+                      {myTokens.toLocaleString('ru-RU')} 🪙 (+$10)
+                    </button>
+                    <span aria-hidden="true">·</span>
+                    <button
+                      type="button"
+                      onClick={() => setPrankOverlay('qr')}
+                      className="inline-flex items-center gap-1 text-xs font-mono-tabular text-amber-200 hover:text-amber-100 underline underline-offset-4 cursor-pointer"
+                      title="20 игр бесплатно, затем оплата жетона по QR-коду"
+                    >
+                      {prankUnlocked
+                        ? 'Безлимит (QR-пранк)'
+                        : `Бесплатно: ${remainingFree}/${FREE_GAMES_LIMIT} · QR`}
+                    </button>
                   </div>
                 </div>
               </div>
@@ -567,8 +975,11 @@ const App: React.FC = () => {
           <AudioDeck
             theme={theme}
             onThemeChange={handleThemeChange}
-            modernDesign={modernDesign}
+            modernDesign={activeDesign}
             onRegenerateModernDesign={regenerateModernDesign}
+            nanoIndex={nanoIndex}
+            onSelectNanoIndex={setNanoIndex}
+            onCycleNanoDesign={cycleNanoDesign}
             track={track}
             onTrackChange={setTrack}
             muted={muted}
@@ -582,7 +993,7 @@ const App: React.FC = () => {
           />
         </div>
 
-        {/* 5-Game Atari Cartridge Selector + Match Settings */}
+        {/* 8-Game Atari Cartridge Selector + Match Settings */}
         {(activeTab === 'cpu' || activeTab === 'iigor' || activeTab === 'local2p') && (
           <div className="space-y-4">
             <GameSelector
@@ -593,12 +1004,15 @@ const App: React.FC = () => {
                 if (theme === 'modern') regenerateModernDesign();
               }}
               theme={theme}
-              modernDesign={modernDesign}
+              modernDesign={activeDesign}
               isIgorMode={isIgorTab}
             />
 
             <div className="flex flex-wrap items-center justify-between gap-4">
-              {(selectedGame === 'pong' || selectedGame === 'tanks' || selectedGame === 'bomberman') ? (
+              {(selectedGame === 'pong' ||
+                selectedGame === 'tanks' ||
+                selectedGame === 'bomberman' ||
+                selectedGame === 'snake') ? (
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="text-xs text-[#b5a898] font-medium">Игра до побед:</span>
                   <div className="inline-flex items-center gap-1">
@@ -679,14 +1093,102 @@ const App: React.FC = () => {
           </div>
         )}
 
+        {/* Purchasable II-Gor Special Effects Control Strip */}
+        {(activeTab === 'cpu' || activeTab === 'iigor') && isIgorTab && (
+          <div className="p-3.5 rounded-xl border border-rose-500/45 bg-gradient-to-r from-rose-950/60 via-[#1a0d14]/80 to-amber-950/40 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-200">
+                <Sparkles className="w-4 h-4 text-amber-300" />
+                Спецэффекты И-И-горя:
+              </span>
+              {ownedIgorEffects.length === 0 ? (
+                <span className="text-xs text-rose-200/80">
+                  Усильте арену молниями, золотым щитом, плазмой и короной босса за токены!
+                </span>
+              ) : (
+                IGOR_EFFECT_CATALOG.filter((fx) => ownedIgorEffects.includes(fx.id)).map((fx) => {
+                  const isActive = activeIgorEffects.includes(fx.id);
+                  return (
+                    <button
+                      key={fx.id}
+                      type="button"
+                      onClick={() => handleToggleIgorEffect(fx.id)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                        isActive
+                          ? 'bg-emerald-500/25 border-emerald-400/70 text-emerald-200'
+                          : 'bg-black/35 border-white/15 text-slate-300 hover:border-white/35'
+                      }`}
+                    >
+                      {fx.id === 'neon_storm' && <Zap className="w-3 h-3 text-cyan-300" />}
+                      {fx.id === 'golden_shield' && <Shield className="w-3 h-3 text-amber-300" />}
+                      {fx.id === 'turbo_overdrive' && <Flame className="w-3 h-3 text-rose-300" />}
+                      {fx.id === 'boss_crusher' && <Crown className="w-3 h-3 text-emerald-300" />}
+                      {fx.badge} {isActive ? 'ВКЛ' : 'ВЫКЛ'}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => openTokenShop('igor_fx')}
+              className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-rose-500 to-amber-500 hover:brightness-110 text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              Докупить спецэффекты ({ownedIgorEffects.length}/{IGOR_EFFECT_CATALOG.length})
+            </button>
+          </div>
+        )}
+
         {/* Active Arcade Arena for Selected Game (VS CPU / II-Gor / Local 2P) */}
         {(activeTab === 'cpu' || activeTab === 'iigor' || activeTab === 'local2p') && (
-          <>
+          <div
+            className={`relative rounded-2xl transition-all duration-300 ${
+              isIgorTab && activeIgorEffects.length > 0
+                ? [
+                    'p-1.5',
+                    activeIgorEffects.includes('boss_crusher')
+                      ? 'ring-2 ring-emerald-400/80 shadow-[0_0_45px_rgba(16,185,129,0.28)]'
+                      : '',
+                    activeIgorEffects.includes('golden_shield')
+                      ? 'ring-2 ring-amber-400/80 shadow-[0_0_40px_rgba(245,158,11,0.32)]'
+                      : '',
+                    activeIgorEffects.includes('neon_storm')
+                      ? 'shadow-[0_0_50px_rgba(34,211,238,0.32)] bg-gradient-to-br from-cyan-500/20 via-transparent to-fuchsia-500/20'
+                      : '',
+                    activeIgorEffects.includes('turbo_overdrive')
+                      ? 'bg-gradient-to-r from-rose-600/30 via-amber-500/20 to-rose-600/30 ring-2 ring-rose-500/75 shadow-[0_0_50px_rgba(244,63,94,0.38)]'
+                      : '',
+                  ].join(' ')
+                : ''
+            }`}
+          >
+            {isIgorTab && activeIgorEffects.length > 0 && (
+              <div className="pointer-events-none mb-2 px-3 py-1.5 rounded-lg bg-black/55 border border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-tabular">
+                <span className="text-amber-300 font-bold">
+                  АКТИВНЫЕ СПЕЦЭФФЕКТЫ И-И-ГОРЯ:
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {activeIgorEffects.includes('neon_storm') && (
+                    <span className="text-cyan-300">⚡ НЕОН-ШТОРМ</span>
+                  )}
+                  {activeIgorEffects.includes('golden_shield') && (
+                    <span className="text-amber-300">🛡 ЗОЛОТОЙ ЩИТ</span>
+                  )}
+                  {activeIgorEffects.includes('turbo_overdrive') && (
+                    <span className="text-rose-300">🔥 ПЛАЗМА-ПЕРЕГРУЗКА</span>
+                  )}
+                  {activeIgorEffects.includes('boss_crusher') && (
+                    <span className="text-emerald-300">👑 КОРОНА БОССА</span>
+                  )}
+                </div>
+              </div>
+            )}
             {selectedGame === 'pong' && (
               <PongArena
                 mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
                 theme={theme}
-                modernDesign={modernDesign}
+                modernDesign={activeDesign}
                 crtScanlines={crtScanlines}
                 winScore={winScore}
                 cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
@@ -694,13 +1196,14 @@ const App: React.FC = () => {
                 onRematchStart={regenerateModernDesign}
                 onRegenerateModernDesign={regenerateModernDesign}
                 onRecordResult={handleRecordResult}
+                onOpenTokenShop={() => openTokenShop('topup')}
               />
             )}
             {selectedGame === 'tanks' && (
               <TanksArena
                 mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
                 theme={theme}
-                modernDesign={modernDesign}
+                modernDesign={activeDesign}
                 crtScanlines={crtScanlines}
                 winScore={winScore}
                 cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
@@ -714,9 +1217,35 @@ const App: React.FC = () => {
               <BombermanArena
                 mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
                 theme={theme}
-                modernDesign={modernDesign}
+                modernDesign={activeDesign}
                 crtScanlines={crtScanlines}
                 winScore={winScore}
+                cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
+                playerName={user ? callsign : 'Игрок 1'}
+                onRematchStart={regenerateModernDesign}
+                onRegenerateModernDesign={regenerateModernDesign}
+                onRecordResult={handleRecordResult}
+              />
+            )}
+            {selectedGame === 'pacman' && (
+              <PacManArena
+                mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
+                theme={theme}
+                modernDesign={activeDesign}
+                crtScanlines={crtScanlines}
+                cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
+                playerName={user ? callsign : 'Игрок 1'}
+                onRematchStart={regenerateModernDesign}
+                onRegenerateModernDesign={regenerateModernDesign}
+                onRecordResult={handleRecordResult}
+              />
+            )}
+            {selectedGame === 'asteroids' && (
+              <AsteroidsArena
+                mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
+                theme={theme}
+                modernDesign={activeDesign}
+                crtScanlines={crtScanlines}
                 cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
                 playerName={user ? callsign : 'Игрок 1'}
                 onRematchStart={regenerateModernDesign}
@@ -728,7 +1257,7 @@ const App: React.FC = () => {
               <BreakoutArena
                 mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
                 theme={theme}
-                modernDesign={modernDesign}
+                modernDesign={activeDesign}
                 crtScanlines={crtScanlines}
                 cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
                 playerName={user ? callsign : 'Игрок 1'}
@@ -741,7 +1270,7 @@ const App: React.FC = () => {
               <InvadersArena
                 mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
                 theme={theme}
-                modernDesign={modernDesign}
+                modernDesign={activeDesign}
                 crtScanlines={crtScanlines}
                 cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
                 playerName={user ? callsign : 'Игрок 1'}
@@ -750,7 +1279,21 @@ const App: React.FC = () => {
                 onRecordResult={handleRecordResult}
               />
             )}
-          </>
+            {selectedGame === 'snake' && (
+              <SnakeArena
+                mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
+                theme={theme}
+                modernDesign={activeDesign}
+                crtScanlines={crtScanlines}
+                winScore={winScore}
+                cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
+                playerName={user ? callsign : 'Игрок 1'}
+                onRematchStart={regenerateModernDesign}
+                onRegenerateModernDesign={regenerateModernDesign}
+                onRecordResult={handleRecordResult}
+              />
+            )}
+          </div>
         )}
 
         {/* Active Online 1v1 Pong Match */}
@@ -758,7 +1301,7 @@ const App: React.FC = () => {
           <PongArena
             mode="online"
             theme={theme}
-            modernDesign={modernDesign}
+            modernDesign={activeDesign}
             crtScanlines={crtScanlines}
             winScore={activeRoom.winScore}
             cpuDifficulty="pro"
@@ -771,6 +1314,7 @@ const App: React.FC = () => {
             onForfeitOnline={handleForfeitOnline}
             onRecordResult={handleRecordResult}
             onExitOnlineMatch={() => void handleExitOnlineMatch()}
+            onOpenTokenShop={() => openTokenShop('topup')}
           />
         )}
 
@@ -784,6 +1328,14 @@ const App: React.FC = () => {
             onCallsignChange={setCallsign}
             onSaveCallsign={() => void handleSaveCallsign()}
             onSignIn={handleSignIn}
+            myTokens={myTokens}
+            myDesiredStake={myDesiredStake}
+            onUpdateMyStake={handleUpdateMyStake}
+            onOpenTokenShop={() => openTokenShop('topup')}
+            onStartLossSim={(stakeArg) => {
+              setLossSimStake(stakeArg ?? Math.min(2500, Math.max(500, myTokens)));
+              setLossSimOpen(true);
+            }}
             onlinePlayers={onlinePlayers}
             publicRooms={publicRooms}
             activeRoom={activeRoom}
@@ -807,7 +1359,7 @@ const App: React.FC = () => {
         }`}
       >
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3 text-xs">
-          <span>Atari Arcade Collection · Танчики, Бомбермен, Пинг-Понг, Арканоид и Захватчики</span>
+          <span>Atari Arcade · 8 классических игр · Atari 1972 / Супер Модерн / Nano Banana 3</span>
           <button
             type="button"
             onClick={() => setDeployModalOpen(true)}
@@ -824,6 +1376,43 @@ const App: React.FC = () => {
         onClose={() => setDeployModalOpen(false)}
         theme={theme}
       />
+
+      <TokenShopModal
+        open={tokenShopOpen}
+        initialTab={tokenShopTab}
+        theme={theme}
+        tokens={myTokens}
+        ownedEffects={ownedIgorEffects}
+        activeEffects={activeIgorEffects}
+        ledger={tokenLedger}
+        onClose={() => setTokenShopOpen(false)}
+        onTopUp={handleTopUpTokens}
+        onBuyEffect={handleBuyIgorEffect}
+        onToggleEffect={handleToggleIgorEffect}
+      />
+
+      <OnlineLossSimModal
+        open={lossSimOpen}
+        theme={theme}
+        playerName={user ? callsign : 'Игрок 1'}
+        currentTokens={myTokens}
+        initialStake={lossSimStake}
+        onClose={() => setLossSimOpen(false)}
+        onCommitLoss={handleCommitLossSim}
+        onOpenTokenShop={() => openTokenShop('topup')}
+      />
+
+      {prankOverlay !== 'none' && (
+        <CoinPaywallPrank
+          mode={prankOverlay}
+          gamesUsed={gamesUsed}
+          freeLimit={FREE_GAMES_LIMIT}
+          onOpenReveal={() => setPrankOverlay('reveal')}
+          onUnlockUnlimited={handleUnlockUnlimited}
+          onClosePreview={() => setPrankOverlay('none')}
+          canClosePreview={prankUnlocked || gamesUsed < FREE_GAMES_LIMIT}
+        />
+      )}
     </div>
   );
 };

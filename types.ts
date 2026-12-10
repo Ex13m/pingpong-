@@ -1,5 +1,13 @@
-export type ArcadeGameId = 'pong' | 'tanks' | 'bomberman' | 'breakout' | 'invaders';
-export type VisualTheme = 'atari' | 'modern';
+export type ArcadeGameId =
+  | 'tanks'
+  | 'bomberman'
+  | 'pacman'
+  | 'asteroids'
+  | 'breakout'
+  | 'invaders'
+  | 'snake'
+  | 'pong';
+export type VisualTheme = 'atari' | 'modern' | 'nano';
 export type MusicTrack = 'arcade72' | 'korobeiniki' | 'kalinka';
 export type GameMode = 'cpu' | 'local2p' | 'online';
 export type CpuDifficulty = 'easy' | 'pro' | 'master' | 'iigor';
@@ -49,6 +57,9 @@ export interface ModernDesignConfig {
   wallSparkColor: string;
   // Deterministic procedural seed for stars/geometry
   seed: number;
+  // Optional Nano Banana 3 generated studio artwork backdrop
+  artworkUrl?: string;
+  nanoIndex?: number;
 }
 
 export interface PlayerProfile {
@@ -60,6 +71,8 @@ export interface PlayerProfile {
   wins: number;
   losses: number;
   bestRally: number;
+  tokens: number;
+  desiredStake: number;
   lastSeenAt?: { toMillis: () => number } | null;
   createdAt?: { toMillis: () => number } | null;
   updatedAt?: { toMillis: () => number } | null;
@@ -76,6 +89,7 @@ export interface MatchRoom {
   guestName: string;
   winScore: number;
   crazyMode: boolean;
+  stake: number;
   winnerUid: string;
   hostY: number;
   guestY: number;
@@ -101,4 +115,13 @@ export interface ScoreRecord {
   bestRally: number;
   createdAt?: { toMillis: () => number } | null;
   updatedAt?: { toMillis: () => number } | null;
+}
+
+export interface TokenLedgerEntry {
+  id: string;
+  type: 'win' | 'loss' | 'topup' | 'sim_loss';
+  delta: number;
+  balanceAfter: number;
+  label: string;
+  createdAt: number;
 }

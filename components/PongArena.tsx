@@ -13,6 +13,7 @@ import {
   ShieldAlert,
   Shuffle,
   Snowflake,
+  Square,
   Trophy,
   Zap,
 } from 'lucide-react';
@@ -22,6 +23,11 @@ import {
   drawModernCourtBackground,
   drawModernPaddle,
 } from '../game/modernCourtRenderer';
+import {
+  blurActiveButton,
+  isTextInputFocused,
+  makeHoldButtonProps,
+} from '../game/controlHelpers';
 import { soundEngine } from '../game/soundEngine';
 import {
   BallEffect,
@@ -69,6 +75,7 @@ interface PongArenaProps {
     opponentScore: number;
   }) => void;
   onExitOnlineMatch?: () => void;
+  onOpenTokenShop?: () => void;
 }
 
 interface Particle {
@@ -129,6 +136,7 @@ export const PongArena: React.FC<PongArenaProps> = ({
   onForfeitOnline,
   onRecordResult,
   onExitOnlineMatch,
+  onOpenTokenShop,
 }) => {
   const isAtari = theme === 'atari';
   const isIgorMode = mode === 'cpu' && cpuDifficulty === 'iigor';
@@ -675,15 +683,32 @@ export const PongArena: React.FC<PongArenaProps> = ({
     }
   }, [mode]);
 
+  const stopGame = useCallback(() => {
+    if (mode === 'online') return;
+    soundEngine.stopMusic();
+    playStateRef.current = 'idle';
+    setPlayState('idle');
+    setWinnerSide(null);
+    setCalloutText(null);
+    setIgorBanner(null);
+    leftScoreRef.current = 0;
+    rightScoreRef.current = 0;
+    setLeftScore(0);
+    setRightScore(0);
+    ballXRef.current = COURT_W / 2;
+    ballYRef.current = COURT_H / 2;
+    ballVxRef.current = 0;
+    ballVyRef.current = 0;
+  }, [mode]);
+
   // Keyboard listener (W/S, Arrows, Space, P, 1-4 tricks)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
+      if (isTextInputFocused(e.target)) {
         return;
       }
 
-      if (e.code === 'KeyF') {
+      if (e.code === 'KeyF' && !keysRef.current.has('KeyW') && !keysRef.current.has('KeyS')) {
         e.preventDefault();
         toggleFullscreen();
         return;
@@ -706,9 +731,12 @@ export const PongArena: React.FC<PongArenaProps> = ({
       if (
         e.code === 'ArrowUp' ||
         e.code === 'ArrowDown' ||
-        e.code === 'Space'
+        e.code === 'Space' ||
+        e.code === 'Enter' ||
+        e.code === 'NumpadEnter'
       ) {
         e.preventDefault();
+        blurActiveButton();
       }
 
       keysRef.current.add(e.code);
@@ -721,7 +749,7 @@ export const PongArena: React.FC<PongArenaProps> = ({
         if (e.code === 'Digit2') triggerPlayerTrick(2);
         if (e.code === 'Digit3') triggerPlayerTrick(3);
         if (e.code === 'Digit4') triggerPlayerTrick(4);
-      } else if (playStateRef.current === 'idle' && e.code === 'Space' && mode !== 'online') {
+      } else if (playStateRef.current === 'idle' && (e.code === 'Space' || e.code === 'Enter') && mode !== 'online') {
         startGame();
       }
     };
@@ -730,11 +758,22 @@ export const PongArena: React.FC<PongArenaProps> = ({
       keysRef.current.delete(e.code);
     };
 
+    const clearKeys = () => {
+      keysRef.current.clear();
+    };
+    const onVisibility = () => {
+      if (document.hidden) keysRef.current.clear();
+    };
+
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', clearKeys);
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', clearKeys);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [togglePause, toggleFullscreen, exitFullscreen, triggerPlayerTrick, startGame, mode]);
 
@@ -1092,7 +1131,7 @@ export const PongArena: React.FC<PongArenaProps> = ({
         }
 
         // Update ball trail in Modern / Igor mode
-        if (theme === 'modern' || isIgorMode) {
+        if (theme !== 'atari' || isIgorMode) {
           const trailColor =
             ballEffectRef.current === 'fire'
               ? '#F97316'
@@ -1240,7 +1279,7 @@ export const PongArena: React.FC<PongArenaProps> = ({
       }
 
       // Draw Ball Motion Trail (Modern / Igor)
-      if ((theme === 'modern' || isIgorMode) && trailRef.current.length > 0) {
+      if ((theme !== 'atari' || isIgorMode) && trailRef.current.length > 0) {
         drawModernBallTrail(ctx, trailRef.current, BALL_R, activeDesign);
       }
 
@@ -1503,18 +1542,29 @@ export const PongArena: React.FC<PongArenaProps> = ({
                 </button>
               )}
               {mode !== 'online' && (playState === 'playing' || playState === 'paused') && (
-                <button
-                  type="button"
-                  onClick={togglePause}
-                  className={`px-3 py-1.5 rounded-lg border flex items-center gap-1.5 font-sans font-semibold whitespace-nowrap cursor-pointer ${
-                    isAtari
-                      ? 'border-[#5a4530] hover:border-amber-400 text-amber-200'
-                      : 'border-slate-700 hover:border-cyan-400 text-cyan-200'
-                  }`}
-                >
-                  {playState === 'paused' ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
-                  {playState === 'paused' ? 'Продолжить' : 'Пауза'}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={togglePause}
+                    className={`px-3 py-1.5 rounded-lg border flex items-center gap-1.5 font-sans font-semibold whitespace-nowrap cursor-pointer ${
+                      isAtari
+                        ? 'border-[#5a4530] hover:border-amber-400 text-amber-200'
+                        : 'border-slate-700 hover:border-cyan-400 text-cyan-200'
+                    }`}
+                  >
+                    {playState === 'paused' ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+                    {playState === 'paused' ? 'Продолжить' : 'Пауза'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={stopGame}
+                    className="px-3 py-1.5 rounded-lg border border-rose-500/45 bg-rose-950/35 hover:bg-rose-900/50 text-rose-200 flex items-center gap-1.5 font-sans font-semibold whitespace-nowrap cursor-pointer"
+                    title="Остановить игру"
+                  >
+                    <Square className="w-3 h-3 fill-current" />
+                    Стоп
+                  </button>
+                </>
               )}
               {mode === 'online' && playState === 'playing' && (
                 <button
@@ -1587,13 +1637,14 @@ export const PongArena: React.FC<PongArenaProps> = ({
                   : undefined
               }
               onPointerMove={(e) => {
-                if (mode === 'local2p') return;
+                if (mode === 'local2p' || playStateRef.current !== 'playing') return;
                 if (e.pointerType === 'mouse' || e.buttons > 0) {
                   updatePointerPaddle(e.clientY);
                 }
               }}
               onPointerDown={(e) => {
-                if (mode === 'local2p') return;
+                if (mode === 'local2p' || playStateRef.current !== 'playing') return;
+                if ((e.target as HTMLElement | null)?.closest('button')) return;
                 updatePointerPaddle(e.clientY);
               }}
             >
@@ -1754,18 +1805,45 @@ export const PongArena: React.FC<PongArenaProps> = ({
                 <div className="text-sm font-mono-tabular text-[#e0d6c9]">
                   Итоговый счёт: {leftScore} : {rightScore} · Макс. серия ударов: {maxRally}
                 </div>
-                {mode === 'online' ? (
-                  <button
-                    type="button"
-                    onClick={() => onExitOnlineMatch?.()}
-                    className={`px-6 py-2.5 text-sm font-semibold rounded-lg whitespace-nowrap cursor-pointer ${
-                      isAtari
-                        ? 'bg-amber-500 hover:bg-amber-400 text-[#14100b]'
-                        : 'bg-cyan-500 hover:bg-cyan-400 text-slate-950'
+                {mode === 'online' && onlineRoom && (onlineRoom.stake || 0) > 0 && (
+                  <div
+                    className={`px-4 py-2 rounded-xl border text-xs sm:text-sm font-bold font-mono-tabular ${
+                      (isOnlineHost && winnerSide === 'left') || (isOnlineGuest && winnerSide === 'right')
+                        ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200'
+                        : 'bg-rose-500/20 border-rose-400/60 text-rose-200'
                     }`}
                   >
-                    Вернуться в онлайн-зал
-                  </button>
+                    {(isOnlineHost && winnerSide === 'left') || (isOnlineGuest && winnerSide === 'right')
+                      ? `ВЫИГРЫШ ПО СТАВКЕ: +${onlineRoom.stake.toLocaleString('ru-RU')} 🪙 (Банк ${(onlineRoom.stake * 2).toLocaleString('ru-RU')} 🪙)`
+                      : `СПИСАНО ПО СТАВКЕ: −${onlineRoom.stake.toLocaleString('ru-RU')} 🪙`}
+                  </div>
+                )}
+                {mode === 'online' ? (
+                  <div className="flex flex-wrap items-center justify-center gap-2.5">
+                    {onlineRoom &&
+                      (onlineRoom.stake || 0) > 0 &&
+                      !((isOnlineHost && winnerSide === 'left') || (isOnlineGuest && winnerSide === 'right')) &&
+                      onOpenTokenShop && (
+                        <button
+                          type="button"
+                          onClick={onOpenTokenShop}
+                          className="px-5 py-2.5 text-sm font-semibold rounded-lg bg-amber-400 hover:bg-amber-300 text-[#140d04] whitespace-nowrap cursor-pointer"
+                        >
+                          Докупить 10 000 🪙 ($10)
+                        </button>
+                      )}
+                    <button
+                      type="button"
+                      onClick={() => onExitOnlineMatch?.()}
+                      className={`px-6 py-2.5 text-sm font-semibold rounded-lg whitespace-nowrap cursor-pointer ${
+                        isAtari
+                          ? 'bg-amber-500 hover:bg-amber-400 text-[#14100b]'
+                          : 'bg-cyan-500 hover:bg-cyan-400 text-slate-950'
+                      }`}
+                    >
+                      Вернуться в онлайн-зал
+                    </button>
+                  </div>
                 ) : (
                   <button
                     type="button"
@@ -1897,44 +1975,105 @@ export const PongArena: React.FC<PongArenaProps> = ({
             </span>
             {mode === 'online' && onlineRoom && (
               <span className="font-mono-tabular text-amber-300">
-                Стол {onlineRoom.roomCode} · Вы играете {isOnlineHost ? 'левой' : 'правой'} ракеткой
+                Стол {onlineRoom.roomCode}
+                {(onlineRoom.stake || 0) > 0
+                  ? ` · НА КОНУ: ${(onlineRoom.stake * 2).toLocaleString('ru-RU')} 🪙 (по ${onlineRoom.stake.toLocaleString('ru-RU')})`
+                  : ' · Без ставки'}
+                {' · '}Вы играете {isOnlineHost ? 'левой' : 'правой'} ракеткой
               </span>
             )}
           </div>
         </div>
       </div>
 
-      {/* Mobile Touch Fallback Buttons (>= 44px touch targets) */}
-      <div className="md:hidden grid grid-cols-2 gap-3 max-w-xs mx-auto select-none">
-        <button
-          type="button"
-          onPointerDown={() => keysRef.current.add('ArrowUp')}
-          onPointerUp={() => keysRef.current.delete('ArrowUp')}
-          onPointerLeave={() => keysRef.current.delete('ArrowUp')}
-          className={`h-14 rounded-xl border flex items-center justify-center gap-2 font-semibold active:scale-95 transition-transform cursor-pointer ${
-            isAtari
-              ? 'bg-[#1d1711] border-[#4f3d2b] text-amber-200'
-              : 'bg-slate-900 border-slate-700 text-slate-100'
-          }`}
-        >
-          <ArrowUp className="w-5 h-5" />
-          Вверх
-        </button>
-        <button
-          type="button"
-          onPointerDown={() => keysRef.current.add('ArrowDown')}
-          onPointerUp={() => keysRef.current.delete('ArrowDown')}
-          onPointerLeave={() => keysRef.current.delete('ArrowDown')}
-          className={`h-14 rounded-xl border flex items-center justify-center gap-2 font-semibold active:scale-95 transition-transform cursor-pointer ${
-            isAtari
-              ? 'bg-[#1d1711] border-[#4f3d2b] text-amber-200'
-              : 'bg-slate-900 border-slate-700 text-slate-100'
-          }`}
-        >
-          <ArrowDown className="w-5 h-5" />
-          Вниз
-        </button>
-      </div>
+      {/* Mobile Touch Fallback Buttons (pointer-captured, zero stuck keys, supports Local 2P) */}
+      {mode === 'local2p' ? (
+        <div className="md:hidden grid grid-cols-2 gap-3 max-w-md mx-auto select-none touch-none">
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              {...makeHoldButtonProps((p) => {
+                pointerTargetYRef.current = null;
+                if (p) keysRef.current.add('KeyW');
+                else keysRef.current.delete('KeyW');
+              })}
+              className="h-14 rounded-xl border border-amber-500/40 bg-amber-500/10 active:bg-amber-500/30 flex items-center justify-center gap-1 text-xs font-bold touch-none select-none"
+            >
+              <ArrowUp className="w-4 h-4" /> И1
+            </button>
+            <button
+              type="button"
+              {...makeHoldButtonProps((p) => {
+                pointerTargetYRef.current = null;
+                if (p) keysRef.current.add('KeyS');
+                else keysRef.current.delete('KeyS');
+              })}
+              className="h-14 rounded-xl border border-amber-500/40 bg-amber-500/10 active:bg-amber-500/30 flex items-center justify-center gap-1 text-xs font-bold touch-none select-none"
+            >
+              <ArrowDown className="w-4 h-4" /> И1
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              {...makeHoldButtonProps((p) => {
+                pointerTargetYRef.current = null;
+                if (p) keysRef.current.add('ArrowUp');
+                else keysRef.current.delete('ArrowUp');
+              })}
+              className="h-14 rounded-xl border border-cyan-500/40 bg-cyan-500/10 active:bg-cyan-500/30 flex items-center justify-center gap-1 text-xs font-bold touch-none select-none"
+            >
+              <ArrowUp className="w-4 h-4" /> И2
+            </button>
+            <button
+              type="button"
+              {...makeHoldButtonProps((p) => {
+                pointerTargetYRef.current = null;
+                if (p) keysRef.current.add('ArrowDown');
+                else keysRef.current.delete('ArrowDown');
+              })}
+              className="h-14 rounded-xl border border-cyan-500/40 bg-cyan-500/10 active:bg-cyan-500/30 flex items-center justify-center gap-1 text-xs font-bold touch-none select-none"
+            >
+              <ArrowDown className="w-4 h-4" /> И2
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="md:hidden grid grid-cols-2 gap-3 max-w-xs mx-auto select-none touch-none">
+          <button
+            type="button"
+            {...makeHoldButtonProps((p) => {
+              pointerTargetYRef.current = null;
+              if (p) keysRef.current.add('ArrowUp');
+              else keysRef.current.delete('ArrowUp');
+            })}
+            className={`h-14 rounded-xl border flex items-center justify-center gap-2 font-semibold active:scale-95 transition-transform cursor-pointer touch-none select-none ${
+              isAtari
+                ? 'bg-[#1d1711] border-[#4f3d2b] text-amber-200'
+                : 'bg-slate-900 border-slate-700 text-slate-100'
+            }`}
+          >
+            <ArrowUp className="w-5 h-5" />
+            Вверх
+          </button>
+          <button
+            type="button"
+            {...makeHoldButtonProps((p) => {
+              pointerTargetYRef.current = null;
+              if (p) keysRef.current.add('ArrowDown');
+              else keysRef.current.delete('ArrowDown');
+            })}
+            className={`h-14 rounded-xl border flex items-center justify-center gap-2 font-semibold active:scale-95 transition-transform cursor-pointer touch-none select-none ${
+              isAtari
+                ? 'bg-[#1d1711] border-[#4f3d2b] text-amber-200'
+                : 'bg-slate-900 border-slate-700 text-slate-100'
+            }`}
+          >
+            <ArrowDown className="w-5 h-5" />
+            Вниз
+          </button>
+        </div>
+      )}
     </div>
   );
 };

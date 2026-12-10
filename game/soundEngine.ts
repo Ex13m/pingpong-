@@ -282,7 +282,7 @@ class PongSoundEngine {
       while (this.nextStepTime < this.ctx.currentTime + 0.14) {
         this.scheduleStep(this.nextStepTime);
         const baseBpm = this.track === 'arcade72' ? 136 : this.track === 'korobeiniki' ? 142 : 148;
-        const boost = Math.min(28, (this.intensity - 1) * 2.5) + (this.theme === 'modern' ? 8 : 0);
+        const boost = Math.min(28, (this.intensity - 1) * 2.5) + (this.theme !== 'atari' ? 8 : 0);
         const stepDur = 60 / (baseBpm + boost) / 2;
         this.nextStepTime += stepDur;
       }
@@ -314,7 +314,7 @@ class PongSoundEngine {
 
     const step = seq[this.stepIndex % seq.length];
     this.stepIndex = (this.stepIndex + 1) % seq.length;
-    const isModern = this.theme === 'modern';
+    const isModern = this.theme !== 'atari';
 
     if (step.lead > 0) {
       const freq = midiToFreq(step.lead);
@@ -715,7 +715,7 @@ class PongSoundEngine {
     src.start(t);
     src.stop(t + dur + 0.02);
 
-    if (this.theme === 'modern' || heavy) {
+    if (this.theme !== 'atari' || heavy) {
       const sub = ctx.createOscillator();
       const sg = ctx.createGain();
       sub.type = 'sine';
@@ -765,6 +765,31 @@ class PongSoundEngine {
       this.playVoice(note, t, 0.09, 'triangle', 0.25, this.sfxGain);
       this.playVoice(note * 1.5, t + 0.01, 0.07, 'sine', 0.14, this.sfxGain);
     }
+  }
+
+  public playEvilLaugh(): void {
+    const ctx = this.ensureContext();
+    if (ctx && this.sfxGain && !this.muted && this.sfxEnabled) {
+      const t = ctx.currentTime;
+      // Wicked descending arcade "MUA-HA-HA-HA-HA!" synth bursts
+      const laughNotes = [460, 415, 370, 330, 294, 247, 210];
+      laughNotes.forEach((freq, i) => {
+        const start = t + i * 0.14;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = i % 2 === 0 ? 'sawtooth' : 'square';
+        osc.frequency.setValueAtTime(freq * 1.12, start);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.78, start + 0.11);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.linearRampToValueAtTime(0.28, start + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.12);
+        osc.connect(gain);
+        gain.connect(this.sfxGain!);
+        osc.start(start);
+        osc.stop(start + 0.13);
+      });
+    }
+    this.speakRussian('Муа-ха-ха-ха-ха! И-И-горь вас развёл! Играйте бесплатно!', 0.74, 0.92);
   }
 }
 

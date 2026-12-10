@@ -46,6 +46,14 @@
           "type": "integer",
           "description": "Longest consecutive paddle rally achieved."
         },
+        "tokens": {
+          "type": "integer",
+          "description": "Virtual arcade token balance (starts at 10000)."
+        },
+        "desiredStake": {
+          "type": "integer",
+          "description": "Preferred wager stake posted in the online player list (0..1000000)."
+        },
         "lastSeenAt": {
           "type": "string",
           "format": "date-time",
@@ -71,6 +79,8 @@
         "wins",
         "losses",
         "bestRally",
+        "tokens",
+        "desiredStake",
         "lastSeenAt",
         "createdAt",
         "updatedAt"
@@ -78,7 +88,7 @@
     },
     "Room": {
       "title": "Room",
-      "description": "Real-time 1v1 online Atari Pong match room.",
+      "description": "Real-time 1v1 online Atari Pong match room with optional token wager.",
       "type": "object",
       "properties": {
         "roomId": {
@@ -137,6 +147,10 @@
         "crazyMode": {
           "type": "boolean",
           "description": "Whether crazy tricks and curved power shots are enabled."
+        },
+        "stake": {
+          "type": "integer",
+          "description": "Token wager per player (0..1000000); winner takes opponent's stake."
         },
         "winnerUid": {
           "type": "string",
@@ -208,6 +222,7 @@
         "guestName",
         "winScore",
         "crazyMode",
+        "stake",
         "winnerUid",
         "hostY",
         "guestY",

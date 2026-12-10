@@ -14,10 +14,19 @@ import {
   ShieldAlert,
   Shuffle,
   Snowflake,
+  Square,
   Trophy,
   Zap,
 } from 'lucide-react';
 import { drawModernCourtBackground } from '../game/modernCourtRenderer';
+import {
+  blurActiveButton,
+  isP1FireCode,
+  isP2FireCode,
+  isTextInputFocused,
+  makeHoldButtonProps,
+} from '../game/controlHelpers';
+import { getNanoSprite } from '../game/nanoBananaThemes';
 import { soundEngine } from '../game/soundEngine';
 import { useArcadeFullscreen } from '../game/useArcadeFullscreen';
 import {
@@ -455,11 +464,20 @@ export const TanksArena: React.FC<TanksArenaProps> = ({
     }
   }, []);
 
+  const stopGame = useCallback(() => {
+    soundEngine.stopMusic();
+    playStateRef.current = 'idle';
+    setPlayState('idle');
+    setWinnerSide(null);
+    setCallout(null);
+    setIgorBanner(null);
+    resetRoundPositions();
+  }, [resetRoundPositions]);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) return;
-      if (e.code === 'KeyF') {
+      if (isTextInputFocused(e.target)) return;
+      if (e.code === 'KeyF' && !keysRef.current.has('KeyW') && !keysRef.current.has('KeyA') && !keysRef.current.has('KeyS') && !keysRef.current.has('KeyD')) {
         e.preventDefault();
         toggleFullscreen();
         return;
@@ -476,8 +494,11 @@ export const TanksArena: React.FC<TanksArenaProps> = ({
         }
         return;
       }
-      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+      if (
+        ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter', 'NumpadEnter'].includes(e.code)
+      ) {
         e.preventDefault();
+        blurActiveButton();
       }
       keysRef.current.add(e.code);
       if (playStateRef.current === 'playing') {
@@ -485,16 +506,24 @@ export const TanksArena: React.FC<TanksArenaProps> = ({
         if (e.code === 'Digit2') triggerPlayerTrick(2);
         if (e.code === 'Digit3') triggerPlayerTrick(3);
         if (e.code === 'Digit4') triggerPlayerTrick(4);
-      } else if (playStateRef.current === 'idle' && e.code === 'Space') {
+      } else if (playStateRef.current === 'idle' && (e.code === 'Space' || e.code === 'Enter')) {
         startGame();
       }
     };
     const onKeyUp = (e: KeyboardEvent) => keysRef.current.delete(e.code);
+    const clearKeys = () => keysRef.current.clear();
+    const onVisibility = () => {
+      if (document.hidden) keysRef.current.clear();
+    };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', clearKeys);
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', clearKeys);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [togglePause, toggleFullscreen, exitFullscreen, isFullscreenRef, triggerPlayerTrick, startGame]);
 
@@ -528,8 +557,18 @@ export const TanksArena: React.FC<TanksArenaProps> = ({
       else tank.dir = dy > 0 ? 'down' : 'up';
       const nx = tank.x + dx * speed * dt;
       const ny = tank.y + dy * speed * dt;
-      if (!hitsWall(nx, tank.y, 17)) tank.x = nx;
-      if (!hitsWall(tank.x, ny, 17)) tank.y = ny;
+      if (!hitsWall(nx, tank.y, 16)) {
+        tank.x = nx;
+      } else if (dx !== 0) {
+        const centerY = Math.floor(tank.y / TILE) * TILE + TILE / 2;
+        if (Math.abs(tank.y - centerY) < 16) tank.y += Math.sign(centerY - tank.y) * speed * 0.65 * dt;
+      }
+      if (!hitsWall(tank.x, ny, 16)) {
+        tank.y = ny;
+      } else if (dy !== 0) {
+        const centerX = Math.floor(tank.x / TILE) * TILE + TILE / 2;
+        if (Math.abs(tank.x - centerX) < 16) tank.x += Math.sign(centerX - tank.x) * speed * 0.65 * dt;
+      }
     };
 
     const fireFrom = (tank: Tank, color: string) => {
@@ -544,7 +583,7 @@ export const TanksArena: React.FC<TanksArenaProps> = ({
         bounces: 0,
         color,
       });
-      soundEngine.playShoot(theme === 'modern');
+      soundEngine.playShoot(theme !== 'atari');
     };
 
     const drawTank = (tank: Tank, bodyColor: string, accentColor: string, nowMs: number) => {
@@ -558,7 +597,25 @@ export const TanksArena: React.FC<TanksArenaProps> = ({
       const shielded = nowMs < tank.shieldUntil;
       const fill = frozen ? '#7DD3FC' : bodyColor;
 
-      if (theme === 'atari' && !isIgorMode) {
+      if (theme === 'nano') {
+        const tankImg = getNanoSprite('tank');
+        if (tankImg) {
+          ctx.shadowColor = fill;
+          ctx.shadowBlur = 16;
+          ctx.globalCompositeOperation = 'screen';
+          ctx.drawImage(tankImg, -26, -26, 52, 52);
+          // Subtle team color ring indicator around Nano Banana tank
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.strokeStyle = fill;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, 22, 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = fill;
+          ctx.fillRect(-15, -11, 30, 22);
+        }
+      } else if (theme === 'atari' && !isIgorMode) {
         // Authentic blocky 1977 Atari Combat pixel tank
         ctx.fillStyle = '#3f382e';
         ctx.fillRect(-18, -17, 36, 7);
@@ -633,7 +690,7 @@ export const TanksArena: React.FC<TanksArenaProps> = ({
         const p1Spd = (nowMs < p1.turboUntil ? 295 : 210) * Math.min(1.35, waveBoost);
         moveTank(p1, dx1, dy1, p1Spd, dt);
 
-        if (keys.has('Space') && p1.fireCd <= 0) {
+        if (Array.from(keys).some(isP1FireCode) && p1.fireCd <= 0) {
           p1.fireCd = nowMs < p1.rapidUntil ? 0.16 : 0.34;
           fireFrom(p1, theme === 'atari' && !isIgorMode ? '#FFF7D6' : activeDesign.leftPaddleColor);
         }
@@ -677,7 +734,7 @@ export const TanksArena: React.FC<TanksArenaProps> = ({
             }
             const p2Spd = (nowMs < e.turboUntil ? 295 : 210) * Math.min(1.35, waveBoost);
             moveTank(e, dx2, dy2, p2Spd, dt);
-            if ((keys.has('Enter') || keys.has('ShiftRight')) && e.fireCd <= 0) {
+            if (Array.from(keys).some(isP2FireCode) && e.fireCd <= 0) {
               e.fireCd = nowMs < e.rapidUntil ? 0.16 : 0.34;
               fireFrom(e, theme === 'atari' ? '#F4EFE6' : activeDesign.rightPaddleColor);
             }
@@ -913,7 +970,7 @@ export const TanksArena: React.FC<TanksArenaProps> = ({
       for (const b of bulletsRef.current) {
         ctx.save();
         ctx.fillStyle = b.color;
-        if (theme === 'modern' || isIgorMode) {
+        if (theme !== 'atari' || isIgorMode) {
           ctx.shadowColor = b.color;
           ctx.shadowBlur = 12;
         }
@@ -1039,14 +1096,25 @@ export const TanksArena: React.FC<TanksArenaProps> = ({
                 </button>
               )}
               {(playState === 'playing' || playState === 'paused') && (
-                <button
-                  type="button"
-                  onClick={togglePause}
-                  className="px-3 py-1.5 rounded-lg border border-white/20 hover:border-amber-400 text-slate-100 flex items-center gap-1.5 font-sans font-semibold whitespace-nowrap cursor-pointer"
-                >
-                  {playState === 'paused' ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
-                  {playState === 'paused' ? 'Продолжить' : 'Пауза'}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={togglePause}
+                    className="px-3 py-1.5 rounded-lg border border-white/20 hover:border-amber-400 text-slate-100 flex items-center gap-1.5 font-sans font-semibold whitespace-nowrap cursor-pointer"
+                  >
+                    {playState === 'paused' ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+                    {playState === 'paused' ? 'Продолжить' : 'Пауза'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={stopGame}
+                    className="px-3 py-1.5 rounded-lg border border-rose-500/45 bg-rose-950/35 hover:bg-rose-900/50 text-rose-200 flex items-center gap-1.5 font-sans font-semibold whitespace-nowrap cursor-pointer"
+                    title="Остановить игру"
+                  >
+                    <Square className="w-3 h-3 fill-current" />
+                    Стоп
+                  </button>
+                </>
               )}
               <button
                 type="button"
@@ -1199,27 +1267,27 @@ export const TanksArena: React.FC<TanksArenaProps> = ({
           )}
 
           <div className={`text-xs shrink-0 ${mutedText}`}>
-            Управление: WASD / Стрелки · Огонь: Пробел (Игрок 2: Enter) · Полный экран: F · Пауза: P · Мьют: M
+            {mode === 'local2p'
+              ? 'Игрок 1: W A S D + Пробел / E / Левый Shift · Игрок 2: ↑ ↓ ← → + Enter / Правый Shift / Numpad 0 · Пауза: P'
+              : 'Управление: WASD / Стрелки · Огонь: Пробел / E · Полный экран: F · Пауза: P · Мьют: M'}
           </div>
         </div>
       </div>
 
-      {/* Mobile Touch Pad */}
-      <div className="md:hidden flex items-center justify-between gap-4 max-w-sm mx-auto select-none">
+      {/* Mobile Touch Pad (pointer-captured, zero stuck keys) */}
+      <div className="md:hidden flex items-center justify-between gap-4 max-w-sm mx-auto select-none touch-none">
         <div className="grid grid-cols-3 gap-1.5">
           <div />
-          <button type="button" onPointerDown={() => holdKey('KeyW', true)} onPointerUp={() => holdKey('KeyW', false)} onPointerLeave={() => holdKey('KeyW', false)} className="w-12 h-12 rounded-lg border border-white/20 bg-white/5 flex items-center justify-center"><ArrowUp className="w-5 h-5" /></button>
+          <button type="button" {...makeHoldButtonProps((p) => holdKey('KeyW', p))} className="w-12 h-12 rounded-lg border border-white/20 bg-white/5 active:bg-amber-500/30 flex items-center justify-center touch-none select-none"><ArrowUp className="w-5 h-5" /></button>
           <div />
-          <button type="button" onPointerDown={() => holdKey('KeyA', true)} onPointerUp={() => holdKey('KeyA', false)} onPointerLeave={() => holdKey('KeyA', false)} className="w-12 h-12 rounded-lg border border-white/20 bg-white/5 flex items-center justify-center"><ArrowLeft className="w-5 h-5" /></button>
-          <button type="button" onPointerDown={() => holdKey('KeyS', true)} onPointerUp={() => holdKey('KeyS', false)} onPointerLeave={() => holdKey('KeyS', false)} className="w-12 h-12 rounded-lg border border-white/20 bg-white/5 flex items-center justify-center"><ArrowDown className="w-5 h-5" /></button>
-          <button type="button" onPointerDown={() => holdKey('KeyD', true)} onPointerUp={() => holdKey('KeyD', false)} onPointerLeave={() => holdKey('KeyD', false)} className="w-12 h-12 rounded-lg border border-white/20 bg-white/5 flex items-center justify-center"><ArrowRight className="w-5 h-5" /></button>
+          <button type="button" {...makeHoldButtonProps((p) => holdKey('KeyA', p))} className="w-12 h-12 rounded-lg border border-white/20 bg-white/5 active:bg-amber-500/30 flex items-center justify-center touch-none select-none"><ArrowLeft className="w-5 h-5" /></button>
+          <button type="button" {...makeHoldButtonProps((p) => holdKey('KeyS', p))} className="w-12 h-12 rounded-lg border border-white/20 bg-white/5 active:bg-amber-500/30 flex items-center justify-center touch-none select-none"><ArrowDown className="w-5 h-5" /></button>
+          <button type="button" {...makeHoldButtonProps((p) => holdKey('KeyD', p))} className="w-12 h-12 rounded-lg border border-white/20 bg-white/5 active:bg-amber-500/30 flex items-center justify-center touch-none select-none"><ArrowRight className="w-5 h-5" /></button>
         </div>
         <button
           type="button"
-          onPointerDown={() => holdKey('Space', true)}
-          onPointerUp={() => holdKey('Space', false)}
-          onPointerLeave={() => holdKey('Space', false)}
-          className="h-16 px-6 rounded-xl bg-amber-500 text-[#14100b] font-bold text-sm active:scale-95"
+          {...makeHoldButtonProps((p) => holdKey('Space', p))}
+          className="h-16 px-6 rounded-xl bg-amber-500 text-[#14100b] font-bold text-sm active:scale-95 touch-none select-none"
         >
           ОГОНЬ
         </button>

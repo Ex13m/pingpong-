@@ -12,10 +12,17 @@ import {
   Shuffle,
   Snowflake,
   Sparkles,
+  Square,
   Trophy,
   Zap,
 } from 'lucide-react';
 import { drawModernCourtBackground } from '../game/modernCourtRenderer';
+import {
+  blurActiveButton,
+  isTextInputFocused,
+  makeHoldButtonProps,
+} from '../game/controlHelpers';
+import { getNanoSprite } from '../game/nanoBananaThemes';
 import { soundEngine } from '../game/soundEngine';
 import { useArcadeFullscreen } from '../game/useArcadeFullscreen';
 import {
@@ -428,11 +435,22 @@ export const BreakoutArena: React.FC<BreakoutArenaProps> = ({
     }
   }, []);
 
+  const stopGame = useCallback(() => {
+    soundEngine.stopMusic();
+    playStateRef.current = 'idle';
+    setPlayState('idle');
+    setCallout(null);
+    setIgorBanner(null);
+    bricksRef.current = buildStageBricks(1);
+    ballsRef.current = [];
+    p1XRef.current = mode === 'local2p' ? W * 0.32 : W * 0.5;
+    p2XRef.current = W * 0.68;
+  }, [mode]);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) return;
-      if (e.code === 'KeyF') {
+      if (isTextInputFocused(e.target)) return;
+      if (e.code === 'KeyF' && !keysRef.current.has('KeyA') && !keysRef.current.has('KeyD')) {
         e.preventDefault();
         toggleFullscreen();
         return;
@@ -449,7 +467,10 @@ export const BreakoutArena: React.FC<BreakoutArenaProps> = ({
         }
         return;
       }
-      if (['ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+      if (['ArrowLeft', 'ArrowRight', 'Space', 'Enter', 'NumpadEnter'].includes(e.code)) {
+        e.preventDefault();
+        blurActiveButton();
+      }
       keysRef.current.add(e.code);
       if (['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'].includes(e.code)) pointerXRef.current = null;
       if (playStateRef.current === 'playing') {
@@ -457,16 +478,24 @@ export const BreakoutArena: React.FC<BreakoutArenaProps> = ({
         if (e.code === 'Digit2') triggerPlayerTrick(2);
         if (e.code === 'Digit3') triggerPlayerTrick(3);
         if (e.code === 'Digit4') triggerPlayerTrick(4);
-      } else if (playStateRef.current === 'idle' && e.code === 'Space') {
+      } else if (playStateRef.current === 'idle' && (e.code === 'Space' || e.code === 'Enter')) {
         startGame();
       }
     };
     const onKeyUp = (e: KeyboardEvent) => keysRef.current.delete(e.code);
+    const clearKeys = () => keysRef.current.clear();
+    const onVisibility = () => {
+      if (document.hidden) keysRef.current.clear();
+    };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', clearKeys);
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', clearKeys);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [togglePause, toggleFullscreen, exitFullscreen, isFullscreenRef, triggerPlayerTrick, startGame]);
 
@@ -733,7 +762,7 @@ export const BreakoutArena: React.FC<BreakoutArenaProps> = ({
       for (const br of bricksRef.current) {
         ctx.save();
         ctx.fillStyle = br.color;
-        if (theme === 'modern' || isIgorMode) {
+        if (theme !== 'atari' || isIgorMode) {
           ctx.shadowColor = br.color;
           ctx.shadowBlur = 10;
           ctx.beginPath();
@@ -795,7 +824,13 @@ export const BreakoutArena: React.FC<BreakoutArenaProps> = ({
       for (const ball of ballsRef.current) {
         const isFire = nowMs < ball.fireUntil;
         ctx.save();
-        if (theme === 'atari' && !isIgorMode && !isFire) {
+        const orbImg = theme === 'nano' && !isFire ? getNanoSprite('orb') : null;
+        if (orbImg) {
+          ctx.translate(ball.x, ball.y);
+          ctx.rotate(nowPerf * 0.008);
+          ctx.globalCompositeOperation = 'screen';
+          ctx.drawImage(orbImg, -15, -15, 30, 30);
+        } else if (theme === 'atari' && !isIgorMode && !isFire) {
           ctx.fillStyle = '#FFF9EC';
           ctx.fillRect(ball.x - 8, ball.y - 8, 16, 16);
         } else {
@@ -841,6 +876,7 @@ export const BreakoutArena: React.FC<BreakoutArenaProps> = ({
 
   const mutedText = isAtari ? 'text-[#b5a898]' : 'text-slate-400';
   const holdKey = (code: string, pressed: boolean) => {
+    pointerXRef.current = null;
     if (pressed) keysRef.current.add(code);
     else keysRef.current.delete(code);
   };
@@ -895,10 +931,16 @@ export const BreakoutArena: React.FC<BreakoutArenaProps> = ({
                 </button>
               )}
               {(playState === 'playing' || playState === 'paused') && (
-                <button type="button" onClick={togglePause} className="px-3 py-1.5 rounded-lg border border-white/20 hover:border-amber-400 text-slate-100 flex items-center gap-1.5 font-semibold whitespace-nowrap cursor-pointer">
-                  {playState === 'paused' ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
-                  {playState === 'paused' ? 'Продолжить' : 'Пауза'}
-                </button>
+                <>
+                  <button type="button" onClick={togglePause} className="px-3 py-1.5 rounded-lg border border-white/20 hover:border-amber-400 text-slate-100 flex items-center gap-1.5 font-semibold whitespace-nowrap cursor-pointer">
+                    {playState === 'paused' ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+                    {playState === 'paused' ? 'Продолжить' : 'Пауза'}
+                  </button>
+                  <button type="button" onClick={stopGame} className="px-3 py-1.5 rounded-lg border border-rose-500/45 bg-rose-950/35 hover:bg-rose-900/50 text-rose-200 flex items-center gap-1.5 font-semibold whitespace-nowrap cursor-pointer" title="Остановить игру">
+                    <Square className="w-3 h-3 fill-current" />
+                    Стоп
+                  </button>
+                </>
               )}
               <button type="button" onClick={toggleFullscreen} className="px-3 py-1.5 rounded-lg border border-white/20 bg-white/5 hover:bg-white/10 text-slate-100 flex items-center gap-1.5 font-semibold whitespace-nowrap cursor-pointer" title="Во весь экран (F)">
                 {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
@@ -927,11 +969,12 @@ export const BreakoutArena: React.FC<BreakoutArenaProps> = ({
                   : undefined
               }
               onPointerMove={(e) => {
-                if (mode === 'local2p') return;
+                if (mode === 'local2p' || playStateRef.current !== 'playing') return;
                 if (e.pointerType === 'mouse' || e.buttons > 0) updatePointerX(e.clientX);
               }}
               onPointerDown={(e) => {
-                if (mode === 'local2p') return;
+                if (mode === 'local2p' || playStateRef.current !== 'playing') return;
+                if ((e.target as HTMLElement | null)?.closest('button')) return;
                 updatePointerX(e.clientX);
               }}
             >
@@ -1043,10 +1086,23 @@ export const BreakoutArena: React.FC<BreakoutArenaProps> = ({
         </div>
       </div>
 
-      <div className="md:hidden grid grid-cols-2 gap-3 max-w-xs mx-auto select-none">
-        <button type="button" onPointerDown={() => holdKey('ArrowLeft', true)} onPointerUp={() => holdKey('ArrowLeft', false)} onPointerLeave={() => holdKey('ArrowLeft', false)} className="h-14 rounded-xl border border-white/20 bg-white/5 flex items-center justify-center gap-2 font-semibold"><ArrowLeft className="w-5 h-5" /> Влево</button>
-        <button type="button" onPointerDown={() => holdKey('ArrowRight', true)} onPointerUp={() => holdKey('ArrowRight', false)} onPointerLeave={() => holdKey('ArrowRight', false)} className="h-14 rounded-xl border border-white/20 bg-white/5 flex items-center justify-center gap-2 font-semibold">Вправо <ArrowRight className="w-5 h-5" /></button>
-      </div>
+      {mode === 'local2p' ? (
+        <div className="md:hidden grid grid-cols-2 gap-3 max-w-md mx-auto select-none touch-none">
+          <div className="grid grid-cols-2 gap-1.5">
+            <button type="button" {...makeHoldButtonProps((p) => holdKey('KeyA', p))} className="h-12 rounded-xl border border-amber-500/40 bg-amber-500/10 active:bg-amber-500/30 flex items-center justify-center gap-1 text-xs font-bold touch-none select-none"><ArrowLeft className="w-4 h-4" /> И1</button>
+            <button type="button" {...makeHoldButtonProps((p) => holdKey('KeyD', p))} className="h-12 rounded-xl border border-amber-500/40 bg-amber-500/10 active:bg-amber-500/30 flex items-center justify-center gap-1 text-xs font-bold touch-none select-none">И1 <ArrowRight className="w-4 h-4" /></button>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button type="button" {...makeHoldButtonProps((p) => holdKey('ArrowLeft', p))} className="h-12 rounded-xl border border-cyan-500/40 bg-cyan-500/10 active:bg-cyan-500/30 flex items-center justify-center gap-1 text-xs font-bold touch-none select-none"><ArrowLeft className="w-4 h-4" /> И2</button>
+            <button type="button" {...makeHoldButtonProps((p) => holdKey('ArrowRight', p))} className="h-12 rounded-xl border border-cyan-500/40 bg-cyan-500/10 active:bg-cyan-500/30 flex items-center justify-center gap-1 text-xs font-bold touch-none select-none">И2 <ArrowRight className="w-4 h-4" /></button>
+          </div>
+        </div>
+      ) : (
+        <div className="md:hidden grid grid-cols-2 gap-3 max-w-xs mx-auto select-none touch-none">
+          <button type="button" {...makeHoldButtonProps((p) => holdKey('ArrowLeft', p))} className="h-14 rounded-xl border border-white/20 bg-white/5 active:bg-amber-500/30 flex items-center justify-center gap-2 font-semibold touch-none select-none"><ArrowLeft className="w-5 h-5" /> Влево</button>
+          <button type="button" {...makeHoldButtonProps((p) => holdKey('ArrowRight', p))} className="h-14 rounded-xl border border-white/20 bg-white/5 active:bg-amber-500/30 flex items-center justify-center gap-2 font-semibold touch-none select-none">Вправо <ArrowRight className="w-5 h-5" /></button>
+        </div>
+      )}
     </div>
   );
 };

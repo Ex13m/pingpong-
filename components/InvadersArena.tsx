@@ -12,10 +12,19 @@ import {
   ShieldAlert,
   Shuffle,
   Snowflake,
+  Square,
   Trophy,
   Zap,
 } from 'lucide-react';
 import { drawModernCourtBackground } from '../game/modernCourtRenderer';
+import {
+  blurActiveButton,
+  isP1FireCode,
+  isP2FireCode,
+  isTextInputFocused,
+  makeHoldButtonProps,
+} from '../game/controlHelpers';
+import { getNanoSprite } from '../game/nanoBananaThemes';
 import { soundEngine } from '../game/soundEngine';
 import { useArcadeFullscreen } from '../game/useArcadeFullscreen';
 import {
@@ -152,6 +161,7 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
   const [wave, setWave] = useState(1);
   const [lives, setLives] = useState(3);
   const [marchSpeedPct, setMarchSpeedPct] = useState(100);
+  const marchSpeedPctRef = useRef(100);
   const [callout, setCallout] = useState<string | null>(null);
   const [igorBanner, setIgorBanner] = useState<string | null>(null);
   const [trickEnergy, setTrickEnergy] = useState(100);
@@ -408,11 +418,21 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
     }
   }, []);
 
+  const stopGame = useCallback(() => {
+    soundEngine.stopMusic();
+    playStateRef.current = 'idle';
+    setPlayState('idle');
+    setCallout(null);
+    setIgorBanner(null);
+    invadersRef.current = buildWave(1, isIgorMode);
+    bunkersRef.current = buildBunkers();
+    lasersRef.current = [];
+  }, [isIgorMode]);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) return;
-      if (e.code === 'KeyF') {
+      if (isTextInputFocused(e.target)) return;
+      if (e.code === 'KeyF' && !keysRef.current.has('KeyA') && !keysRef.current.has('KeyD')) {
         e.preventDefault();
         toggleFullscreen();
         return;
@@ -429,23 +449,34 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
         }
         return;
       }
-      if (['ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+      if (['ArrowLeft', 'ArrowRight', 'Space', 'Enter', 'NumpadEnter'].includes(e.code)) {
+        e.preventDefault();
+        blurActiveButton();
+      }
       keysRef.current.add(e.code);
       if (playStateRef.current === 'playing') {
         if (e.code === 'Digit1') triggerPlayerTrick(1);
         if (e.code === 'Digit2') triggerPlayerTrick(2);
         if (e.code === 'Digit3') triggerPlayerTrick(3);
         if (e.code === 'Digit4') triggerPlayerTrick(4);
-      } else if (playStateRef.current === 'idle' && e.code === 'Space') {
+      } else if (playStateRef.current === 'idle' && (e.code === 'Space' || e.code === 'Enter')) {
         startGame();
       }
     };
     const onKeyUp = (e: KeyboardEvent) => keysRef.current.delete(e.code);
+    const clearKeys = () => keysRef.current.clear();
+    const onVisibility = () => {
+      if (document.hidden) keysRef.current.clear();
+    };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', clearKeys);
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', clearKeys);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [togglePause, toggleFullscreen, exitFullscreen, isFullscreenRef, triggerPlayerTrick, startGame]);
 
@@ -478,13 +509,13 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
 
         p1CdRef.current = Math.max(0, p1CdRef.current - dt);
         const rapid = nowMs < rapidFireUntilRef.current;
-        if (keys.has('Space') && p1CdRef.current <= 0) {
+        if (Array.from(keys).some(isP1FireCode) && p1CdRef.current <= 0) {
           p1CdRef.current = rapid ? 0.14 : 0.28;
           lasersRef.current.push({
             x: p1XRef.current, y: H - 56, vx: 0, vy: -680,
             fromPlayer: true, color: theme === 'atari' && !isIgorMode ? '#FEF08A' : activeDesign.leftPaddleColor,
           });
-          soundEngine.playShoot(theme === 'modern');
+          soundEngine.playShoot(theme !== 'atari');
         }
 
         // Player 2 Co-op ship
@@ -493,13 +524,13 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
           if (keys.has('ArrowRight')) p2XRef.current += shipSpd * dt;
           p2XRef.current = Math.max(36, Math.min(W - 36, p2XRef.current));
           p2CdRef.current = Math.max(0, p2CdRef.current - dt);
-          if ((keys.has('Enter') || keys.has('ShiftRight')) && p2CdRef.current <= 0) {
+          if (Array.from(keys).some(isP2FireCode) && p2CdRef.current <= 0) {
             p2CdRef.current = 0.28;
             lasersRef.current.push({
               x: p2XRef.current, y: H - 56, vx: 0, vy: -680,
               fromPlayer: true, color: theme === 'atari' ? '#38BDF8' : activeDesign.rightPaddleColor,
             });
-            soundEngine.playShoot(theme === 'modern');
+            soundEngine.playShoot(theme !== 'atari');
           }
         }
 
@@ -510,7 +541,10 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
         const diffBase = cpuDifficulty === 'easy' ? 42 : cpuDifficulty === 'pro' ? 62 : cpuDifficulty === 'master' ? 84 : 76;
         const marchSpeed = (diffBase + (waveRef.current - 1) * 14) * (1 + killedRatio * 2.9);
         const speedPct = Math.round((1 + killedRatio * 2.9) * 100);
-        if (Math.abs(speedPct - marchSpeedPct) >= 15) setMarchSpeedPct(speedPct);
+        if (Math.abs(speedPct - marchSpeedPctRef.current) >= 15) {
+          marchSpeedPctRef.current = speedPct;
+          setMarchSpeedPct(speedPct);
+        }
         soundEngine.setIntensity(1 + Math.min(11, Math.floor(killedRatio * 9) + waveRef.current));
 
         if (nowMs >= fleetFrozenUntilRef.current && alive.length > 0) {
@@ -680,7 +714,7 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
         const u = ufoRef.current;
         ctx.save();
         ctx.fillStyle = '#F43F5E';
-        if (theme === 'modern' || isIgorMode) {
+        if (theme !== 'atari' || isIgorMode) {
           ctx.shadowColor = '#F43F5E';
           ctx.shadowBlur = 18;
         }
@@ -708,7 +742,7 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
                 : '#A855F7';
         ctx.save();
         ctx.fillStyle = col;
-        if (theme === 'modern' || isIgorMode) {
+        if (theme !== 'atari' || isIgorMode) {
           ctx.shadowColor = col;
           ctx.shadowBlur = 10;
         }
@@ -735,18 +769,27 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
       // Draw Player Starfighter(s)
       const drawShip = (sx: number, col: string) => {
         ctx.save();
-        ctx.fillStyle = col;
-        if (theme === 'modern' || isIgorMode) {
+        const shipImg = theme === 'nano' ? getNanoSprite('ship') : null;
+        if (shipImg) {
           ctx.shadowColor = col;
           ctx.shadowBlur = 16;
+          ctx.globalCompositeOperation = 'screen';
+          ctx.drawImage(shipImg, sx - 28, H - 68, 56, 56);
+          ctx.globalCompositeOperation = 'source-over';
+        } else {
+          ctx.fillStyle = col;
+          if (theme !== 'atari' || isIgorMode) {
+            ctx.shadowColor = col;
+            ctx.shadowBlur = 16;
+          }
+          ctx.beginPath();
+          ctx.moveTo(sx, H - 56);
+          ctx.lineTo(sx + 22, H - 30);
+          ctx.lineTo(sx - 22, H - 30);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillRect(sx - 6, H - 62, 12, 10);
         }
-        ctx.beginPath();
-        ctx.moveTo(sx, H - 56);
-        ctx.lineTo(sx + 22, H - 30);
-        ctx.lineTo(sx - 22, H - 30);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillRect(sx - 6, H - 62, 12, 10);
         if (nowMs < shieldUntilRef.current) {
           ctx.strokeStyle = '#10B981';
           ctx.lineWidth = 2.5;
@@ -765,7 +808,7 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
       for (const l of lasersRef.current) {
         ctx.save();
         ctx.fillStyle = l.color;
-        if (theme === 'modern' || isIgorMode) {
+        if (theme !== 'atari' || isIgorMode) {
           ctx.shadowColor = l.color;
           ctx.shadowBlur = 10;
         }
@@ -801,7 +844,7 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
 
     rafId = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(rafId);
-  }, [mode, theme, cpuDifficulty, isIgorMode, marchSpeedPct, spawnBurst, triggerShake, flashCallout, concludeMatch]);
+  }, [mode, theme, cpuDifficulty, isIgorMode, spawnBurst, triggerShake, flashCallout, concludeMatch]);
 
   const mutedText = isAtari ? 'text-[#b5a898]' : 'text-slate-400';
   const holdKey = (code: string, pressed: boolean) => {
@@ -858,10 +901,16 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
                 </button>
               )}
               {(playState === 'playing' || playState === 'paused') && (
-                <button type="button" onClick={togglePause} className="px-3 py-1.5 rounded-lg border border-white/20 hover:border-amber-400 text-slate-100 flex items-center gap-1.5 font-semibold whitespace-nowrap cursor-pointer">
-                  {playState === 'paused' ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
-                  {playState === 'paused' ? 'Продолжить' : 'Пауза'}
-                </button>
+                <>
+                  <button type="button" onClick={togglePause} className="px-3 py-1.5 rounded-lg border border-white/20 hover:border-amber-400 text-slate-100 flex items-center gap-1.5 font-semibold whitespace-nowrap cursor-pointer">
+                    {playState === 'paused' ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+                    {playState === 'paused' ? 'Продолжить' : 'Пауза'}
+                  </button>
+                  <button type="button" onClick={stopGame} className="px-3 py-1.5 rounded-lg border border-rose-500/45 bg-rose-950/35 hover:bg-rose-900/50 text-rose-200 flex items-center gap-1.5 font-semibold whitespace-nowrap cursor-pointer" title="Остановить игру">
+                    <Square className="w-3 h-3 fill-current" />
+                    Стоп
+                  </button>
+                </>
               )}
               <button type="button" onClick={toggleFullscreen} className="px-3 py-1.5 rounded-lg border border-white/20 bg-white/5 hover:bg-white/10 text-slate-100 flex items-center gap-1.5 font-semibold whitespace-nowrap cursor-pointer" title="Во весь экран (F)">
                 {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
@@ -993,15 +1042,17 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
           )}
 
           <div className={`text-xs shrink-0 ${mutedText}`}>
-            Управление: A / D + Пробел (Игрок 2: ← / → + Enter) · Полный экран: F · Пауза: P · Мьют: M
+            {mode === 'local2p'
+              ? 'Игрок 1: A / D + Пробел / E / Левый Shift · Игрок 2: ← / → + Enter / Правый Shift / Numpad 0 · Пауза: P'
+              : 'Управление: A / D или ← / → + Пробел / E · Полный экран: F · Пауза: P · Мьют: M'}
           </div>
         </div>
       </div>
 
-      <div className="md:hidden grid grid-cols-3 gap-2.5 max-w-sm mx-auto select-none">
-        <button type="button" onPointerDown={() => holdKey('ArrowLeft', true)} onPointerUp={() => holdKey('ArrowLeft', false)} onPointerLeave={() => holdKey('ArrowLeft', false)} className="h-14 rounded-xl border border-white/20 bg-white/5 flex items-center justify-center"><ArrowLeft className="w-5 h-5" /></button>
-        <button type="button" onPointerDown={() => holdKey('Space', true)} onPointerUp={() => holdKey('Space', false)} onPointerLeave={() => holdKey('Space', false)} className="h-14 rounded-xl bg-amber-500 text-[#14100b] font-bold text-sm">ОГОНЬ</button>
-        <button type="button" onPointerDown={() => holdKey('ArrowRight', true)} onPointerUp={() => holdKey('ArrowRight', false)} onPointerLeave={() => holdKey('ArrowRight', false)} className="h-14 rounded-xl border border-white/20 bg-white/5 flex items-center justify-center"><ArrowRight className="w-5 h-5" /></button>
+      <div className="md:hidden grid grid-cols-3 gap-2.5 max-w-sm mx-auto select-none touch-none">
+        <button type="button" {...makeHoldButtonProps((p) => holdKey('KeyA', p))} className="h-14 rounded-xl border border-white/20 bg-white/5 active:bg-amber-500/30 flex items-center justify-center touch-none select-none"><ArrowLeft className="w-5 h-5" /></button>
+        <button type="button" {...makeHoldButtonProps((p) => holdKey('Space', p))} className="h-14 rounded-xl bg-amber-500 text-[#14100b] font-bold text-sm active:scale-95 touch-none select-none">ОГОНЬ</button>
+        <button type="button" {...makeHoldButtonProps((p) => holdKey('KeyD', p))} className="h-14 rounded-xl border border-white/20 bg-white/5 active:bg-amber-500/30 flex items-center justify-center touch-none select-none"><ArrowRight className="w-5 h-5" /></button>
       </div>
     </div>
   );
