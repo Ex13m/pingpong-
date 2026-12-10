@@ -5,10 +5,13 @@ import {
   Flag,
   Flame,
   Magnet,
+  Maximize2,
+  Minimize2,
   Pause,
   Play,
   Shield,
   ShieldAlert,
+  Shuffle,
   Snowflake,
   Trophy,
   Zap,
@@ -39,6 +42,7 @@ interface PongArenaProps {
   cpuDifficulty: CpuDifficulty;
   playerName: string;
   onRematchStart?: () => void;
+  onRegenerateModernDesign?: () => void;
   // Online 1v1 props
   onlineRoom?: MatchRoom | null;
   myUid?: string | null;
@@ -117,6 +121,7 @@ export const PongArena: React.FC<PongArenaProps> = ({
   cpuDifficulty,
   playerName,
   onRematchStart,
+  onRegenerateModernDesign,
   onlineRoom = null,
   myUid = null,
   onSyncHostState,
@@ -131,11 +136,68 @@ export const PongArena: React.FC<PongArenaProps> = ({
   const isOnlineGuest = Boolean(mode === 'online' && onlineRoom && myUid && onlineRoom.guestUid === myUid);
   const effectiveWinScore = mode === 'online' && onlineRoom ? onlineRoom.winScore : winScore;
 
+  const arenaContainerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const modernDesignRef = useRef<ModernDesignConfig>(modernDesign);
   useEffect(() => {
     modernDesignRef.current = modernDesign;
   }, [modernDesign]);
+
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const isFullscreenRef = useRef(false);
+  const enteredNativeFullscreenRef = useRef(false);
+  useEffect(() => {
+    isFullscreenRef.current = isFullscreen;
+  }, [isFullscreen]);
+
+  const exitFullscreen = useCallback(() => {
+    setIsFullscreen(false);
+    enteredNativeFullscreenRef.current = false;
+    if (typeof document !== 'undefined' && document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {
+        // Ignore exit errors
+      });
+    }
+  }, []);
+
+  const toggleFullscreen = useCallback(() => {
+    if (isFullscreenRef.current) {
+      exitFullscreen();
+      return;
+    }
+    setIsFullscreen(true);
+    const el = arenaContainerRef.current;
+    if (el && typeof el.requestFullscreen === 'function') {
+      el.requestFullscreen()
+        .then(() => {
+          enteredNativeFullscreenRef.current = true;
+        })
+        .catch(() => {
+          // Graceful fallback: viewport theater fullscreen stays active in iframes
+          enteredNativeFullscreenRef.current = false;
+        });
+    }
+  }, [exitFullscreen]);
+
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      if (!document.fullscreenElement && enteredNativeFullscreenRef.current) {
+        enteredNativeFullscreenRef.current = false;
+        setIsFullscreen(false);
+      }
+    };
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
+  }, []);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isFullscreen]);
 
   const [playState, setPlayState] = useState<PlayState>('idle');
   const [countdownVal, setCountdownVal] = useState(3);
@@ -621,6 +683,18 @@ export const PongArena: React.FC<PongArenaProps> = ({
         return;
       }
 
+      if (e.code === 'KeyF') {
+        e.preventDefault();
+        toggleFullscreen();
+        return;
+      }
+
+      if (e.code === 'Escape' && isFullscreenRef.current) {
+        e.preventDefault();
+        exitFullscreen();
+        return;
+      }
+
       if (e.code === 'KeyP' || e.code === 'Escape') {
         if (playStateRef.current === 'playing' || playStateRef.current === 'paused') {
           e.preventDefault();
@@ -662,7 +736,7 @@ export const PongArena: React.FC<PongArenaProps> = ({
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [togglePause, triggerPlayerTrick, startGame, mode]);
+  }, [togglePause, toggleFullscreen, exitFullscreen, triggerPlayerTrick, startGame, mode]);
 
   // Pointer/Touch paddle tracking directly on canvas
   const updatePointerPaddle = useCallback((clientY: number) => {
@@ -1334,8 +1408,8 @@ export const PongArena: React.FC<PongArenaProps> = ({
 
   return (
     <div className="w-full space-y-5">
-      {/* Crazy II-Gor Live Warning & Status Strip */}
-      {isIgorMode && (igorBanner || shrinkSecLeft > 0 || megaSecLeft > 0 || frozenSecLeft > 0 || wallSecLeft > 0) && (
+      {/* Crazy II-Gor Live Warning & Status Strip (outside fullscreen) */}
+      {!isFullscreen && isIgorMode && (igorBanner || shrinkSecLeft > 0 || megaSecLeft > 0 || frozenSecLeft > 0 || wallSecLeft > 0) && (
         <div className="px-4 py-3 rounded-xl bg-rose-950/85 border border-rose-500/70 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 text-sm font-bold text-amber-300">
             <ShieldAlert className="w-5 h-5 text-rose-400 shrink-0" />
@@ -1350,14 +1424,25 @@ export const PongArena: React.FC<PongArenaProps> = ({
         </div>
       )}
 
-      {/* Main Atari Woodgrain / Super Modern Arcade Cabinet */}
+      {/* Main Atari Woodgrain / Super Modern Arcade Cabinet (supports Fullscreen Mode) */}
       <div
-        className={`p-3 sm:p-5 transition-colors duration-300 ${
+        ref={arenaContainerRef}
+        className={`transition-colors duration-300 ${
+          isFullscreen
+            ? 'fixed inset-0 z-50 w-screen h-dvh p-2 sm:p-4 flex flex-col rounded-none border-0'
+            : 'p-3 sm:p-5 rounded-2xl shadow-2xl'
+        } ${
           isIgorMode
-            ? 'bg-gradient-to-br from-[#2a1119] via-[#1a0d14] to-[#24160c] rounded-2xl border-2 border-rose-500/70 shadow-[0_0_45px_rgba(244,63,94,0.22)]'
+            ? isFullscreen
+              ? 'bg-gradient-to-br from-[#2a1119] via-[#12080f] to-[#24160c]'
+              : 'bg-gradient-to-br from-[#2a1119] via-[#1a0d14] to-[#24160c] border-2 border-rose-500/70 shadow-[0_0_45px_rgba(244,63,94,0.22)]'
             : isAtari
-              ? 'atari-woodgrain rounded-2xl border-2 border-[#6a482c] shadow-2xl'
-              : 'rounded-2xl border shadow-2xl'
+              ? isFullscreen
+                ? 'atari-woodgrain'
+                : 'atari-woodgrain border-2 border-[#6a482c]'
+              : isFullscreen
+                ? ''
+                : 'border'
         }`}
         style={
           !isAtari && !isIgorMode
@@ -1369,7 +1454,11 @@ export const PongArena: React.FC<PongArenaProps> = ({
         }
       >
         <div
-          className={`p-3 sm:p-5 rounded-xl space-y-4 transition-colors duration-300 ${
+          className={`rounded-xl transition-colors duration-300 ${
+            isFullscreen
+              ? 'flex-1 min-h-0 flex flex-col justify-between p-2.5 sm:p-4 gap-2.5 sm:gap-3'
+              : 'p-3 sm:p-5 space-y-4'
+          } ${
             isIgorMode
               ? 'bg-[#120a0f] border border-rose-500/35'
               : isAtari
@@ -1379,7 +1468,7 @@ export const PongArena: React.FC<PongArenaProps> = ({
           style={!isAtari && !isIgorMode ? { backgroundColor: modernDesign.innerBg } : undefined}
         >
           {/* Compact Top Match Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 text-xs sm:text-sm shrink-0">
             <div className="flex items-center gap-3">
               <span
                 className={`font-bold ${isAtari ? 'text-amber-300' : ''}`}
@@ -1398,15 +1487,26 @@ export const PongArena: React.FC<PongArenaProps> = ({
               </span>
             </div>
 
-            <div className="flex items-center gap-4 text-xs font-mono-tabular">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs font-mono-tabular">
               <span className={mutedText}>
                 До {effectiveWinScore} · Серия: <strong className="text-white">{rally}</strong> (макс. {maxRally})
               </span>
+              {isFullscreen && !isAtari && !isIgorMode && onRegenerateModernDesign && (
+                <button
+                  type="button"
+                  onClick={onRegenerateModernDesign}
+                  className="px-2.5 py-1.5 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-slate-100 flex items-center gap-1.5 font-sans font-semibold whitespace-nowrap cursor-pointer"
+                  title="Сгенерировать новый дизайн арены"
+                >
+                  <Shuffle className="w-3.5 h-3.5" style={{ color: modernDesign.accentHex }} />
+                  Новый вид
+                </button>
+              )}
               {mode !== 'online' && (playState === 'playing' || playState === 'paused') && (
                 <button
                   type="button"
                   onClick={togglePause}
-                  className={`px-3 py-1.5 rounded-lg border flex items-center gap-1.5 font-sans font-semibold cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg border flex items-center gap-1.5 font-sans font-semibold whitespace-nowrap cursor-pointer ${
                     isAtari
                       ? 'border-[#5a4530] hover:border-amber-400 text-amber-200'
                       : 'border-slate-700 hover:border-cyan-400 text-cyan-200'
@@ -1420,35 +1520,83 @@ export const PongArena: React.FC<PongArenaProps> = ({
                 <button
                   type="button"
                   onClick={handleForfeit}
-                  className="px-3 py-1.5 rounded-lg border border-rose-500/50 text-rose-200 hover:bg-rose-950/60 flex items-center gap-1.5 font-sans font-semibold cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg border border-rose-500/50 text-rose-200 hover:bg-rose-950/60 flex items-center gap-1.5 font-sans font-semibold whitespace-nowrap cursor-pointer"
                 >
                   <Flag className="w-3.5 h-3.5" />
                   Сдаться
                 </button>
               )}
+              <button
+                type="button"
+                onClick={toggleFullscreen}
+                className={`px-3 py-1.5 rounded-lg border flex items-center gap-1.5 font-sans font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                  isAtari
+                    ? 'border-[#5a4530] bg-[#1e1711] hover:border-amber-400 text-amber-200'
+                    : 'border-white/20 bg-white/5 hover:bg-white/10 text-slate-100'
+                }`}
+                title="Полноэкранный режим (клавиша F)"
+              >
+                {isFullscreen ? (
+                  <>
+                    <Minimize2 className="w-3.5 h-3.5" />
+                    Выйти
+                  </>
+                ) : (
+                  <>
+                    <Maximize2 className="w-3.5 h-3.5" />
+                    Во весь экран
+                  </>
+                )}
+              </button>
             </div>
           </div>
 
+          {/* Compact II-Gor alert inside fullscreen */}
+          {isFullscreen && isIgorMode && (igorBanner || shrinkSecLeft > 0 || megaSecLeft > 0 || frozenSecLeft > 0 || wallSecLeft > 0) && (
+            <div className="px-3 py-1.5 rounded-lg bg-rose-950/85 border border-rose-500/60 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+              <div className="flex items-center gap-2 font-bold text-amber-300">
+                <ShieldAlert className="w-4 h-4 text-rose-400 shrink-0" />
+                <span>{igorBanner || 'РЕЖИМ И-И-ГОРЬ АКТИВЕН'}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-3 font-mono-tabular font-semibold">
+                {shrinkSecLeft > 0 && <span className="text-rose-200">Мини: {shrinkSecLeft}с</span>}
+                {megaSecLeft > 0 && <span className="text-emerald-300">Мега: {megaSecLeft}с</span>}
+                {frozenSecLeft > 0 && <span className="text-cyan-300">Заморозка: {frozenSecLeft}с</span>}
+                {wallSecLeft > 0 && <span className="text-amber-200">Щит: {wallSecLeft}с</span>}
+              </div>
+            </div>
+          )}
+
           {/* Interactive 16:10 Pong Court Canvas */}
-          <div
-            className={`relative w-full max-w-[960px] mx-auto aspect-[1000/620] overflow-hidden select-none touch-none ${
-              shaking ? 'animate-board-shake' : ''
-            } ${
-              isAtari && !isIgorMode
-                ? 'border-2 border-[#6e553b] bg-[#090907]'
-                : 'rounded-xl border border-slate-700/80 bg-[#060a14]'
-            }`}
-            onPointerMove={(e) => {
-              if (mode === 'local2p') return;
-              if (e.pointerType === 'mouse' || e.buttons > 0) {
-                updatePointerPaddle(e.clientY);
+          <div className={isFullscreen ? 'flex-1 min-h-0 w-full flex items-center justify-center' : 'w-full'}>
+            <div
+              className={`relative mx-auto aspect-[1000/620] overflow-hidden select-none touch-none ${
+                isFullscreen ? 'max-h-full max-w-full' : 'w-full max-w-[960px]'
+              } ${shaking ? 'animate-board-shake' : ''} ${
+                isAtari && !isIgorMode
+                  ? 'border-2 border-[#6e553b] bg-[#090907]'
+                  : 'rounded-xl border border-slate-700/80 bg-[#060a14]'
+              }`}
+              style={
+                isFullscreen
+                  ? {
+                      width: isIgorMode
+                        ? 'min(100%, calc((100dvh - 220px) * 1.6129))'
+                        : 'min(100%, calc((100dvh - 110px) * 1.6129))',
+                    }
+                  : undefined
               }
-            }}
-            onPointerDown={(e) => {
-              if (mode === 'local2p') return;
-              updatePointerPaddle(e.clientY);
-            }}
-          >
+              onPointerMove={(e) => {
+                if (mode === 'local2p') return;
+                if (e.pointerType === 'mouse' || e.buttons > 0) {
+                  updatePointerPaddle(e.clientY);
+                }
+              }}
+              onPointerDown={(e) => {
+                if (mode === 'local2p') return;
+                updatePointerPaddle(e.clientY);
+              }}
+            >
             <canvas
               ref={canvasRef}
               className="w-full h-full block"
@@ -1646,11 +1794,12 @@ export const PongArena: React.FC<PongArenaProps> = ({
                 )}
               </div>
             )}
+            </div>
           </div>
 
           {/* Player's Crazy Tricks Arsenal Panel (Режим «И-И-горь») */}
           {isIgorMode && (
-            <div className="pt-3 border-t border-rose-500/30 space-y-3">
+            <div className="pt-2.5 border-t border-rose-500/30 space-y-2.5 shrink-0">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="text-sm font-bold text-amber-300 flex items-center gap-2">
                   <Zap className="w-4 h-4 text-rose-400" />
@@ -1742,9 +1891,9 @@ export const PongArena: React.FC<PongArenaProps> = ({
           )}
 
           {/* Compact Footer Controls Hint */}
-          <div className={`flex flex-wrap items-center justify-between gap-2 text-xs ${mutedText}`}>
+          <div className={`flex flex-wrap items-center justify-between gap-2 text-xs shrink-0 ${mutedText}`}>
             <span>
-              Управление: мышь по полю, касание пальцем или клавиши W / S / ↑ / ↓ · Пауза: P · Мьют: M
+              Управление: мышь по полю, касание пальцем или клавиши W / S / ↑ / ↓ · Полный экран: F · Пауза: P · Мьют: M
             </span>
             {mode === 'online' && onlineRoom && (
               <span className="font-mono-tabular text-amber-300">

@@ -676,6 +676,96 @@ class PongSoundEngine {
       });
     }
   }
+
+  public playShoot(isLaser = false): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxGain || this.muted || !this.sfxEnabled) return;
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = this.theme === 'atari' ? 'square' : isLaser ? 'sawtooth' : 'triangle';
+    osc.frequency.setValueAtTime(isLaser ? 1320 : 840, t);
+    osc.frequency.exponentialRampToValueAtTime(isLaser ? 240 : 180, t + (isLaser ? 0.14 : 0.09));
+    g.gain.setValueAtTime(0.24, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + (isLaser ? 0.15 : 0.1));
+    osc.connect(g);
+    g.connect(this.sfxGain);
+    osc.start(t);
+    osc.stop(t + 0.17);
+  }
+
+  public playExplosion(heavy = false): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxGain || !this.noiseBuffer || this.muted || !this.sfxEnabled) return;
+    const t = ctx.currentTime;
+    const dur = heavy ? 0.42 : 0.24;
+
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(this.theme === 'atari' ? 900 : 1400, t);
+    filter.frequency.exponentialRampToValueAtTime(110, t + dur);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(heavy ? 0.48 : 0.32, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.sfxGain);
+    src.start(t);
+    src.stop(t + dur + 0.02);
+
+    if (this.theme === 'modern' || heavy) {
+      const sub = ctx.createOscillator();
+      const sg = ctx.createGain();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(heavy ? 120 : 150, t);
+      sub.frequency.exponentialRampToValueAtTime(28, t + dur);
+      sg.gain.setValueAtTime(heavy ? 0.45 : 0.25, t);
+      sg.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      sub.connect(sg);
+      sg.connect(this.sfxGain);
+      sub.start(t);
+      sub.stop(t + dur + 0.02);
+    }
+  }
+
+  public playBombPlace(): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxGain || this.muted || !this.sfxEnabled) return;
+    const t = ctx.currentTime;
+    this.playVoice(210, t, 0.06, this.theme === 'atari' ? 'square' : 'triangle', 0.24, this.sfxGain);
+    this.playVoice(150, t + 0.05, 0.07, 'sine', 0.22, this.sfxGain);
+  }
+
+  public playPowerup(): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxGain || this.muted || !this.sfxEnabled) return;
+    const t = ctx.currentTime;
+    [C5, E5, G5, C6].forEach((m, i) => {
+      this.playVoice(
+        midiToFreq(m),
+        t + i * 0.045,
+        0.13,
+        this.theme === 'atari' ? 'square' : 'triangle',
+        0.22,
+        this.sfxGain!
+      );
+    });
+  }
+
+  public playBrickBreak(combo = 1): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxGain || this.muted || !this.sfxEnabled) return;
+    const t = ctx.currentTime;
+    const note = midiToFreq(64 + Math.min(18, combo));
+    if (this.theme === 'atari') {
+      this.playVoice(note, t, 0.06, 'square', 0.26, this.sfxGain);
+    } else {
+      this.playVoice(note, t, 0.09, 'triangle', 0.25, this.sfxGain);
+      this.playVoice(note * 1.5, t + 0.01, 0.07, 'sine', 0.14, this.sfxGain);
+    }
+  }
 }
 
 export const soundEngine = new PongSoundEngine();

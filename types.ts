@@ -1,3 +1,4 @@
+export type ArcadeGameId = 'pong' | 'tanks' | 'bomberman' | 'breakout' | 'invaders';
 export type VisualTheme = 'atari' | 'modern';
 export type MusicTrack = 'arcade72' | 'korobeiniki' | 'kalinka';
 export type GameMode = 'cpu' | 'local2p' | 'online';

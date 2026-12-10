@@ -2,9 +2,14 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { LogOut, Rocket } from 'lucide-react';
 import { AudioDeck } from './components/AudioDeck';
+import { BombermanArena } from './components/BombermanArena';
+import { BreakoutArena } from './components/BreakoutArena';
 import { DeployGuideModal } from './components/DeployGuideModal';
+import { GameSelector } from './components/GameSelector';
+import { InvadersArena } from './components/InvadersArena';
 import { OnlineLobby } from './components/OnlineLobby';
 import { PongArena } from './components/PongArena';
+import { TanksArena } from './components/TanksArena';
 import { generateModernDesign } from './game/modernThemes';
 import { soundEngine } from './game/soundEngine';
 import marqueeImageUrl from './src/assets/images/atari_pong_marquee_1796858787721.jpg';
@@ -28,6 +33,7 @@ import {
   upsertPlayerPresence,
 } from './services/firebase';
 import {
+  ArcadeGameId,
   BallEffect,
   CpuDifficulty,
   GameMode,
@@ -67,8 +73,9 @@ const App: React.FC = () => {
   }, []);
 
   // Navigation & Match Setup
+  const [selectedGame, setSelectedGame] = useState<ArcadeGameId>('tanks');
   const [activeTab, setActiveTab] = useState<NavTab>('cpu');
-  const [winScore, setWinScore] = useState(7);
+  const [winScore, setWinScore] = useState(5);
   const [cpuDifficulty, setCpuDifficulty] = useState<CpuDifficulty>('pro');
   const [deployModalOpen, setDeployModalOpen] = useState(false);
   const [marqueeFailed, setMarqueeFailed] = useState(false);
@@ -410,7 +417,7 @@ const App: React.FC = () => {
             }`}
             style={!isAtari ? { color: modernDesign.accentHex } : undefined}
           >
-            ATARI PONG 72
+            ATARI ARCADE 72
           </button>
 
           <nav className="flex items-center gap-4 md:gap-7 overflow-x-auto">
@@ -533,22 +540,22 @@ const App: React.FC = () => {
                     }`}
                   >
                     {isIgorTab
-                      ? 'РЕЖИМ И-И-ГОРЬ: ПЕРЕХВАТЫ И ФИНТЫ'
+                      ? 'РЕЖИМ И-И-ГОРЬ: ПЕРЕХВАТЫ, ЧИТЫ И ФИНТЫ'
                       : isAtari
-                        ? 'ATARI PONG 1972 — КЛАССИКА'
+                        ? 'ATARI ARCADE — КОЛЛЕКЦИЯ 1972–1983'
                         : `СУПЕР МОДЕРН · ${modernDesign.name.toUpperCase()}`}
                   </h1>
                   <div className="text-xs md:text-sm text-[#ddd3c6] flex flex-wrap items-center gap-2">
                     <span>
                       {isAtari
-                        ? 'Классика Atari 72 и Супер Модерн'
+                        ? 'Танчики, Бомбермен, Пинг-Понг, Арканоид и Захватчики'
                         : `Арена: ${modernDesign.subtitle}`}
                     </span>
                     <span aria-hidden="true">·</span>
-                    <span>Онлайн 1 на 1, ИИ, 2 игрока и режим И-И-горь</span>
+                    <span>Против ИИ, режим И-И-горь, На двоих и Онлайн</span>
                     <span aria-hidden="true">·</span>
                     <span className="font-mono-tabular text-amber-300">
-                      Лучшая серия: {localBestRally}
+                      Рекорд серии: {localBestRally}
                     </span>
                   </div>
                 </div>
@@ -575,96 +582,175 @@ const App: React.FC = () => {
           />
         </div>
 
-        {/* Local Match Setup Bar (Win Score & Difficulty) */}
+        {/* 5-Game Atari Cartridge Selector + Match Settings */}
         {(activeTab === 'cpu' || activeTab === 'iigor' || activeTab === 'local2p') && (
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="text-xs text-[#b5a898] font-medium">Игра до очков:</span>
-              <div className="inline-flex items-center gap-1">
-                {[5, 7, 11].map((pts) => (
-                  <button
-                    key={pts}
-                    type="button"
-                    onClick={() => setWinScore(pts)}
-                    className={`px-3 py-1 text-xs font-mono-tabular font-semibold rounded-md border transition-colors cursor-pointer ${
-                      winScore === pts
-                        ? isAtari
-                          ? 'bg-amber-500 border-amber-400 text-[#14100b]'
-                          : 'bg-cyan-500 border-cyan-400 text-slate-950'
-                        : isAtari
-                          ? 'border-[#4a3928] text-[#cfc5b7] hover:border-amber-400'
-                          : 'border-slate-700 text-slate-300 hover:border-cyan-400'
+          <div className="space-y-4">
+            <GameSelector
+              selectedGame={selectedGame}
+              onSelectGame={(g) => {
+                soundEngine.stopMusic();
+                setSelectedGame(g);
+                if (theme === 'modern') regenerateModernDesign();
+              }}
+              theme={theme}
+              modernDesign={modernDesign}
+              isIgorMode={isIgorTab}
+            />
+
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              {(selectedGame === 'pong' || selectedGame === 'tanks' || selectedGame === 'bomberman') ? (
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="text-xs text-[#b5a898] font-medium">Игра до побед:</span>
+                  <div className="inline-flex items-center gap-1">
+                    {[3, 5, 7].map((pts) => (
+                      <button
+                        key={pts}
+                        type="button"
+                        onClick={() => setWinScore(pts)}
+                        className={`px-3 py-1 text-xs font-mono-tabular font-semibold rounded-md border transition-colors cursor-pointer ${
+                          winScore === pts
+                            ? isAtari
+                              ? 'bg-amber-500 border-amber-400 text-[#14100b]'
+                              : 'bg-cyan-500 border-cyan-400 text-slate-950'
+                            : isAtari
+                              ? 'border-[#4a3928] text-[#cfc5b7] hover:border-amber-400'
+                              : 'border-slate-700 text-slate-300 hover:border-cyan-400'
+                        }`}
+                      >
+                        {pts}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="text-xs text-[#b5a898]">
+                  Уровни и скорость ускоряются автоматически по ходу игры
+                </div>
+              )}
+
+              {(activeTab === 'cpu' || activeTab === 'iigor') && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs text-[#b5a898] font-medium">Сложность:</span>
+                  <div
+                    className={`inline-flex items-center p-1 rounded-lg ${
+                      isAtari
+                        ? 'bg-[#17120e] border border-[#3e3022]'
+                        : 'bg-slate-900 border border-slate-800'
                     }`}
                   >
-                    {pts}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {(activeTab === 'cpu' || activeTab === 'iigor') && (
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-[#b5a898] font-medium">Соперник:</span>
-                <div
-                  className={`inline-flex items-center p-1 rounded-lg ${
-                    isAtari
-                      ? 'bg-[#17120e] border border-[#3e3022]'
-                      : 'bg-slate-900 border border-slate-800'
-                  }`}
-                >
-                  {(
-                    [
-                      { id: 'easy', label: 'Новичок' },
-                      { id: 'pro', label: 'Аркадный' },
-                      { id: 'master', label: 'Мастер' },
-                      { id: 'iigor', label: 'И-И-горь' },
-                    ] as Array<{ id: CpuDifficulty; label: string }>
-                  ).map((d) => (
-                    <button
-                      key={d.id}
-                      type="button"
-                      onClick={() => {
-                        setCpuDifficulty(d.id);
-                        setActiveTab(d.id === 'iigor' ? 'iigor' : 'cpu');
-                        if (d.id === 'iigor') {
-                          soundEngine.unlock();
-                          soundEngine.playIgorWarning();
-                        }
-                      }}
-                      className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                        cpuDifficulty === d.id
-                          ? d.id === 'iigor'
-                            ? 'bg-rose-500 text-white'
-                            : isAtari
-                              ? 'bg-amber-500 text-[#14100b]'
-                              : 'bg-cyan-500 text-slate-950'
-                          : d.id === 'iigor'
-                            ? 'text-rose-300 hover:text-rose-200'
-                            : 'text-[#b5a898] hover:text-white'
-                      }`}
-                    >
-                      {d.label}
-                    </button>
-                  ))}
+                    {(
+                      [
+                        { id: 'easy', label: 'Новичок' },
+                        { id: 'pro', label: 'Аркадный' },
+                        { id: 'master', label: 'Мастер' },
+                        { id: 'iigor', label: 'И-И-горь' },
+                      ] as Array<{ id: CpuDifficulty; label: string }>
+                    ).map((d) => (
+                      <button
+                        key={d.id}
+                        type="button"
+                        onClick={() => {
+                          setCpuDifficulty(d.id);
+                          setActiveTab(d.id === 'iigor' ? 'iigor' : 'cpu');
+                          if (d.id === 'iigor') {
+                            soundEngine.unlock();
+                            soundEngine.playIgorWarning();
+                          }
+                        }}
+                        className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                          cpuDifficulty === d.id
+                            ? d.id === 'iigor'
+                              ? 'bg-rose-500 text-white'
+                              : isAtari
+                                ? 'bg-amber-500 text-[#14100b]'
+                                : 'bg-cyan-500 text-slate-950'
+                            : d.id === 'iigor'
+                              ? 'text-rose-300 hover:text-rose-200'
+                              : 'text-[#b5a898] hover:text-white'
+                        }`}
+                      >
+                        {d.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         )}
 
-        {/* Active Pong Arena: VS CPU / II-Gor / Local 2P */}
+        {/* Active Arcade Arena for Selected Game (VS CPU / II-Gor / Local 2P) */}
         {(activeTab === 'cpu' || activeTab === 'iigor' || activeTab === 'local2p') && (
-          <PongArena
-            mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
-            theme={theme}
-            modernDesign={modernDesign}
-            crtScanlines={crtScanlines}
-            winScore={winScore}
-            cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
-            playerName={user ? callsign : 'Игрок 1'}
-            onRematchStart={regenerateModernDesign}
-            onRecordResult={handleRecordResult}
-          />
+          <>
+            {selectedGame === 'pong' && (
+              <PongArena
+                mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
+                theme={theme}
+                modernDesign={modernDesign}
+                crtScanlines={crtScanlines}
+                winScore={winScore}
+                cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
+                playerName={user ? callsign : 'Игрок 1'}
+                onRematchStart={regenerateModernDesign}
+                onRegenerateModernDesign={regenerateModernDesign}
+                onRecordResult={handleRecordResult}
+              />
+            )}
+            {selectedGame === 'tanks' && (
+              <TanksArena
+                mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
+                theme={theme}
+                modernDesign={modernDesign}
+                crtScanlines={crtScanlines}
+                winScore={winScore}
+                cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
+                playerName={user ? callsign : 'Игрок 1'}
+                onRematchStart={regenerateModernDesign}
+                onRegenerateModernDesign={regenerateModernDesign}
+                onRecordResult={handleRecordResult}
+              />
+            )}
+            {selectedGame === 'bomberman' && (
+              <BombermanArena
+                mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
+                theme={theme}
+                modernDesign={modernDesign}
+                crtScanlines={crtScanlines}
+                winScore={winScore}
+                cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
+                playerName={user ? callsign : 'Игрок 1'}
+                onRematchStart={regenerateModernDesign}
+                onRegenerateModernDesign={regenerateModernDesign}
+                onRecordResult={handleRecordResult}
+              />
+            )}
+            {selectedGame === 'breakout' && (
+              <BreakoutArena
+                mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
+                theme={theme}
+                modernDesign={modernDesign}
+                crtScanlines={crtScanlines}
+                cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
+                playerName={user ? callsign : 'Игрок 1'}
+                onRematchStart={regenerateModernDesign}
+                onRegenerateModernDesign={regenerateModernDesign}
+                onRecordResult={handleRecordResult}
+              />
+            )}
+            {selectedGame === 'invaders' && (
+              <InvadersArena
+                mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
+                theme={theme}
+                modernDesign={modernDesign}
+                crtScanlines={crtScanlines}
+                cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
+                playerName={user ? callsign : 'Игрок 1'}
+                onRematchStart={regenerateModernDesign}
+                onRegenerateModernDesign={regenerateModernDesign}
+                onRecordResult={handleRecordResult}
+              />
+            )}
+          </>
         )}
 
         {/* Active Online 1v1 Pong Match */}
@@ -679,6 +765,7 @@ const App: React.FC = () => {
             playerName={callsign}
             onlineRoom={activeRoom}
             myUid={user?.uid}
+            onRegenerateModernDesign={regenerateModernDesign}
             onSyncHostState={handleSyncHostState}
             onSyncGuestPaddle={handleSyncGuestPaddle}
             onForfeitOnline={handleForfeitOnline}
@@ -720,7 +807,7 @@ const App: React.FC = () => {
         }`}
       >
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3 text-xs">
-          <span>Atari Pong 72 · Классика, Супер Модерн и Режим И-И-горь</span>
+          <span>Atari Arcade Collection · Танчики, Бомбермен, Пинг-Понг, Арканоид и Захватчики</span>
           <button
             type="button"
             onClick={() => setDeployModalOpen(true)}
