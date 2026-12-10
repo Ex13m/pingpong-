@@ -151,3 +151,54 @@ export interface TokenLedgerEntry {
   label: string;
   createdAt: number;
 }
+
+export interface RegisteredUserRecord {
+  uid: string;
+  email: string;
+  displayName: string;
+  callsign: string;
+  avatar: string;
+  visitCount: number;
+  lastLang: 'en' | 'ru';
+  lastDevice: 'mobile' | 'desktop';
+  firstSeenAt?: { toMillis: () => number } | null;
+  lastSeenAt?: { toMillis: () => number } | null;
+  updatedAt?: { toMillis: () => number } | null;
+}
+
+export interface VisitEventRecord {
+  visitId: string;
+  visitorId: string;
+  dayKey: string;
+  isAuthenticated: boolean;
+  uid: string;
+  lang: 'en' | 'ru';
+  device: 'mobile' | 'desktop';
+  createdAt?: { toMillis: () => number } | null;
+}
+
+export interface AdminDailyVisitPoint {
+  dayKey: string;
+  total: number;
+  authenticated: number;
+  guest: number;
+}
+
+export interface AdminAnalyticsSummary {
+  totalRegisteredUsers: number;
+  totalVisits: number;
+  uniqueVisitorsSampled: number;
+  visitsToday: number;
+  visitsLast7Days: number;
+  sampledVisitCount: number;
+  authenticatedVisitsSampled: number;
+  guestVisitsSampled: number;
+  mobileVisitsSampled: number;
+  desktopVisitsSampled: number;
+  enVisitsSampled: number;
+  ruVisitsSampled: number;
+  dailySeries: AdminDailyVisitPoint[];
+  registeredUsers: RegisteredUserRecord[];
+  loadedAt: number;
+}
+

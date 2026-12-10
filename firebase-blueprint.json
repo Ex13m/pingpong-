@@ -335,6 +335,150 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "RegisteredUser": {
+      "title": "RegisteredUser",
+      "description": "Private admin-only registry of Google-authenticated users and their visit counters (isolated PII).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the registered user."
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Verified Google account email address (strictly isolated to owner & admin)."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64,
+          "description": "Google account display name."
+        },
+        "callsign": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "description": "Arcade callsign chosen by the user."
+        },
+        "avatar": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 8192,
+          "description": "Avatar preset ID, Google photo URL, or compact thumbnail."
+        },
+        "visitCount": {
+          "type": "integer",
+          "description": "Number of authenticated sessions recorded for this user."
+        },
+        "lastLang": {
+          "type": "string",
+          "enum": ["en", "ru"],
+          "description": "Latest interface language selected."
+        },
+        "lastDevice": {
+          "type": "string",
+          "enum": ["mobile", "desktop"],
+          "description": "Latest device form factor."
+        },
+        "firstSeenAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of initial registration."
+        },
+        "lastSeenAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest visit."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest record update."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "callsign",
+        "avatar",
+        "visitCount",
+        "lastLang",
+        "lastDevice",
+        "firstSeenAt",
+        "lastSeenAt",
+        "updatedAt"
+      ]
+    },
+    "VisitEvent": {
+      "title": "VisitEvent",
+      "description": "Immutable write-only site visit log entry readable exclusively by the verified admin.",
+      "type": "object",
+      "properties": {
+        "visitId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^v_[a-zA-Z0-9_\\-]+$",
+          "description": "Unique session visit identifier."
+        },
+        "visitorId": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Anonymous browser visitor identifier stored in localStorage."
+        },
+        "dayKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^20[2-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+          "description": "UTC date key in YYYY-MM-DD format."
+        },
+        "isAuthenticated": {
+          "type": "boolean",
+          "description": "Whether the visitor was signed in with Google during the visit."
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$",
+          "description": "Firebase Auth UID if signed in, otherwise empty string."
+        },
+        "lang": {
+          "type": "string",
+          "enum": ["en", "ru"],
+          "description": "Active UI language."
+        },
+        "device": {
+          "type": "string",
+          "enum": ["mobile", "desktop"],
+          "description": "Device category."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the visit."
+        }
+      },
+      "required": [
+        "visitId",
+        "visitorId",
+        "dayKey",
+        "isAuthenticated",
+        "uid",
+        "lang",
+        "device",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -349,6 +493,14 @@
     "/scores/{uid}": {
       "schema": { "$ref": "#/entities/ScoreEntry" },
       "description": "Global Pong arcade leaderboard entries, one per player."
+    },
+    "/registered_users/{uid}": {
+      "schema": { "$ref": "#/entities/RegisteredUser" },
+      "description": "Private PII-isolated registry of registered Google users (readable in full only by admin ex333m@gmail.com)."
+    },
+    "/analytics_visits/{visitId}": {
+      "schema": { "$ref": "#/entities/VisitEvent" },
+      "description": "Write-only site visit counter log (readable exclusively by admin ex333m@gmail.com)."
     }
   }
 }

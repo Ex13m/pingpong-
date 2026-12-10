@@ -12,12 +12,14 @@ import {
   collection,
   deleteDoc,
   doc,
+  getCountFromServer,
   getDoc,
   getDocFromServer,
   getDocs,
   getFirestore,
   limit,
   onSnapshot,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -26,12 +28,16 @@ import {
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 import {
+  AdminAnalyticsSummary,
+  AdminDailyVisitPoint,
   ArcadeGameId,
   BallEffect,
   MatchRoom,
   PlayerProfile,
+  RegisteredUserRecord,
   RichListEntry,
   ScoreRecord,
+  VisitEventRecord,
 } from '../types';
 
 const app = initializeApp(firebaseConfig);
@@ -965,3 +971,286 @@ export async function fetchRichLeaderboard(): Promise<RichListEntry[]> {
     handleFirestoreError(error, OperationType.LIST, 'players');
   }
 }
+
+// --- Admin-Only User & Visit Analytics (Restricted strictly to ex333m@gmail.com) ---
+
+export const ADMIN_EMAIL = 'ex333m@gmail.com';
+
+export function isAdminUser(user: User | null): boolean {
+  return Boolean(
+    user &&
+      user.emailVerified &&
+      typeof user.email === 'string' &&
+      user.email.trim().toLowerCase() === ADMIN_EMAIL
+  );
+}
+
+const VISITOR_ID_KEY = 'atari_arcade_visitor_id_v1';
+const VISIT_SESSION_KEY = 'atari_arcade_visit_logged_v1';
+let visitLoggedInMemory = false;
+const registeredVisitLoggedInMemory = new Set<string>();
+
+function getUtcDayKey(date = new Date()): string {
+  const y = date.getUTCFullYear();
+  const m = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(date.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function getOrCreateVisitorId(): string {
+  const validRe = /^[a-zA-Z0-9_-]{8,64}$/;
+  try {
+    const existing = localStorage.getItem(VISITOR_ID_KEY);
+    if (existing && validRe.test(existing)) return existing;
+  } catch {
+    // Ignore storage error
+  }
+  const randomPart =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().replace(/-/g, '').slice(0, 18)
+      : `${Math.random().toString(36).slice(2, 12)}${Date.now().toString(36)}`;
+  const generated = `vis_${randomPart}`.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
+  try {
+    localStorage.setItem(VISITOR_ID_KEY, generated);
+  } catch {
+    // Ignore storage error
+  }
+  return generated;
+}
+
+/**
+ * Records a single site visit per browser tab session into write-only /analytics_visits/{visitId}.
+ * Readable ONLY by verified admin ex333m@gmail.com via Firestore rules.
+ */
+export async function recordSiteVisit(opts: {
+  user: User | null;
+  lang: 'en' | 'ru';
+  isMobile: boolean;
+}): Promise<void> {
+  if (visitLoggedInMemory) return;
+  try {
+    if (sessionStorage.getItem(VISIT_SESSION_KEY) === '1') {
+      visitLoggedInMemory = true;
+      return;
+    }
+  } catch {
+    // Ignore storage error
+  }
+
+  visitLoggedInMemory = true;
+  try {
+    sessionStorage.setItem(VISIT_SESSION_KEY, '1');
+  } catch {
+    // Ignore storage error
+  }
+
+  const rand = Math.random().toString(36).slice(2, 10);
+  const visitId = `v_${Date.now().toString(36)}_${rand}`;
+  const isAuthenticated = Boolean(opts.user?.uid);
+  const uid = isAuthenticated && opts.user?.uid ? opts.user.uid : '';
+
+  try {
+    await setDoc(doc(db, 'analytics_visits', visitId), {
+      visitId,
+      visitorId: getOrCreateVisitorId(),
+      dayKey: getUtcDayKey(),
+      isAuthenticated,
+      uid,
+      lang: opts.lang === 'en' ? 'en' : 'ru',
+      device: opts.isMobile ? 'mobile' : 'desktop',
+      createdAt: serverTimestamp(),
+    });
+  } catch {
+    // Never interrupt gameplay on transient analytics write error
+  }
+}
+
+/**
+ * Records or updates a verified Google user in private /registered_users/{uid}.
+ * Readable in full ONLY by verified admin ex333m@gmail.com via Firestore rules.
+ */
+export async function recordRegisteredUserVisit(
+  user: User,
+  opts: {
+    callsign?: string;
+    avatar?: string;
+    lang: 'en' | 'ru';
+    isMobile: boolean;
+  }
+): Promise<void> {
+  if (!user.uid || !user.email || !user.emailVerified) return;
+
+  const sessionKey = `atari_arcade_reg_visit_${user.uid}`;
+  let alreadyCounted = registeredVisitLoggedInMemory.has(user.uid);
+  if (!alreadyCounted) {
+    try {
+      if (sessionStorage.getItem(sessionKey) === '1') {
+        alreadyCounted = true;
+        registeredVisitLoggedInMemory.add(user.uid);
+      }
+    } catch {
+      // Ignore storage error
+    }
+  }
+
+  const ref = doc(db, 'registered_users', user.uid);
+  const safeCallsign = sanitizeCallsign(opts.callsign || user.displayName, 'PLAYER72');
+  const safeDisplayName = (user.displayName || '').trim().slice(0, 64);
+  const safeAvatar = sanitizeAvatar(opts.avatar ?? user.photoURL ?? '');
+  const safeLang: 'en' | 'ru' = opts.lang === 'en' ? 'en' : 'ru';
+  const safeDevice: 'mobile' | 'desktop' = opts.isMobile ? 'mobile' : 'desktop';
+
+  try {
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      await setDoc(ref, {
+        uid: user.uid,
+        email: user.email,
+        displayName: safeDisplayName,
+        callsign: safeCallsign,
+        avatar: safeAvatar,
+        visitCount: 1,
+        lastLang: safeLang,
+        lastDevice: safeDevice,
+        firstSeenAt: serverTimestamp(),
+        lastSeenAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      const prev = snap.data() as Partial<RegisteredUserRecord>;
+      const prevCount =
+        typeof prev.visitCount === 'number' && prev.visitCount >= 1 ? prev.visitCount : 1;
+      const nextCount = alreadyCounted ? prevCount : clampInt(prevCount + 1, 1, 999999);
+      await updateDoc(ref, {
+        email: user.email,
+        displayName: safeDisplayName,
+        callsign: safeCallsign,
+        avatar: safeAvatar || sanitizeAvatar(prev.avatar || ''),
+        visitCount: nextCount,
+        lastLang: safeLang,
+        lastDevice: safeDevice,
+        lastSeenAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    registeredVisitLoggedInMemory.add(user.uid);
+    try {
+      sessionStorage.setItem(sessionKey, '1');
+    } catch {
+      // Ignore storage error
+    }
+  } catch {
+    // Non-fatal: never block user sign-in or gameplay
+  }
+}
+
+/**
+ * Fetches full registered-user directory and visit statistics.
+ * Enforced both client-side and server-side in Firestore rules exclusively for ex333m@gmail.com.
+ */
+export async function fetchAdminAnalytics(): Promise<AdminAnalyticsSummary> {
+  if (!isAdminUser(auth.currentUser)) {
+    throw new Error('ACCESS_DENIED');
+  }
+
+  const todayKey = getUtcDayKey();
+  const last7Keys: string[] = [];
+  for (let offset = 6; offset >= 0; offset--) {
+    const d = new Date(Date.now() - offset * 24 * 60 * 60 * 1000);
+    last7Keys.push(getUtcDayKey(d));
+  }
+  const last7Set = new Set(last7Keys);
+
+  try {
+    const usersCol = collection(db, 'registered_users');
+    const visitsCol = collection(db, 'analytics_visits');
+
+    const [usersCountSnap, visitsCountSnap, todayCountSnap, usersSnap, visitsSnap] =
+      await Promise.all([
+        getCountFromServer(usersCol),
+        getCountFromServer(visitsCol),
+        getCountFromServer(query(visitsCol, where('dayKey', '==', todayKey))),
+        getDocs(query(usersCol, orderBy('lastSeenAt', 'desc'), limit(200))),
+        getDocs(query(visitsCol, orderBy('createdAt', 'desc'), limit(500))),
+      ]);
+
+    const registeredUsers: RegisteredUserRecord[] = usersSnap.docs.map((d) => {
+      const raw = d.data() as Partial<RegisteredUserRecord>;
+      return {
+        uid: raw.uid || d.id,
+        email: raw.email || '',
+        displayName: raw.displayName || '',
+        callsign: raw.callsign || 'PLAYER72',
+        avatar: sanitizeAvatar(raw.avatar || ''),
+        visitCount: typeof raw.visitCount === 'number' ? raw.visitCount : 1,
+        lastLang: raw.lastLang === 'en' ? 'en' : 'ru',
+        lastDevice: raw.lastDevice === 'mobile' ? 'mobile' : 'desktop',
+        firstSeenAt: raw.firstSeenAt ?? null,
+        lastSeenAt: raw.lastSeenAt ?? null,
+        updatedAt: raw.updatedAt ?? null,
+      };
+    });
+
+    const dailyMap = new Map<string, AdminDailyVisitPoint>();
+    for (const key of last7Keys) {
+      dailyMap.set(key, { dayKey: key, total: 0, authenticated: 0, guest: 0 });
+    }
+
+    const uniqueVisitors = new Set<string>();
+    let authenticatedVisitsSampled = 0;
+    let guestVisitsSampled = 0;
+    let mobileVisitsSampled = 0;
+    let desktopVisitsSampled = 0;
+    let enVisitsSampled = 0;
+    let ruVisitsSampled = 0;
+    let visitsLast7Days = 0;
+
+    for (const d of visitsSnap.docs) {
+      const raw = d.data() as Partial<VisitEventRecord>;
+      if (raw.visitorId) uniqueVisitors.add(raw.visitorId);
+      if (raw.isAuthenticated) authenticatedVisitsSampled += 1;
+      else guestVisitsSampled += 1;
+      if (raw.device === 'mobile') mobileVisitsSampled += 1;
+      else desktopVisitsSampled += 1;
+      if (raw.lang === 'en') enVisitsSampled += 1;
+      else ruVisitsSampled += 1;
+
+      if (raw.dayKey && last7Set.has(raw.dayKey)) {
+        visitsLast7Days += 1;
+        const point = dailyMap.get(raw.dayKey);
+        if (point) {
+          point.total += 1;
+          if (raw.isAuthenticated) point.authenticated += 1;
+          else point.guest += 1;
+        }
+      }
+    }
+
+    const todayExact = todayCountSnap.data().count;
+    const todayPoint = dailyMap.get(todayKey);
+    if (todayPoint && todayExact > todayPoint.total) {
+      todayPoint.total = todayExact;
+    }
+
+    return {
+      totalRegisteredUsers: usersCountSnap.data().count,
+      totalVisits: visitsCountSnap.data().count,
+      uniqueVisitorsSampled: uniqueVisitors.size,
+      visitsToday: todayExact,
+      visitsLast7Days: Math.max(visitsLast7Days, todayExact),
+      sampledVisitCount: visitsSnap.size,
+      authenticatedVisitsSampled,
+      guestVisitsSampled,
+      mobileVisitsSampled,
+      desktopVisitsSampled,
+      enVisitsSampled,
+      ruVisitsSampled,
+      dailySeries: last7Keys.map((k) => dailyMap.get(k)!),
+      registeredUsers,
+      loadedAt: Date.now(),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'analytics_visits');
+  }
+}
+

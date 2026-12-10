@@ -17,6 +17,13 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
+    // Strictly restrict analytics & user directory access to verified admin ex333m@gmail.com
+    function isAdmin() {
+      return isVerified() &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == 'ex333m@gmail.com';
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -168,6 +175,77 @@ service cloud.firestore {
       data.bestRally is int && data.bestRally >= 0 && data.bestRally <= 9999 &&
       data.createdAt is timestamp &&
       data.updatedAt is timestamp;
+    }
+
+    function isValidRegisteredUser(data) {
+      return data.keys().hasAll([
+        'uid', 'email', 'displayName', 'callsign', 'avatar',
+        'visitCount', 'lastLang', 'lastDevice',
+        'firstSeenAt', 'lastSeenAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'email', 'displayName', 'callsign', 'avatar',
+        'visitCount', 'lastLang', 'lastDevice',
+        'firstSeenAt', 'lastSeenAt', 'updatedAt'
+      ]) &&
+      isValidId(data.uid) &&
+      data.uid == request.auth.uid &&
+      data.email is string &&
+      data.email.size() >= 3 &&
+      data.email.size() <= 254 &&
+      data.displayName is string &&
+      data.displayName.size() <= 64 &&
+      isValidCallsign(data.callsign) &&
+      isValidAvatar(data.avatar) &&
+      data.visitCount is int &&
+      data.visitCount >= 1 &&
+      data.visitCount <= 999999 &&
+      data.lastLang is string &&
+      data.lastLang.size() == 2 &&
+      data.lastLang in ['en', 'ru'] &&
+      data.lastDevice is string &&
+      data.lastDevice.size() >= 6 &&
+      data.lastDevice.size() <= 7 &&
+      data.lastDevice in ['mobile', 'desktop'] &&
+      data.firstSeenAt is timestamp &&
+      data.lastSeenAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidVisitEvent(data) {
+      return data.keys().hasAll([
+        'visitId', 'visitorId', 'dayKey', 'isAuthenticated',
+        'uid', 'lang', 'device', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'visitId', 'visitorId', 'dayKey', 'isAuthenticated',
+        'uid', 'lang', 'device', 'createdAt'
+      ]) &&
+      data.visitId is string &&
+      data.visitId.size() >= 4 &&
+      data.visitId.size() <= 64 &&
+      data.visitId.matches('^v_[a-zA-Z0-9_\\-]+$') &&
+      data.visitorId is string &&
+      data.visitorId.size() >= 8 &&
+      data.visitorId.size() <= 64 &&
+      data.visitorId.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.dayKey is string &&
+      data.dayKey.size() == 10 &&
+      data.dayKey.matches('^20[2-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$') &&
+      data.isAuthenticated is bool &&
+      isValidOptionalId(data.uid) &&
+      (
+        (data.isAuthenticated == false && data.uid == '') ||
+        (data.isAuthenticated == true && isSignedIn() && data.uid == request.auth.uid)
+      ) &&
+      data.lang is string &&
+      data.lang.size() == 2 &&
+      data.lang in ['en', 'ru'] &&
+      data.device is string &&
+      data.device.size() >= 6 &&
+      data.device.size() <= 7 &&
+      data.device in ['mobile', 'desktop'] &&
+      data.createdAt is timestamp;
     }
 
     // --- Collection: /players/{uid} ---
@@ -372,6 +450,60 @@ service cloud.firestore {
         );
 
       allow delete: if isVerified() && isValidId(uid) && uid == request.auth.uid;
+    }
+
+    // --- Collection: /registered_users/{uid} (Private PII Registry — Admin-only directory) ---
+    match /registered_users/{uid} {
+      allow get: if isValidId(uid) && (
+        isAdmin() || (isVerified() && uid == request.auth.uid)
+      );
+
+      allow list: if isAdmin();
+
+      allow create: if isVerified() &&
+        isValidId(uid) &&
+        uid == request.auth.uid &&
+        isValidRegisteredUser(incoming()) &&
+        incoming().email == request.auth.token.email &&
+        incoming().visitCount == 1 &&
+        incoming().firstSeenAt == request.time &&
+        incoming().lastSeenAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(uid) &&
+        uid == request.auth.uid &&
+        isValidRegisteredUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == request.auth.token.email &&
+        incoming().firstSeenAt == existing().firstSeenAt &&
+        incoming().lastSeenAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().visitCount >= existing().visitCount &&
+        incoming().visitCount <= existing().visitCount + 1 &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'email', 'displayName', 'callsign', 'avatar',
+          'visitCount', 'lastLang', 'lastDevice',
+          'lastSeenAt', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(uid) && (
+        isAdmin() || (isVerified() && uid == request.auth.uid)
+      );
+    }
+
+    // --- Collection: /analytics_visits/{visitId} (Write-only visit log — Admin-only read) ---
+    match /analytics_visits/{visitId} {
+      allow get: if isAdmin() && isValidId(visitId);
+
+      allow list: if isAdmin();
+
+      allow create: if isValidId(visitId) &&
+        isValidVisitEvent(incoming()) &&
+        incoming().visitId == visitId &&
+        incoming().createdAt == request.time;
+
+      allow update, delete: if false;
     }
   }
 }

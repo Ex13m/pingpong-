@@ -412,8 +412,8 @@ const EXACT_EN: Record<string, string> = {
     'Could not publish match slot. Check your connection and try again.',
   'Не удалось сохранить позывной. Проверьте соединение с сетью.':
     'Could not save callsign. Check your network connection.',
-  'Добавьте этот домен в Firebase Authorized Domains (см. инструкцию GitHub/Netlify).':
-    'Add this domain to Firebase Authorized Domains (see GitHub/Netlify Deploy Guide).',
+  'Добавьте этот домен в Firebase Authorized Domains.':
+    'Add this domain to Firebase Authorized Domains.',
   'Фоновые уведомления включены — вы точно не пропустите принятый вызов!':
     'Desktop alerts enabled — you will never miss an accepted challenge!',
   'Уведомления браузера отключены в настройках — звуковой сигнал и вспышка экрана продолжат работать.':

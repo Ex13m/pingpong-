@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
-import { BellRing, BookOpen, Crown, Flame, Globe, LogOut, Rocket, Shield, Sparkles, Swords, Tag, Trophy, X, Zap } from 'lucide-react';
+import { BarChart3, BellRing, BookOpen, Crown, Flame, Globe, LogOut, Shield, Sparkles, Swords, Tag, Trophy, X, Zap } from 'lucide-react';
+import { AdminStatsModal } from './components/AdminStatsModal';
 import { AsteroidsArena } from './components/AsteroidsArena';
 import { AudioDeck } from './components/AudioDeck';
 import { AvatarPickerModal } from './components/AvatarPickerModal';
 import { BombermanArena } from './components/BombermanArena';
 import { BreakoutArena } from './components/BreakoutArena';
 import { CoinPaywallPrank } from './components/CoinPaywallPrank';
-import { DeployGuideModal } from './components/DeployGuideModal';
 import { GameSelector } from './components/GameSelector';
 import { InvadersArena } from './components/InvadersArena';
 import { MobileBottomNav } from './components/MobileBottomNav';
@@ -60,9 +60,12 @@ import {
   deleteMyOnlineData,
   fetchRichLeaderboard,
   forfeitGuestPongRoom,
+  isAdminUser,
   joinPongRoom,
   pushGuestPaddleY,
   pushHostPongState,
+  recordRegisteredUserVisit,
+  recordSiteVisit,
   sanitizeCallsign,
   sanitizeGameId,
   signInWithGoogle,
@@ -216,7 +219,7 @@ const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<NavTab>('cpu');
   const [winScore, setWinScore] = useState(5);
   const [cpuDifficulty, setCpuDifficulty] = useState<CpuDifficulty>('pro');
-  const [deployModalOpen, setDeployModalOpen] = useState(false);
+  const [adminStatsOpen, setAdminStatsOpen] = useState(false);
   const [docsModalOpen, setDocsModalOpen] = useState(false);
   const [docsModalTab, setDocsModalTab] = useState<'changelog' | 'docs'>('changelog');
   const [marqueeFailed, setMarqueeFailed] = useState(false);
@@ -462,10 +465,33 @@ const App: React.FC = () => {
         setCallsign('PONG72');
         setActiveRoomId(null);
         setActiveRoom(null);
+        setAdminStatsOpen(false);
       }
     });
     return unsub;
   }, []);
+
+  const isAdmin = isAdminUser(user);
+
+  // Record 1 site visit per browser session (write-only in Firestore; readable only by admin)
+  useEffect(() => {
+    if (!authReady) return;
+    void recordSiteVisit({ user, lang, isMobile });
+  }, [authReady, user, lang, isMobile]);
+
+  // Record/update every verified Google user in private admin-only registered_users registry
+  useEffect(() => {
+    if (!authReady || !user) return;
+    void recordRegisteredUserVisit(user, {
+      callsign:
+        callsignRef.current === 'PONG72'
+          ? user.displayName || 'PLAYER72'
+          : callsignRef.current,
+      avatar: playerAvatarRef.current || user.photoURL || '',
+      lang,
+      isMobile,
+    });
+  }, [authReady, user, lang, isMobile]);
 
   // Live online presence & rooms listeners (only publish own presence after GDPR + Anti-Spam consent!)
   const uid = user?.uid ?? null;
@@ -621,7 +647,7 @@ const App: React.FC = () => {
       setDocsModalOpen(false);
       setAvatarPickerOpen(false);
       setTokenShopOpen(false);
-      setDeployModalOpen(false);
+      setAdminStatsOpen(false);
       setLossSimOpen(false);
 
       try {
@@ -1081,7 +1107,7 @@ const App: React.FC = () => {
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
       if (msg.includes('unauthorized-domain')) {
-        setLobbyMessage('Добавьте этот домен в Firebase Authorized Domains (см. инструкцию GitHub/Netlify).');
+        setLobbyMessage('Добавьте этот домен в Firebase Authorized Domains.');
       } else {
         setLobbyMessage('Не удалось войти через Google. Попробуйте ещё раз.');
       }
@@ -1588,6 +1614,22 @@ const App: React.FC = () => {
           </nav>
 
           <div className="flex items-center gap-2 shrink-0">
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => setAdminStatsOpen(true)}
+                data-no-i18n="1"
+                className={`min-h-[40px] px-2.5 sm:px-3 py-2 text-xs font-semibold rounded-lg border flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  isAtari
+                    ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200 hover:border-emerald-400 hover:bg-emerald-500/25'
+                    : 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200 hover:border-emerald-300 hover:bg-emerald-500/25'
+                }`}
+                title={lang === 'en' ? 'Owner Statistics (Admin Only)' : 'Статистика посещений и пользователей'}
+              >
+                <BarChart3 className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">{lang === 'en' ? 'Stats' : 'Статистика'}</span>
+              </button>
+            )}
             <PlayerAvatar
               avatar={playerAvatar}
               name={user ? callsign : 'Игрок 1'}
@@ -2199,14 +2241,6 @@ const App: React.FC = () => {
               <Tag className="w-3.5 h-3.5" />
               Версии и документация (v{APP_VERSION})
             </button>
-            <button
-              type="button"
-              onClick={() => setDeployModalOpen(true)}
-              className="inline-flex items-center gap-1.5 hover:text-white transition-colors underline underline-offset-4 cursor-pointer"
-            >
-              <Rocket className="w-3.5 h-3.5" />
-              Как задеплоить на GitHub и Netlify
-            </button>
           </div>
         </div>
       </footer>
@@ -2219,11 +2253,14 @@ const App: React.FC = () => {
         modernDesign={activeDesign}
       />
 
-      <DeployGuideModal
-        open={deployModalOpen}
-        onClose={() => setDeployModalOpen(false)}
-        theme={theme}
-      />
+      {isAdmin && (
+        <AdminStatsModal
+          open={adminStatsOpen}
+          isAdmin={isAdmin}
+          theme={theme}
+          onClose={() => setAdminStatsOpen(false)}
+        />
+      )}
 
       <VersionDocsModal
         open={docsModalOpen}

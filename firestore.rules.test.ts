@@ -6,8 +6,8 @@
 export interface AdversarialCase {
   id: number;
   name: string;
-  collection: 'players' | 'rooms' | 'scores';
-  operation: 'create' | 'update' | 'delete';
+  collection: 'players' | 'rooms' | 'scores' | 'registered_users' | 'analytics_visits';
+  operation: 'get' | 'list' | 'create' | 'update' | 'delete';
   actorUid: string;
   emailVerified: boolean;
   targetPath: string;
@@ -192,5 +192,50 @@ export const DIRTY_DOZEN_CASES: AdversarialCase[] = [
     payload: { status: 'finished', winnerUid: 'host_uid', hostScore: 0, guestScore: 0 },
     expectedResult: 'PERMISSION_DENIED',
   },
+  {
+    id: 17,
+    name: 'Non-Admin Cross-User PII Read on Registered Users',
+    collection: 'registered_users',
+    operation: 'get',
+    actorUid: 'regular_user_uid',
+    emailVerified: true,
+    targetPath: 'registered_users/other_user_uid',
+    payload: {},
+    expectedResult: 'PERMISSION_DENIED',
+  },
+  {
+    id: 18,
+    name: 'Unverified Admin Email Spoof on Analytics Visits List',
+    collection: 'analytics_visits',
+    operation: 'list',
+    actorUid: 'spoofed_uid',
+    emailVerified: false,
+    targetPath: 'analytics_visits',
+    payload: { spoofedEmail: 'ex333m@gmail.com' },
+    expectedResult: 'PERMISSION_DENIED',
+  },
+  {
+    id: 19,
+    name: 'Email Field Spoofing on Registered User Create',
+    collection: 'registered_users',
+    operation: 'create',
+    actorUid: 'attacker_uid',
+    emailVerified: true,
+    targetPath: 'registered_users/attacker_uid',
+    payload: { uid: 'attacker_uid', email: 'victim@example.com', visitCount: 1 },
+    expectedResult: 'PERMISSION_DENIED',
+  },
+  {
+    id: 20,
+    name: 'Visit Log Tampering or Deletion Attempt',
+    collection: 'analytics_visits',
+    operation: 'delete',
+    actorUid: 'attacker_uid',
+    emailVerified: true,
+    targetPath: 'analytics_visits/v_sample_1',
+    payload: {},
+    expectedResult: 'PERMISSION_DENIED',
+  },
 ];
+
 

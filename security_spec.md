@@ -34,3 +34,8 @@
 14. Tracking-pixel / arbitrary external HTTPS avatar injection (`https://evil.example/track.png`).
 15. Instant leaderboard inflation on `/scores/{uid}` create/update (`rating: 9999999`, `wins: 999999`).
 16. Host instant-win forgery (`status: 'finished', winnerUid: hostUid` while `hostScore < winScore`).
+17. Non-admin attempting `list` or cross-user `get` on `/registered_users/{uid}` (PII isolation test).
+18. Unverified token spoofing admin email `ex333m@gmail.com` with `email_verified: false` (Email spoofing test).
+19. Non-admin attempting to read, update, or delete `/analytics_visits/{visitId}`.
+20. Authenticated user attempting to spoof another user's `email` in `/registered_users/{uid}` or inflate `visitCount` by > +1.
+
