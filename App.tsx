@@ -1512,12 +1512,18 @@ const App: React.FC = () => {
             <button
               type="button"
               onClick={() => handleSelectNavTab('cpu')}
-              className={`min-h-[40px] text-xs sm:text-sm md:text-base font-bold tracking-tight whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`min-h-[40px] inline-flex items-center gap-2 text-xs sm:text-sm md:text-base font-bold tracking-tight whitespace-nowrap shrink-0 cursor-pointer ${
                 isAtari ? 'font-arcade text-amber-400' : ''
               }`}
               style={!isAtari ? { color: activeDesign.accentHex } : undefined}
             >
-              ATARI ARCADE 72
+              <img
+                src="/favicon-192x192.png"
+                alt="ATARI ARCADE 72"
+                referrerPolicy="no-referrer"
+                className="w-6 h-6 sm:w-7 sm:h-7 rounded-md shrink-0 shadow-[0_0_12px_rgba(245,158,11,0.35)]"
+              />
+              <span>ATARI ARCADE 72</span>
             </button>
             <button
               type="button"

@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1c1917" />
+      <stop offset="55%" stop-color="#0b0b0f" />
+      <stop offset="100%" stop-color="#141118" />
+    </linearGradient>
+    <linearGradient id="amberPaddle" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fef08a" />
+      <stop offset="50%" stop-color="#f59e0b" />
+      <stop offset="100%" stop-color="#d97706" />
+    </linearGradient>
+    <linearGradient id="cyanPaddle" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#cffafe" />
+      <stop offset="50%" stop-color="#22d3ee" />
+      <stop offset="100%" stop-color="#0284c7" />
+    </linearGradient>
+    <radialGradient id="fireCore" cx="42%" cy="55%" r="55%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="40%" stop-color="#fde047" />
+      <stop offset="78%" stop-color="#f97316" />
+      <stop offset="100%" stop-color="#ea580c" />
+    </radialGradient>
+    <linearGradient id="flameTail" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f97316" />
+      <stop offset="60%" stop-color="#fbbf24" />
+      <stop offset="100%" stop-color="#fef08a" stop-opacity="0.15" />
+    </linearGradient>
+    <filter id="glowAmber" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="2.1" result="b" />
+      <feMerge>
+        <feMergeNode in="b" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+    <filter id="glowCyan" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="2.1" result="b" />
+      <feMerge>
+        <feMergeNode in="b" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Glossy Dark Squircle Cabinet -->
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#bg)" stroke="#44403c" stroke-width="2" />
+  <path d="M16 3 H48 A13 13 0 0 1 61 16 V24 C45 31 19 31 3 24 V16 A13 13 0 0 1 16 3 Z" fill="#ffffff" opacity="0.06" />
+
+  <!-- Split Amber / Cyan Pixel Boss Crown -->
+  <path d="M21 18 L21 10 L25 14 L28 14 L28 9 L32 9 L32 18 Z" fill="#fbbf24" filter="url(#glowAmber)" />
+  <path d="M32 18 L32 9 L36 9 L36 14 L39 14 L43 10 L43 18 Z" fill="#22d3ee" filter="url(#glowCyan)" />
+  <rect x="22" y="19.5" width="10" height="2" rx="1" fill="#f59e0b" />
+  <rect x="32" y="19.5" width="10" height="2" rx="1" fill="#22d3ee" />
+
+  <!-- Left Glowing Amber Paddle -->
+  <rect x="8.5" y="16" width="8.5" height="35" rx="4.25" fill="url(#amberPaddle)" filter="url(#glowAmber)" />
+  <rect x="11" y="19" width="3.5" height="24" rx="1.75" fill="#fef9c3" opacity="0.7" />
+
+  <!-- Right Glowing Cyan Paddle -->
+  <rect x="47" y="16" width="8.5" height="35" rx="4.25" fill="url(#cyanPaddle)" filter="url(#glowCyan)" />
+  <rect x="49.5" y="19" width="3.5" height="24" rx="1.75" fill="#ecfeff" opacity="0.7" />
+
+  <!-- Center Blazing Fireball & Flame Tail -->
+  <path d="M27 32 C31 24 39 24 44 19 C42 26 43 32 39 39 C35 44 26 42 27 32 Z" fill="url(#flameTail)" />
+  <circle cx="31" cy="38" r="9" fill="url(#fireCore)" filter="url(#glowAmber)" />
+  <circle cx="30" cy="37.5" r="4.5" fill="#ffffff" opacity="0.92" />
+</svg>
