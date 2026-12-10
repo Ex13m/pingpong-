@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { InGameAvatarThumb } from './PlayerAvatar';
 import {
   ArrowDown,
   ArrowLeft,
@@ -942,7 +943,11 @@ export const BombermanArena: React.FC<BombermanArenaProps> = ({
         >
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm shrink-0">
             <div className="flex items-center gap-3">
-              <span className="font-bold" style={{ color: isAtari ? '#FCD34D' : modernDesign.leftPaddleColor }}>
+              <span className="inline-flex items-center gap-2 font-bold" style={{ color: isAtari ? '#FCD34D' : modernDesign.leftPaddleColor }}>
+                <InGameAvatarThumb
+                  name={playerName}
+                  ringColor={isAtari ? '#FCD34D' : modernDesign.leftPaddleColor}
+                />
                 {mode === 'local2p' ? 'Игрок 1 (WASD+Пробел)' : playerName}
               </span>
               <span className="font-mono-tabular text-base font-bold">{p1Score} : {p2Score}</span>

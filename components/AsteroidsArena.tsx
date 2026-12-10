@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { InGameAvatarThumb } from './PlayerAvatar';
 import {
   ArrowLeft,
   ArrowRight,
@@ -153,6 +154,7 @@ export const AsteroidsArena: React.FC<AsteroidsArenaProps> = ({
   const [igorBanner, setIgorBanner] = useState<string | null>(null);
   const [trickEnergy, setTrickEnergy] = useState(100);
   const [shaking, setShaking] = useState(false);
+  const [matchWon, setMatchWon] = useState(false);
 
   const playStateRef = useRef<PlayState>('idle');
   const keysRef = useRef<Set<string>>(new Set());
@@ -310,10 +312,12 @@ export const AsteroidsArena: React.FC<AsteroidsArenaProps> = ({
     (won: boolean) => {
       if (playStateRef.current === 'gameover') return;
       playStateRef.current = 'gameover';
+      setMatchWon(won);
       setPlayState('gameover');
       soundEngine.stopMusic();
       if (won) {
         soundEngine.playVictory();
+        if (isIgorMode) soundEngine.speakRussian('Ты зачистил все астероидные секторы И-И-горя!', 0.9, 1.0);
       } else {
         soundEngine.playGameOver();
         if (isIgorMode) soundEngine.speakRussian('Космос И-И-горя слишком опасен!', 0.78, 0.94);
@@ -347,11 +351,12 @@ export const AsteroidsArena: React.FC<AsteroidsArenaProps> = ({
     setTrickEnergy(100);
     setCallout(null);
     setIgorBanner(null);
+    setMatchWon(false);
     spawnShips();
     spawnWave(1);
     if (isIgorMode) {
       soundEngine.playIgorWarning();
-      flashIgorBanner('ВНИМАНИЕ! РЕЖИМ И-И-ГОРЬ: МЕТЕОРНЫЕ ШТОРМЫ И ГРАВИ-ВОРОНКА!');
+      flashIgorBanner('ЦЕЛЬ ПРОТИВ И-И-ГОРЯ: ЗАЧИСТИ 3 СЕКТОРА АСТЕРОИДОВ (1/3, 2/3, 3/3)!');
     }
     playStateRef.current = 'playing';
     setPlayState('playing');
@@ -803,12 +808,19 @@ export const AsteroidsArena: React.FC<AsteroidsArenaProps> = ({
 
         // Next Wave Check
         if (rocksRef.current.length === 0 && !ufo.active) {
-          const nw = waveRef.current + 1;
           scoreRef.current += 300;
           setScore(scoreRef.current);
-          soundEngine.playVictory();
-          flashCallout(`СЕКТОР ${nw}! СКОРОСТЬ ВЫШЕ!`, true);
-          spawnWave(nw);
+          if (isIgorMode && waveRef.current >= 3) {
+            finishGame(true);
+          } else {
+            const nw = waveRef.current + 1;
+            soundEngine.playVictory();
+            flashCallout(
+              isIgorMode ? `СЕКТОР ${nw} / 3! СКОРОСТЬ ВЫШЕ!` : `СЕКТОР ${nw}! СКОРОСТЬ ВЫШЕ!`,
+              true
+            );
+            spawnWave(nw);
+          }
         }
       }
 
@@ -1033,11 +1045,17 @@ export const AsteroidsArena: React.FC<AsteroidsArenaProps> = ({
         >
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm shrink-0">
             <div className="flex flex-wrap items-center gap-3 font-mono-tabular">
-              <span className="font-sans font-bold" style={{ color: isAtari ? '#FCD34D' : modernDesign.leftPaddleColor }}>
+              <span className="inline-flex items-center gap-2 font-sans font-bold" style={{ color: isAtari ? '#FCD34D' : modernDesign.leftPaddleColor }}>
+                <InGameAvatarThumb
+                  name={playerName}
+                  ringColor={isAtari ? '#FCD34D' : modernDesign.leftPaddleColor}
+                />
                 {mode === 'local2p' ? 'Кооп 2P' : playerName}
               </span>
               <span className="font-bold text-amber-300">Очки: {score}</span>
-              <span className={mutedText}>Сектор {wave}</span>
+              <span className={mutedText}>
+                Сектор {wave}{isIgorMode ? '/3' : ''}
+              </span>
               <span className="text-rose-300">Жизни: {'▲'.repeat(Math.max(0, lives))}</span>
               <span className="text-cyan-300">Скорость: {speedPct}%</span>
             </div>
@@ -1111,7 +1129,9 @@ export const AsteroidsArena: React.FC<AsteroidsArenaProps> = ({
                   <p className="text-xs sm:text-sm text-[#d6cdc1] max-w-md leading-relaxed">
                     {mode === 'local2p'
                       ? 'Кооп 2P: Игрок 1 (A/D поворот, W газ, Пробел выстрел) · Игрок 2 (←/→ поворот, ↑ газ, Enter выстрел). Раскалывайте астероиды и сбивайте НЛО!'
-                      : 'Поворот A/D (или ←/→), тяга W (↑), лазер — Пробел, гиперпрыжок — Shift/H. Крупные камни раскалываются на быстрые осколки!'}
+                      : isIgorMode
+                        ? 'Цель победы над И-И-горем: полностью зачисти 3 астероидных сектора (1/3, 2/3 и 3/3) за 3 жизни! Поворот A/D, тяга W, огонь Пробел, гиперпрыжок Shift/H, финты 1–4!'
+                        : 'Поворот A/D (или ←/→), тяга W (↑), лазер — Пробел, гиперпрыжок — Shift/H. Крупные камни раскалываются на быстрые осколки!'}
                   </p>
                   <button
                     type="button"
@@ -1139,9 +1159,11 @@ export const AsteroidsArena: React.FC<AsteroidsArenaProps> = ({
               {playState === 'gameover' && (
                 <div className="absolute inset-0 z-20 bg-black/82 flex flex-col items-center justify-center p-6 text-center space-y-4">
                   <Trophy className="w-10 h-10 text-amber-400" />
-                  <div className="text-lg sm:text-2xl font-bold text-amber-300">МИССИЯ ЗАВЕРШЕНА</div>
+                  <div className={`text-lg sm:text-2xl font-bold ${matchWon ? 'text-amber-300' : 'text-rose-300'}`}>
+                    {matchWon ? 'СЕКТОРЫ И-И-ГОРЯ ЗАЧИЩЕНЫ!' : 'КОРАБЛЬ УНИЧТОЖЕН'}
+                  </div>
                   <div className="text-sm font-mono-tabular text-[#e0d6c9]">
-                    Очки: {score} · Сектор: {wave}
+                    Очки: {score} · Сектор: {wave}{isIgorMode ? '/3' : ''}
                   </div>
                   <button
                     type="button"

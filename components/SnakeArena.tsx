@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { InGameAvatarThumb } from './PlayerAvatar';
 import {
   ArrowDown,
   ArrowLeft,
@@ -759,7 +760,11 @@ export const SnakeArena: React.FC<SnakeArenaProps> = ({
         >
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm shrink-0">
             <div className="flex flex-wrap items-center gap-3 font-mono-tabular">
-              <span className="font-sans font-bold" style={{ color: isAtari ? '#FCD34D' : modernDesign.leftPaddleColor }}>
+              <span className="inline-flex items-center gap-2 font-sans font-bold" style={{ color: isAtari ? '#FCD34D' : modernDesign.leftPaddleColor }}>
+                <InGameAvatarThumb
+                  name={playerName}
+                  ringColor={isAtari ? '#FCD34D' : modernDesign.leftPaddleColor}
+                />
                 {mode === 'local2p' ? 'Игрок 1 (WASD)' : playerName}
               </span>
               <span className="text-base font-bold">{p1Score} : {p2Score}</span>

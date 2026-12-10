@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { InGameAvatarThumb } from './PlayerAvatar';
 import {
   ArrowDown,
   ArrowLeft,
@@ -150,6 +151,7 @@ export const PacManArena: React.FC<PacManArenaProps> = ({
   const [igorBanner, setIgorBanner] = useState<string | null>(null);
   const [trickEnergy, setTrickEnergy] = useState(100);
   const [shaking, setShaking] = useState(false);
+  const [matchWon, setMatchWon] = useState(false);
 
   const playStateRef = useRef<PlayState>('idle');
   const mazeRef = useRef<Cell[][]>(buildMaze());
@@ -271,6 +273,7 @@ export const PacManArena: React.FC<PacManArenaProps> = ({
     (won: boolean) => {
       if (playStateRef.current === 'gameover') return;
       playStateRef.current = 'gameover';
+      setMatchWon(won);
       setPlayState('gameover');
       soundEngine.stopMusic();
       if (won) {
@@ -308,10 +311,11 @@ export const PacManArena: React.FC<PacManArenaProps> = ({
     setTrickEnergy(100);
     setCallout(null);
     setIgorBanner(null);
+    setMatchWon(false);
     initStage(1);
     if (isIgorMode) {
       soundEngine.playIgorWarning();
-      flashIgorBanner('ВНИМАНИЕ! И-И-ГОРЬ УПРАВЛЯЕТ ПРИЗРАКАМИ: ТЕЛЕПОРТЫ И ЗАТМЕНИЕ!');
+      flashIgorBanner('ЦЕЛЬ ПРОТИВ И-И-ГОРЯ: СЪЕШЬ ВСЕ ТОЧКИ В 2 ЛАБИРИНТАХ (УР. 1/2 И 2/2)!');
     }
     playStateRef.current = 'playing';
     setPlayState('playing');
@@ -610,12 +614,21 @@ export const PacManArena: React.FC<PacManArenaProps> = ({
 
         // Check stage clear
         if (dotsLeft === 0) {
-          const nextSt = stageRef.current + 1;
           scoreRef.current += 500;
           setScore(scoreRef.current);
-          soundEngine.playVictory();
-          flashCallout(`ЛАБИРИНТ ${nextSt}! СКОРОСТЬ ВЫШЕ!`, true);
-          initStage(nextSt);
+          if (isIgorMode && stageRef.current >= 2) {
+            finishGame(true);
+          } else {
+            const nextSt = stageRef.current + 1;
+            soundEngine.playVictory();
+            flashCallout(
+              isIgorMode
+                ? `ЛАБИРИНТ ${nextSt} / 2! ПРИЗРАКИ БЫСТРЕЕ!`
+                : `ЛАБИРИНТ ${nextSt}! СКОРОСТЬ ВЫШЕ!`,
+              true
+            );
+            initStage(nextSt);
+          }
         }
 
         // Move Ghosts with distinct classic AI personalities
@@ -922,11 +935,17 @@ export const PacManArena: React.FC<PacManArenaProps> = ({
         >
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm shrink-0">
             <div className="flex flex-wrap items-center gap-3 font-mono-tabular">
-              <span className="font-sans font-bold" style={{ color: isAtari ? '#FCD34D' : modernDesign.leftPaddleColor }}>
+              <span className="inline-flex items-center gap-2 font-sans font-bold" style={{ color: isAtari ? '#FCD34D' : modernDesign.leftPaddleColor }}>
+                <InGameAvatarThumb
+                  name={playerName}
+                  ringColor={isAtari ? '#FCD34D' : modernDesign.leftPaddleColor}
+                />
                 {mode === 'local2p' ? 'Кооп 2P' : playerName}
               </span>
               <span className="font-bold text-amber-300">Счёт: {score}</span>
-              <span className={mutedText}>Ур. {stage}</span>
+              <span className={mutedText}>
+                Ур. {stage}{isIgorMode ? '/2' : ''}
+              </span>
               <span className="text-rose-300">Жизни: {'●'.repeat(Math.max(0, lives))}</span>
               <span className="text-cyan-300">Скорость: {speedPct}%</span>
             </div>
@@ -1000,7 +1019,9 @@ export const PacManArena: React.FC<PacManArenaProps> = ({
                   <p className="text-xs sm:text-sm text-[#d6cdc1] max-w-md leading-relaxed">
                     {mode === 'local2p'
                       ? 'Кооп на двоих: Игрок 1 (WASD) + Игрок 2 (Стрелки). Собирайте точки, ешьте супер-пилюли и охотьтесь на призраков!'
-                      : 'Собирайте все точки и вишни, глотайте угловые супер-пилюли, чтобы съедать призраков за x2–x8 комбо. Скорость растёт с каждым уровнем!'}
+                      : isIgorMode
+                        ? 'Цель победы над И-И-горем: съешь все точки и пройди 2 лабиринта (Ур. 1/2 и Ур. 2/2) за 3 жизни! Глотай угловые супер-пилюли и жми финты 1–4!'
+                        : 'Собирайте все точки и вишни, глотайте угловые супер-пилюли, чтобы съедать призраков за x2–x8 комбо. Скорость растёт с каждым уровнем!'}
                   </p>
                   <button
                     type="button"
@@ -1028,9 +1049,11 @@ export const PacManArena: React.FC<PacManArenaProps> = ({
               {playState === 'gameover' && (
                 <div className="absolute inset-0 z-20 bg-black/82 flex flex-col items-center justify-center p-6 text-center space-y-4">
                   <Trophy className="w-10 h-10 text-amber-400" />
-                  <div className="text-lg sm:text-2xl font-bold text-amber-300">ИГРА ОКОНЧЕНА</div>
+                  <div className={`text-lg sm:text-2xl font-bold ${matchWon ? 'text-amber-300' : 'text-rose-300'}`}>
+                    {matchWon ? 'ЛАБИРИНТ И-И-ГОРЯ ПРОЙДЕН!' : 'ИГРА ОКОНЧЕНА'}
+                  </div>
                   <div className="text-sm font-mono-tabular text-[#e0d6c9]">
-                    Очки: {score} · Уровень: {stage}
+                    Очки: {score} · Уровень: {stage}{isIgorMode ? '/2' : ''}
                   </div>
                   <button
                     type="button"

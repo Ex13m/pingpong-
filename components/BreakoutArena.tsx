@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { InGameAvatarThumb } from './PlayerAvatar';
 import {
   ArrowLeft,
   ArrowRight,
@@ -160,6 +161,7 @@ export const BreakoutArena: React.FC<BreakoutArenaProps> = ({
   const [igorBanner, setIgorBanner] = useState<string | null>(null);
   const [trickEnergy, setTrickEnergy] = useState(100);
   const [shaking, setShaking] = useState(false);
+  const [matchWon, setMatchWon] = useState(false);
 
   const playStateRef = useRef<PlayState>('idle');
   const keysRef = useRef<Set<string>>(new Set());
@@ -239,6 +241,7 @@ export const BreakoutArena: React.FC<BreakoutArenaProps> = ({
   const concludeMatch = useCallback((won: boolean) => {
     if (playStateRef.current === 'gameover') return;
     playStateRef.current = 'gameover';
+    setMatchWon(won);
     setPlayState('gameover');
     soundEngine.stopMusic();
     if (won) {
@@ -285,12 +288,13 @@ export const BreakoutArena: React.FC<BreakoutArenaProps> = ({
     setTrickEnergy(100);
     setCallout(null);
     setIgorBanner(null);
+    setMatchWon(false);
 
     spawnServeBall();
 
     if (isIgorMode) {
       soundEngine.playIgorWarning();
-      flashIgorBanner('ВНИМАНИЕ! ВКЛЮЧЁН РЕЖИМ И-И-ГОРЬ: БОСС ЧИНИТ КИРПИЧИ И ВОРУЕТ МЯЧ!');
+      flashIgorBanner('ЦЕЛЬ ПРОТИВ И-И-ГОРЯ: РАЗБЕЙ 2 УРОВНЯ КИРПИЧЕЙ (УР. 1/2 И 2/2) ЗА 4 ЖИЗНИ!');
     }
     playStateRef.current = 'playing';
     setPlayState('playing');
@@ -716,15 +720,20 @@ export const BreakoutArena: React.FC<BreakoutArenaProps> = ({
 
         // Check Stage Clear
         if (bricksRef.current.length === 0) {
-          stageRef.current += 1;
-          setStage(stageRef.current);
-          if (isIgorMode && stageRef.current > 2) {
+          if (isIgorMode && stageRef.current >= 2) {
             concludeMatch(true);
           } else {
+            stageRef.current += 1;
+            setStage(stageRef.current);
             soundEngine.playVictory();
             bricksRef.current = buildStageBricks(stageRef.current);
             spawnServeBall();
-            flashCallout(`УРОВЕНЬ ${stageRef.current}! СКОРОСТЬ ВЫШЕ!`, true);
+            flashCallout(
+              isIgorMode
+                ? `УРОВЕНЬ ${stageRef.current} / 2! СКОРОСТЬ ВЫШЕ!`
+                : `УРОВЕНЬ ${stageRef.current}! СКОРОСТЬ ВЫШЕ!`,
+              true
+            );
           }
         } else if (ballsRef.current.length === 0) {
           livesRef.current -= 1;
@@ -913,11 +922,17 @@ export const BreakoutArena: React.FC<BreakoutArenaProps> = ({
         >
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm shrink-0">
             <div className="flex flex-wrap items-center gap-4 font-mono-tabular">
-              <span className="font-sans font-bold" style={{ color: isAtari ? '#FCD34D' : modernDesign.leftPaddleColor }}>
+              <span className="inline-flex items-center gap-2 font-sans font-bold" style={{ color: isAtari ? '#FCD34D' : modernDesign.leftPaddleColor }}>
+                <InGameAvatarThumb
+                  name={playerName}
+                  ringColor={isAtari ? '#FCD34D' : modernDesign.leftPaddleColor}
+                />
                 {mode === 'local2p' ? 'Кооп 2 игрока' : playerName}
               </span>
               <span>Очки: <strong className="text-white">{score}</strong></span>
-              <span>Ур. <strong>{stage}</strong></span>
+              <span>
+                Ур. <strong>{stage}{isIgorMode ? '/2' : ''}</strong>
+              </span>
               <span>Скорость: <strong className="text-amber-300">x{speedMult.toFixed(2)}</strong></span>
               <span>Комбо: <strong className="text-cyan-300">{combo}</strong></span>
               <span>Жизни: <strong className="text-rose-300">{lives}</strong></span>
@@ -1000,7 +1015,9 @@ export const BreakoutArena: React.FC<BreakoutArenaProps> = ({
                   <p className="text-xs sm:text-sm text-[#d6cdc1] max-w-md leading-relaxed">
                     {mode === 'local2p'
                       ? 'Игрок 1: A / D · Игрок 2: ← / →. Разбейте стену вместе и ловите капсулы бонусов (x3, W, F, S)!'
-                      : 'Двигайте ракетку мышью, пальцем или A/D и Стрелками. Верхние ряды разгоняют мяч, из кирпичей выпадают бонусы x3, Огненный шар, Широкая ракетка и Слоу-мо!'}
+                      : isIgorMode
+                        ? 'Цель победы над И-И-горем: разрушь все кирпичи на 2 уровнях подряд (Ур. 1/2 и Ур. 2/2) за 4 жизни! Лови капсулы бонусов и жми финты 1–4!'
+                        : 'Двигайте ракетку мышью, пальцем или A/D и Стрелками. Верхние ряды разгоняют мяч, из кирпичей выпадают бонусы x3, Огненный шар, Широкая ракетка и Слоу-мо!'}
                   </p>
                   <button
                     type="button"
@@ -1028,11 +1045,11 @@ export const BreakoutArena: React.FC<BreakoutArenaProps> = ({
               {playState === 'gameover' && (
                 <div className="absolute inset-0 z-20 bg-black/82 flex flex-col items-center justify-center p-6 text-center space-y-4">
                   <Trophy className="w-10 h-10 text-amber-400" />
-                  <div className={`text-lg sm:text-2xl font-bold ${lives > 0 ? 'text-amber-300' : 'text-rose-300'}`}>
-                    {lives > 0 ? 'ПОБЕДА!' : 'ИГРА ОКОНЧЕНА'}
+                  <div className={`text-lg sm:text-2xl font-bold ${matchWon ? 'text-amber-300' : 'text-rose-300'}`}>
+                    {matchWon ? 'КРЕПОСТЬ И-И-ГОРЯ РАЗРУШЕНА!' : 'ИГРА ОКОНЧЕНА'}
                   </div>
                   <div className="text-sm font-mono-tabular text-[#e0d6c9]">
-                    Счёт: {score} · Уровень: {stage}
+                    Счёт: {score} · Уровень: {stage}{isIgorMode ? '/2' : ''}
                   </div>
                   <button
                     type="button"

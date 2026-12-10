@@ -17,9 +17,16 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   };
 
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    const raw = error?.message || '';
+    let safeMessage = 'Временная ошибка при обновлении игрового состояния.';
+    if (raw.startsWith('{') && raw.includes('"operationType"')) {
+      safeMessage = 'Нет прав доступа или потеряно соединение с сервером игры.';
+    } else if (raw && !raw.includes('@') && raw.length <= 160) {
+      safeMessage = raw;
+    }
     return {
       hasError: true,
-      errorMessage: error?.message || 'Неизвестная ошибка приложения',
+      errorMessage: safeMessage,
     };
   }
 

@@ -1,3 +1,4 @@
+import { AppLanguage, getCurrentLanguage, translateVoiceLine } from '../services/i18n';
 import { MusicTrack, VisualTheme } from '../types';
 
 function midiToFreq(midi: number): number {
@@ -189,6 +190,14 @@ class PongSoundEngine {
   private schedulerId: number | null = null;
   private nextStepTime = 0;
 
+  private language: AppLanguage = getCurrentLanguage();
+  private radioOverdriveCurve: Float32Array<ArrayBuffer> | null = null;
+  private radioBedGain: GainNode | null = null;
+  private radioBedSources: AudioScheduledSourceNode[] = [];
+  private radioBedFailsafe: number | null = null;
+  private radioSpeakTimer: number | null = null;
+  private radioVoicesPrimed = false;
+
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
     if (!this.ctx) {
@@ -234,14 +243,29 @@ class PongSoundEngine {
     this.ensureContext();
   }
 
+  public setLanguage(lang: AppLanguage): void {
+    this.language = lang;
+  }
+
+  public getLanguage(): AppLanguage {
+    return this.language;
+  }
+
   public setMuted(muted: boolean): void {
     this.muted = muted;
     this.syncGains();
-    if (muted && typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      try {
-        window.speechSynthesis.cancel();
-      } catch {
-        // Ignore speech cancel error
+    if (muted) {
+      this.stopRadioCarrierBed(false);
+      if (this.radioSpeakTimer !== null) {
+        window.clearTimeout(this.radioSpeakTimer);
+        this.radioSpeakTimer = null;
+      }
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch {
+          // Ignore speech cancel error
+        }
       }
     }
   }
@@ -642,25 +666,370 @@ class PongSoundEngine {
     });
   }
 
-  // --- Режим «И-И-горь»: Голосовое предупреждение и безумные звуки финтов ---
+  // --- Walkie-Talkie Tactical Male Radio Comms Voice Engine (RU / EN + PTT Squelch Hiss) ---
 
-  public speakRussian(text: string, pitch = 0.84, rate = 0.96): void {
+  private getRadioOverdriveCurve(): Float32Array<ArrayBuffer> {
+    if (this.radioOverdriveCurve) return this.radioOverdriveCurve;
+    const samples = 512;
+    const curve = new Float32Array(new ArrayBuffer(samples * 4));
+    const k = 32;
+    for (let i = 0; i < samples; i++) {
+      const x = (i * 2) / samples - 1;
+      curve[i] = ((3 + k) * x * 20 * (Math.PI / 180)) / (Math.PI + k * Math.abs(x));
+    }
+    this.radioOverdriveCurve = curve;
+    return curve;
+  }
+
+  private playRadioPttKeyUp(): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.noiseBuffer || this.muted) return;
+    const dest = this.sfxGain ?? this.masterGain;
+    if (!dest) return;
+    const t = ctx.currentTime;
+
+    // 1. Mechanical PTT switch click (crisp high-frequency transient)
+    const clickOsc = ctx.createOscillator();
+    const clickGain = ctx.createGain();
+    clickOsc.type = 'square';
+    clickOsc.frequency.setValueAtTime(2400, t);
+    clickOsc.frequency.exponentialRampToValueAtTime(680, t + 0.018);
+    clickGain.gain.setValueAtTime(0.28, t);
+    clickGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.022);
+    clickOsc.connect(clickGain);
+    clickGain.connect(dest);
+    clickOsc.start(t);
+    clickOsc.stop(t + 0.025);
+
+    // 2. Bandpass-filtered overdriven radio squelch burst ("ksshh!")
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    src.loop = true;
+
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.setValueAtTime(750, t);
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1650, t);
+    bp.Q.setValueAtTime(2.1, t);
+
+    const shaper = ctx.createWaveShaper();
+    shaper.curve = this.getRadioOverdriveCurve();
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.001, t + 0.008);
+    gain.gain.linearRampToValueAtTime(0.26, t + 0.022);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+
+    src.connect(hp);
+    hp.connect(bp);
+    bp.connect(shaper);
+    shaper.connect(gain);
+    gain.connect(dest);
+    src.start(t + 0.008);
+    src.stop(t + 0.14);
+
+    // 3. Subtle tactical VHF carrier chirp
+    this.playVoice(1480, t + 0.015, 0.032, 'triangle', 0.11, dest);
+  }
+
+  private startRadioCarrierBed(): void {
+    this.stopRadioCarrierBed(false);
+    const ctx = this.ensureContext();
+    if (!ctx || !this.noiseBuffer || this.muted) return;
+    const dest = this.sfxGain ?? this.masterGain;
+    if (!dest) return;
+    const t = ctx.currentTime;
+
+    const bedGain = ctx.createGain();
+    bedGain.gain.setValueAtTime(0.0001, t);
+    bedGain.gain.linearRampToValueAtTime(0.034, t + 0.04);
+    bedGain.connect(dest);
+
+    // Continuous bandpass walkie-talkie static hiss while voice transmits
+    const noiseSrc = ctx.createBufferSource();
+    noiseSrc.buffer = this.noiseBuffer;
+    noiseSrc.loop = true;
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1780, t);
+    bp.Q.setValueAtTime(1.85, t);
+
+    const shaper = ctx.createWaveShaper();
+    shaper.curve = this.getRadioOverdriveCurve();
+
+    noiseSrc.connect(bp);
+    bp.connect(shaper);
+    shaper.connect(bedGain);
+    noiseSrc.start(t);
+
+    // Subtle analog intercom carrier hum (185 Hz)
+    const humOsc = ctx.createOscillator();
+    const humGain = ctx.createGain();
+    humOsc.type = 'sawtooth';
+    humOsc.frequency.setValueAtTime(185, t);
+    humGain.gain.setValueAtTime(0.14, t);
+    const humLp = ctx.createBiquadFilter();
+    humLp.type = 'lowpass';
+    humLp.frequency.setValueAtTime(420, t);
+    humOsc.connect(humLp);
+    humLp.connect(humGain);
+    humGain.connect(bedGain);
+    humOsc.start(t);
+
+    this.radioBedGain = bedGain;
+    this.radioBedSources = [noiseSrc, humOsc];
+
+    // Failsafe auto-stop in case browser omits speechSynthesis onend
+    this.radioBedFailsafe = window.setTimeout(() => {
+      this.stopRadioCarrierBed(true);
+    }, 6500);
+  }
+
+  private stopRadioCarrierBed(withKeyDownSquelch = true): void {
+    if (this.radioBedFailsafe !== null) {
+      window.clearTimeout(this.radioBedFailsafe);
+      this.radioBedFailsafe = null;
+    }
+
+    const hadBed = this.radioBedGain !== null || this.radioBedSources.length > 0;
+    const ctx = this.ctx;
+    if (this.radioBedGain && ctx) {
+      const t = ctx.currentTime;
+      try {
+        this.radioBedGain.gain.cancelScheduledValues(t);
+        this.radioBedGain.gain.setTargetAtTime(0.0001, t, 0.018);
+      } catch {
+        // Ignore gain cleanup error
+      }
+      const oldGain = this.radioBedGain;
+      const oldSources = [...this.radioBedSources];
+      window.setTimeout(() => {
+        oldSources.forEach((s) => {
+          try {
+            s.stop();
+          } catch {
+            // Already stopped
+          }
+        });
+        try {
+          oldGain.disconnect();
+        } catch {
+          // Already disconnected
+        }
+      }, 90);
+    }
+    this.radioBedGain = null;
+    this.radioBedSources = [];
+
+    if (withKeyDownSquelch && hadBed && !this.muted) {
+      this.playRadioPttKeyDown();
+    }
+  }
+
+  private playRadioPttKeyDown(): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.noiseBuffer || this.muted) return;
+    const dest = this.sfxGain ?? this.masterGain;
+    if (!dest) return;
+    const t = ctx.currentTime;
+
+    // 1. Classic Walkie-Talkie Roger Beep (dual-tone over bandpass)
+    const rogerBp = ctx.createBiquadFilter();
+    rogerBp.type = 'bandpass';
+    rogerBp.frequency.setValueAtTime(1600, t);
+    rogerBp.Q.setValueAtTime(1.8, t);
+    rogerBp.connect(dest);
+
+    this.playVoice(1760, t, 0.042, 'square', 0.13, rogerBp);
+    this.playVoice(1320, t + 0.044, 0.048, 'square', 0.11, rogerBp);
+
+    // 2. Squelch tail hiss ("psshhh-chk!")
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    src.loop = true;
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1950, t + 0.06);
+    bp.Q.setValueAtTime(2.0, t + 0.06);
+
+    const shaper = ctx.createWaveShaper();
+    shaper.curve = this.getRadioOverdriveCurve();
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, t + 0.06);
+    g.gain.linearRampToValueAtTime(0.24, t + 0.075);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.21);
+
+    src.connect(bp);
+    bp.connect(shaper);
+    shaper.connect(g);
+    g.connect(dest);
+    src.start(t + 0.06);
+    src.stop(t + 0.22);
+
+    // 3. Mechanical PTT release click
+    const rel = ctx.createOscillator();
+    const relG = ctx.createGain();
+    rel.type = 'square';
+    rel.frequency.setValueAtTime(1750, t + 0.2);
+    rel.frequency.exponentialRampToValueAtTime(420, t + 0.218);
+    relG.gain.setValueAtTime(0.22, t + 0.2);
+    relG.gain.exponentialRampToValueAtTime(0.0001, t + 0.222);
+    rel.connect(relG);
+    relG.connect(dest);
+    rel.start(t + 0.2);
+    rel.stop(t + 0.225);
+  }
+
+  private pickMaleVoice(lang: AppLanguage): SpeechSynthesisVoice | null {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+    if (!this.radioVoicesPrimed) {
+      this.radioVoicesPrimed = true;
+      try {
+        window.speechSynthesis.addEventListener?.('voiceschanged', () => {
+          window.speechSynthesis.getVoices();
+        });
+      } catch {
+        // Ignore voiceschanged listener error
+      }
+    }
+    const voices = window.speechSynthesis.getVoices();
+    if (!voices || voices.length === 0) return null;
+
+    const prefix = lang === 'en' ? 'en' : 'ru';
+    const matching = voices.filter((v) => v.lang.toLowerCase().startsWith(prefix));
+    if (matching.length === 0) return null;
+
+    const maleHints =
+      lang === 'en'
+        ? [
+            'google uk english male',
+            'microsoft david',
+            'microsoft mark',
+            'microsoft george',
+            'microsoft ryan',
+            'microsoft guy',
+            'microsoft christopher',
+            'microsoft eric',
+            'daniel',
+            'alex',
+            'aaron',
+            'arthur',
+            'fred',
+            'gordon',
+            'oliver',
+            'male',
+          ]
+        : [
+            'microsoft pavel',
+            'microsoft dmitry',
+            'yuri',
+            'pavel',
+            'dmitry',
+            'maxim',
+            'boris',
+            'ivan',
+            'male',
+          ];
+
+    const femaleHints = [
+      'female',
+      'samantha',
+      'victoria',
+      'karen',
+      'tessa',
+      'moira',
+      'fiona',
+      'zira',
+      'hazel',
+      'susan',
+      'sonia',
+      'jenny',
+      'aria',
+      'libby',
+      'milena',
+      'irina',
+      'svetlana',
+      'katya',
+      'anna',
+      'elena',
+      'dariya',
+    ];
+
+    for (const hint of maleHints) {
+      const hit = matching.find((v) => v.name.toLowerCase().includes(hint));
+      if (hit) return hit;
+    }
+
+    const nonFemale = matching.find(
+      (v) => !femaleHints.some((fh) => v.name.toLowerCase().includes(fh))
+    );
+    return nonFemale ?? matching[0];
+  }
+
+  public speakRussian(text: string, pitch = 0.74, rate = 0.98): void {
     if (this.muted || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     try {
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = 'ru-RU';
-      utter.pitch = pitch;
-      utter.rate = rate;
-      utter.volume = 1;
-      const voices = window.speechSynthesis.getVoices();
-      const ruVoice = voices.find((v) => v.lang.toLowerCase().startsWith('ru'));
-      if (ruVoice) {
-        utter.voice = ruVoice;
+      const lang = this.language;
+      const spokenText = lang === 'en' ? translateVoiceLine(text) : text;
+
+      if (this.radioSpeakTimer !== null) {
+        window.clearTimeout(this.radioSpeakTimer);
+        this.radioSpeakTimer = null;
       }
-      window.speechSynthesis.speak(utter);
+      this.stopRadioCarrierBed(false);
+      window.speechSynthesis.cancel();
+
+      // PTT Key-Up click + radio static hiss BEFORE voice starts
+      this.playRadioPttKeyUp();
+
+      this.radioSpeakTimer = window.setTimeout(() => {
+        this.radioSpeakTimer = null;
+        if (this.muted) return;
+        try {
+          const utter = new SpeechSynthesisUtterance(spokenText);
+          utter.lang = lang === 'en' ? 'en-US' : 'ru-RU';
+          // Deep tactical masculine baritone radio timbre
+          utter.pitch = Math.max(0.55, Math.min(0.75, pitch * 0.82));
+          utter.rate = Math.max(0.92, Math.min(1.12, rate));
+          utter.volume = 0.96;
+
+          const maleVoice = this.pickMaleVoice(lang);
+          if (maleVoice) {
+            utter.voice = maleVoice;
+          }
+
+          utter.onstart = () => {
+            this.startRadioCarrierBed();
+          };
+          utter.onend = () => {
+            this.stopRadioCarrierBed(true);
+          };
+          utter.onerror = () => {
+            this.stopRadioCarrierBed(true);
+          };
+
+          window.speechSynthesis.speak(utter);
+        } catch {
+          this.stopRadioCarrierBed(false);
+        }
+      }, 95);
     } catch {
       // Speech synthesis unavailable
+    }
+  }
+
+  public playRadioCommsCheck(): void {
+    this.unlock();
+    if (this.language === 'en') {
+      this.speakRussian('Проверка связи! Рация Аркады 72 на приёме! К бою готов!', 0.72, 1.0);
+    } else {
+      this.speakRussian('Проверка связи! Рация Аркады 72 на приёме! К бою готов!', 0.72, 1.0);
     }
   }
 
@@ -849,6 +1218,66 @@ class PongSoundEngine {
       });
     }
     this.speakRussian('Муа-ха-ха-ха-ха! И-И-горь вас развёл! Играйте бесплатно!', 0.74, 0.92);
+  }
+
+  public playMatchAcceptedAlarm(rivalName?: string): void {
+    const ctx = this.ensureContext();
+    if (ctx && !this.muted) {
+      if (ctx.state === 'suspended') {
+        void ctx.resume().catch(() => {});
+      }
+      const dest = this.sfxGain ?? this.masterGain;
+      if (dest) {
+        const t = ctx.currentTime;
+        // Loud, unmistakable arcade "CHALLENGE ACCEPTED / FIGHT!" fanfare + double bell
+        const fanfare = [
+          { f: 880, offset: 0, dur: 0.11, wave: 'square' as OscillatorType, gain: 0.34 },
+          { f: 1174.66, offset: 0.09, dur: 0.11, wave: 'square' as OscillatorType, gain: 0.34 },
+          { f: 1318.51, offset: 0.18, dur: 0.14, wave: 'square' as OscillatorType, gain: 0.36 },
+          { f: 1760, offset: 0.3, dur: 0.28, wave: 'triangle' as OscillatorType, gain: 0.42 },
+          { f: 880, offset: 0.3, dur: 0.28, wave: 'square' as OscillatorType, gain: 0.24 },
+          // Second crisp chime pulse so it cuts through background noise
+          { f: 1318.51, offset: 0.62, dur: 0.11, wave: 'square' as OscillatorType, gain: 0.32 },
+          { f: 1760, offset: 0.73, dur: 0.34, wave: 'triangle' as OscillatorType, gain: 0.4 },
+          { f: 2093, offset: 0.73, dur: 0.26, wave: 'sine' as OscillatorType, gain: 0.22 },
+        ];
+        fanfare.forEach((n) => {
+          this.playVoice(n.f, t + n.offset, n.dur, n.wave, n.gain, dest);
+        });
+        // Punchy sub-bass impact at the drop
+        this.playVoice(110, t + 0.3, 0.24, 'sine', 0.42, dest);
+      }
+    }
+    const cleanName = rivalName ? rivalName.replace(/[^\p{L}\p{N}\s_-]/gu, '').trim().slice(0, 24) : '';
+    this.speakRussian(
+      cleanName ? `Вызов принят! Соперник ${cleanName} в игре! В бой!` : 'Вызов принят! Матч начинается!',
+      1.02,
+      1.04
+    );
+  }
+
+  public playIncomingChallengePing(challengerName?: string): void {
+    const ctx = this.ensureContext();
+    if (ctx && !this.muted) {
+      if (ctx.state === 'suspended') {
+        void ctx.resume().catch(() => {});
+      }
+      const dest = this.sfxGain ?? this.masterGain;
+      if (dest) {
+        const t = ctx.currentTime;
+        // Distinct double arcade ring bell for incoming direct challenge
+        this.playVoice(987.77, t, 0.1, 'triangle', 0.32, dest);
+        this.playVoice(1318.51, t + 0.1, 0.16, 'triangle', 0.34, dest);
+        this.playVoice(987.77, t + 0.32, 0.1, 'triangle', 0.32, dest);
+        this.playVoice(1567.98, t + 0.42, 0.24, 'triangle', 0.36, dest);
+      }
+    }
+    const cleanName = challengerName ? challengerName.replace(/[^\p{L}\p{N}\s_-]/gu, '').trim().slice(0, 24) : '';
+    this.speakRussian(
+      cleanName ? `Вас вызывает на дуэль ${cleanName}!` : 'Вас вызвали на онлайн-матч!',
+      1.0,
+      1.02
+    );
   }
 }
 

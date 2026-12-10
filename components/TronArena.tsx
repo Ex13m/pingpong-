@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { InGameAvatarThumb } from './PlayerAvatar';
 import {
   Eraser,
   Flame,
@@ -1034,9 +1035,13 @@ export const TronArena: React.FC<TronArenaProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm shrink-0">
             <div className="flex flex-wrap items-center gap-3 sm:gap-4 font-mono-tabular">
               <span
-                className="font-sans font-bold"
+                className="inline-flex items-center gap-2 font-sans font-bold"
                 style={{ color: isAtari ? '#FCD34D' : modernDesign.leftPaddleColor }}
               >
+                <InGameAvatarThumb
+                  name={playerName}
+                  ringColor={isAtari ? '#FCD34D' : modernDesign.leftPaddleColor}
+                />
                 {playerName}
               </span>
               <span className="text-base font-bold text-white">

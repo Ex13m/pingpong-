@@ -1,5 +1,7 @@
 import React from 'react';
 import {
+  Aperture,
+  Atom,
   Bomb,
   Box,
   Crosshair,
@@ -8,6 +10,7 @@ import {
   Ghost,
   LayoutGrid,
   Orbit,
+  Scissors,
   Shield,
   Waves,
   Zap,
@@ -54,6 +57,30 @@ const ARCADE_GAMES: GameCatalogItem[] = [
     year: 'И-И-горь',
     tagline: 'Мультибол и дуэль',
     icon: Disc3,
+    featured: true,
+  },
+  {
+    id: 'tempest',
+    title: 'Туннель-Темпест 3D',
+    year: 'И-И-горь',
+    tagline: '360° колодец 3D',
+    icon: Aperture,
+    featured: true,
+  },
+  {
+    id: 'orbit',
+    title: 'Грави-Рогатка',
+    year: 'И-И-горь',
+    tagline: 'Чёрные дыры 1 на 1',
+    icon: Atom,
+    featured: true,
+  },
+  {
+    id: 'qix',
+    title: 'Свет-Крой 81',
+    year: 'И-И-горь',
+    tagline: 'Захват поля 75%',
+    icon: Scissors,
     featured: true,
   },
   {

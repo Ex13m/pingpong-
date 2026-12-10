@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { InGameAvatarThumb } from './PlayerAvatar';
 import {
   ArrowLeft,
   ArrowRight,
@@ -166,6 +167,7 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
   const [igorBanner, setIgorBanner] = useState<string | null>(null);
   const [trickEnergy, setTrickEnergy] = useState(100);
   const [shaking, setShaking] = useState(false);
+  const [matchWon, setMatchWon] = useState(false);
 
   const playStateRef = useRef<PlayState>('idle');
   const keysRef = useRef<Set<string>>(new Set());
@@ -228,6 +230,7 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
   const concludeMatch = useCallback((won: boolean) => {
     if (playStateRef.current === 'gameover') return;
     playStateRef.current = 'gameover';
+    setMatchWon(won);
     setPlayState('gameover');
     soundEngine.stopMusic();
     if (won) {
@@ -276,10 +279,11 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
     setTrickEnergy(100);
     setCallout(null);
     setIgorBanner(null);
+    setMatchWon(false);
 
     if (isIgorMode) {
       soundEngine.playIgorWarning();
-      flashIgorBanner('ВНИМАНИЕ! ВКЛЮЧЁН РЕЖИМ И-И-ГОРЬ: КОСМИЧЕСКИЕ ЧИТ-ЗАЛПЫ!');
+      flashIgorBanner('ЦЕЛЬ ПРОТИВ И-И-ГОРЯ: УНИЧТОЖЬ 2 ВОЛНЫ ФЛОТА (ВОЛНА 1/2 И 2/2) ЗА 4 ЖИЗНИ!');
     }
     playStateRef.current = 'playing';
     setPlayState('playing');
@@ -672,15 +676,20 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
 
         // Wave cleared -> Next faster wave!
         if (invadersRef.current.every((i) => !i.alive)) {
-          waveRef.current += 1;
-          setWave(waveRef.current);
-          if (isIgorMode && waveRef.current > 2) {
+          if (isIgorMode && waveRef.current >= 2) {
             concludeMatch(true);
           } else {
+            waveRef.current += 1;
+            setWave(waveRef.current);
             soundEngine.playVictory();
             invadersRef.current = buildWave(waveRef.current, isIgorMode);
             lasersRef.current = [];
-            flashCallout(`ВОЛНА ${waveRef.current}! ВРАГИ БЫСТРЕЕ!`, true);
+            flashCallout(
+              isIgorMode
+                ? `ВОЛНА ${waveRef.current} / 2! ВРАГИ БЫСТРЕЕ!`
+                : `ВОЛНА ${waveRef.current}! ВРАГИ БЫСТРЕЕ!`,
+              true
+            );
           }
         }
       }
@@ -884,11 +893,15 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
         >
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm shrink-0">
             <div className="flex flex-wrap items-center gap-4 font-mono-tabular">
-              <span className="font-sans font-bold" style={{ color: isAtari ? '#4ADE80' : modernDesign.leftPaddleColor }}>
+              <span className="inline-flex items-center gap-2 font-sans font-bold" style={{ color: isAtari ? '#4ADE80' : modernDesign.leftPaddleColor }}>
+                <InGameAvatarThumb
+                  name={playerName}
+                  ringColor={isAtari ? '#4ADE80' : modernDesign.leftPaddleColor}
+                />
                 {mode === 'local2p' ? 'Кооп 2 звездолёта' : playerName}
               </span>
               <span>Очки: <strong className="text-white">{score}</strong></span>
-              <span>Волна: <strong>{wave}</strong></span>
+              <span>Волна: <strong>{wave}{isIgorMode ? '/2' : ''}</strong></span>
               <span>Темп флота: <strong className="text-amber-300">{marchSpeedPct}%</strong></span>
               <span>Жизни: <strong className="text-rose-300">{lives}</strong></span>
             </div>
@@ -961,7 +974,9 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
                   <p className="text-xs sm:text-sm text-[#d6cdc1] max-w-md leading-relaxed">
                     {mode === 'local2p'
                       ? 'Игрок 1: A / D + Пробел · Игрок 2: ← / → + Enter. Отразите вторжение вместе! Чем меньше пришельцев, тем быстрее они ускоряются!'
-                      : 'Классика 1978 года: чем меньше пришельцев остаётся, тем быстрее их марш и музыка! Сбивайте красное НЛО сверху ради турбо-огня!'}
+                      : isIgorMode
+                        ? 'Цель победы над И-И-горем: полностью уничтожь 2 волны флота (Волна 1/2 и 2/2) и не дай пришельцам опуститься к бункерам! Используй финты 1–4!'
+                        : 'Классика 1978 года: чем меньше пришельцев остаётся, тем быстрее их марш и музыка! Сбивайте красное НЛО сверху ради турбо-огня!'}
                   </p>
                   <button
                     type="button"
@@ -989,11 +1004,11 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
               {playState === 'gameover' && (
                 <div className="absolute inset-0 z-20 bg-black/82 flex flex-col items-center justify-center p-6 text-center space-y-4">
                   <Trophy className="w-10 h-10 text-amber-400" />
-                  <div className={`text-lg sm:text-2xl font-bold ${lives > 0 ? 'text-amber-300' : 'text-rose-300'}`}>
-                    {lives > 0 ? 'ПОБЕДА!' : 'ЗЕМЛЯ ЗАХВАЧЕНА'}
+                  <div className={`text-lg sm:text-2xl font-bold ${matchWon ? 'text-amber-300' : 'text-rose-300'}`}>
+                    {matchWon ? 'ФЛОТ И-И-ГОРЯ УНИЧТОЖЕН!' : 'ЗЕМЛЯ ЗАХВАЧЕНА'}
                   </div>
                   <div className="text-sm font-mono-tabular text-[#e0d6c9]">
-                    Счёт: {score} · Волна: {wave}
+                    Счёт: {score} · Волна: {wave}{isIgorMode ? '/2' : ''}
                   </div>
                   <button
                     type="button"

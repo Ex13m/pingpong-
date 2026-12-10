@@ -18,6 +18,12 @@
           "maxLength": 24,
           "description": "Public arcade nickname."
         },
+        "avatar": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 8192,
+          "description": "Player avatar preset ID, Google OAuth photo URL (lh*.googleusercontent.com), or compact WebP/JPEG/PNG thumbnail data URL."
+        },
         "isPublic": {
           "type": "boolean",
           "description": "Visibility flag for online lobby presence."
@@ -52,11 +58,11 @@
         },
         "desiredStake": {
           "type": "integer",
-          "description": "Preferred wager stake posted in the online player list (0..1000000)."
+          "description": "Preferred wager stake posted in the online player list (0..100000)."
         },
         "desiredGame": {
           "type": "string",
-          "enum": ["squash3d", "tanks", "bomberman", "pacman", "asteroids", "breakout", "invaders", "snake", "pong"],
+          "enum": ["squash3d", "tron", "pinball", "tempest", "orbit", "qix", "tanks", "bomberman", "pacman", "asteroids", "breakout", "invaders", "snake", "pong"],
           "description": "Arcade game the player wants to play online."
         },
         "gdprAccepted": {
@@ -127,7 +133,7 @@
         },
         "gameId": {
           "type": "string",
-          "enum": ["squash3d", "tanks", "bomberman", "pacman", "asteroids", "breakout", "invaders", "snake", "pong"],
+          "enum": ["squash3d", "tron", "pinball", "tempest", "orbit", "qix", "tanks", "bomberman", "pacman", "asteroids", "breakout", "invaders", "snake", "pong"],
           "description": "Selected arcade game for the match."
         },
         "hostUid": {
@@ -173,7 +179,7 @@
         },
         "stake": {
           "type": "integer",
-          "description": "Token wager per player (0..1000000); winner takes opponent's stake."
+          "description": "Token wager per player (0..100000); winner takes opponent's stake."
         },
         "winnerUid": {
           "type": "string",
@@ -280,6 +286,12 @@
           "minLength": 1,
           "maxLength": 24,
           "description": "Public arcade callsign."
+        },
+        "avatar": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 8192,
+          "description": "Player avatar preset ID, Google OAuth photo URL (lh*.googleusercontent.com), or compact thumbnail data URL."
         },
         "isPublic": {
           "type": "boolean",

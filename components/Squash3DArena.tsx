@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { InGameAvatarThumb } from './PlayerAvatar';
 import {
   Flame,
   Maximize2,
@@ -152,6 +153,7 @@ export const Squash3DArena: React.FC<Squash3DArenaProps> = ({
   const [sliceBoostHeld, setSliceBoostHeld] = useState(false);
   const [shaking, setShaking] = useState(false);
   const [tunnelFlyEffect, setTunnelFlyEffect] = useState(true);
+  const [matchWon, setMatchWon] = useState(false);
 
   const playStateRef = useRef<PlayState>('idle');
   const keysRef = useRef<Set<string>>(new Set());
@@ -319,6 +321,7 @@ export const Squash3DArena: React.FC<Squash3DArenaProps> = ({
     (won: boolean) => {
       if (playStateRef.current === 'gameover') return;
       playStateRef.current = 'gameover';
+      setMatchWon(won);
       setPlayState('gameover');
       soundEngine.stopMusic();
       if (won) {
@@ -392,12 +395,13 @@ export const Squash3DArena: React.FC<Squash3DArenaProps> = ({
     setTrickEnergy(100);
     setCallout(null);
     setIgorBanner(null);
+    setMatchWon(false);
 
     serveBall();
 
     if (isIgorMode) {
       soundEngine.playIgorWarning();
-      flashIgorBanner('ГИПЕР-СКВОШ И-И-ГОРЯ: КРУТИ ТУННЕЛЬ, СМАЗЫВАЙ УДАРЫ О ВСЕ СТЕНЫ!');
+      flashIgorBanner('ЦЕЛЬ ПРОТИВ И-И-ГОРЯ: НАБЕРИ 3 500 ОЧКОВ В 3D-ТУННЕЛЕ (4 ЖИЗНИ)!');
     }
     playStateRef.current = 'playing';
     setPlayState('playing');
@@ -1555,13 +1559,18 @@ export const Squash3DArena: React.FC<Squash3DArenaProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm shrink-0">
             <div className="flex flex-wrap items-center gap-3 sm:gap-4 font-mono-tabular">
               <span
-                className="font-sans font-bold"
+                className="inline-flex items-center gap-2 font-sans font-bold"
                 style={{ color: isAtari ? '#FCD34D' : modernDesign.leftPaddleColor }}
               >
+                <InGameAvatarThumb
+                  name={playerName}
+                  ringColor={isAtari ? '#FCD34D' : modernDesign.leftPaddleColor}
+                />
                 {mode === 'local2p' ? '2P Сквош-туннель' : playerName}
               </span>
               <span>
                 Очки: <strong className="text-white">{score}</strong>
+                {isIgorMode && <span className="text-amber-300 font-bold"> / 3 500</span>}
                 {mode === 'local2p' && (
                   <span className="text-cyan-300 ml-2">P2: {p2Score}</span>
                 )}
@@ -1743,7 +1752,9 @@ export const Squash3DArena: React.FC<Squash3DArenaProps> = ({
                   <p className="text-xs sm:text-sm text-[#e0d7ca] max-w-lg leading-relaxed">
                     {mode === 'local2p'
                       ? 'Игрок 1: W A S D · Игрок 2: Стрелки. Играйте вдвоём в длинном 3D-туннеле обо все 5 стен — резко дёрните ракеткой при ударе, чтобы смазать и закрутить мяч!'
-                      : 'Псевдо-3D сквош в длинном туннеле обо все 5 стен! Ведите ракетку мышью, пальцем или WASD. Резко махните при ударе (или зажмите ЛКМ / Пробел), чтобы смазать удар по дуге в стиле Атари!'}
+                      : isIgorMode
+                        ? 'Цель победы над И-И-горем: набери 3 500 очков, пока не кончились 4 жизни! Веди ракетку мышью / WASD, зажимай ЛКМ или Пробел для смаза и жми финты 1–4!'
+                        : 'Псевдо-3D сквош в длинном туннеле обо все 5 стен! Ведите ракетку мышью, пальцем или WASD. Резко махните при ударе (или зажмите ЛКМ / Пробел), чтобы смазать удар по дуге в стиле Атари!'}
                   </p>
                   <button
                     type="button"
@@ -1796,10 +1807,10 @@ export const Squash3DArena: React.FC<Squash3DArenaProps> = ({
                   <Trophy className="w-10 h-10 text-amber-400" />
                   <div
                     className={`text-lg sm:text-2xl font-bold ${
-                      lives > 0 ? 'text-amber-300' : 'text-rose-300'
+                      matchWon ? 'text-amber-300' : 'text-rose-300'
                     }`}
                   >
-                    {lives > 0 ? 'ТУННЕЛЬ И-И-ГОРЯ ПОКОРЁН!' : 'РАУНД ОКОНЧЕН'}
+                    {matchWon ? 'ТУННЕЛЬ И-И-ГОРЯ ПОКОРЁН!' : 'РАУНД ОКОНЧЕН'}
                   </div>
                   <div className="text-sm font-mono-tabular text-[#e0d6c9]">
                     Очки: {score}

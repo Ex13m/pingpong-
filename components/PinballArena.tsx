@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { InGameAvatarThumb } from './PlayerAvatar';
 import {
   Flame,
   Maximize2,
@@ -169,6 +170,7 @@ export const PinballArena: React.FC<PinballArenaProps> = ({
   const [igorBanner, setIgorBanner] = useState<string | null>(null);
   const [trickEnergy, setTrickEnergy] = useState(100);
   const [shaking, setShaking] = useState(false);
+  const [matchWon, setMatchWon] = useState(false);
 
   const playStateRef = useRef<PlayState>('idle');
   const inputRef = useRef({
@@ -315,6 +317,7 @@ export const PinballArena: React.FC<PinballArenaProps> = ({
     (won: boolean) => {
       if (playStateRef.current === 'gameover') return;
       playStateRef.current = 'gameover';
+      setMatchWon(won);
       setPlayState('gameover');
       soundEngine.stopMusic();
       if (won) {
@@ -373,12 +376,13 @@ export const PinballArena: React.FC<PinballArenaProps> = ({
     setTrickEnergy(100);
     setCallout(null);
     setIgorBanner(null);
+    setMatchWon(false);
 
     launchBall(mode === 'local2p', false);
 
     if (isIgorMode) {
       soundEngine.playIgorWarning();
-      flashIgorBanner('ГЛИТЧ-ПИНБОЛ И-И-ГОРЯ: СОБЕРИ БУКВЫ «И-И-Г-О-Р» ДЛЯ МУЛЬТИБОЛА x3!');
+      flashIgorBanner('ЦЕЛЬ ПРОТИВ И-И-ГОРЯ: НАБЕРИ 12 000 ОЧКОВ (СОБИРАЙ «И-И-Г-О-Р» ДЛЯ x3)!');
     }
     playStateRef.current = 'playing';
     setPlayState('playing');
@@ -875,6 +879,9 @@ export const PinballArena: React.FC<PinballArenaProps> = ({
                     soundEngine.playVictory();
                     flashCallout(`И-И-Г-О-Р СОБРАН! МУЛЬТИБОЛ x3 · МНОЖИТЕЛЬ x${multiplierRef.current}!`, true);
                   }
+                  if (isIgorMode && scoreRef.current >= 12000) {
+                    concludeMatch(true);
+                  }
                 } else {
                   soundEngine.playWallBounce();
                 }
@@ -1308,9 +1315,13 @@ export const PinballArena: React.FC<PinballArenaProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm shrink-0">
             <div className="flex flex-wrap items-center gap-3 sm:gap-4 font-mono-tabular">
               <span
-                className="font-sans font-bold"
+                className="inline-flex items-center gap-2 font-sans font-bold"
                 style={{ color: isAtari ? '#FCD34D' : modernDesign.leftPaddleColor }}
               >
+                <InGameAvatarThumb
+                  name={playerName}
+                  ringColor={isAtari ? '#FCD34D' : modernDesign.leftPaddleColor}
+                />
                 {mode === 'local2p' ? '2P Дуэль-Пинбол' : playerName}
               </span>
               {mode === 'local2p' ? (
@@ -1322,6 +1333,7 @@ export const PinballArena: React.FC<PinballArenaProps> = ({
                 <>
                   <span>
                     Очки: <strong className="text-white">{score}</strong>
+                    {isIgorMode && <span className="text-amber-300 font-bold"> / 12 000</span>}
                   </span>
                   <span>
                     Множ.: <strong className="text-emerald-300">x{multiplier}</strong>
@@ -1480,8 +1492,10 @@ export const PinballArena: React.FC<PinballArenaProps> = ({
                   </div>
                   <p className="text-xs sm:text-sm text-[#e0d7ca] max-w-lg leading-relaxed">
                     {mode === 'local2p'
-                      ? 'Дуэль-Пинбол на двоих! P1 управляет нижними флипперами (A / D), P2 — верхними (← / →). Забей гол мимо флипперов соперника через поле бамперов!'
-                      : 'Безумный видео-пинбол от И-И-горя! Бей флипперами (A/D или ←/→ или тап по половинам экрана), выбивай все 5 букв «И-И-Г-О-Р» и запускай МУЛЬТИБОЛ x3!'}
+                      ? `Дуэль-Пинбол до ${winScore} голов! P1 управляет нижними флипперами (A / D), P2 — верхними (← / →). Забей гол мимо флипперов соперника!`
+                      : isIgorMode
+                        ? 'Цель победы над И-И-горем: набери 12 000 очков за 4 шара! Бей флипперами (A/D, ←/→ или клик по половинам поля), собирай буквы «И-И-Г-О-Р» ради Мультибола x3 и жми финты 1–4!'
+                        : 'Безумный видео-пинбол от И-И-горя! Бей флипперами (A/D или ←/→ или тап по половинам экрана), выбивай все 5 букв «И-И-Г-О-Р» и запускай МУЛЬТИБОЛ x3!'}
                   </p>
                   <button
                     type="button"
@@ -1534,7 +1548,7 @@ export const PinballArena: React.FC<PinballArenaProps> = ({
                   <Trophy className="w-10 h-10 text-amber-400" />
                   <div
                     className={`text-lg sm:text-2xl font-bold ${
-                      (mode === 'local2p' ? p1Goals >= winScore : ballsLeft > 0)
+                      (mode === 'local2p' ? p1Goals >= winScore : matchWon)
                         ? 'text-amber-300'
                         : 'text-rose-300'
                     }`}
@@ -1543,7 +1557,7 @@ export const PinballArena: React.FC<PinballArenaProps> = ({
                       ? p1Goals >= winScore
                         ? 'ПОБЕДИЛ ИГРОК 1!'
                         : 'ПОБЕДИЛ ИГРОК 2!'
-                      : ballsLeft > 0
+                      : matchWon
                         ? 'АВТОМАТ И-И-ГОРЯ ВЗЛОМАН!'
                         : 'ИГРА ОКОНЧЕНА'}
                   </div>

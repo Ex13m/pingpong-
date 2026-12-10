@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { InGameAvatarThumb, usePlayerAvatar } from './PlayerAvatar';
 import {
   ArrowDown,
   ArrowUp,
@@ -139,6 +140,7 @@ export const PongArena: React.FC<PongArenaProps> = ({
   onOpenTokenShop,
 }) => {
   const isAtari = theme === 'atari';
+  const { avatarDirectory } = usePlayerAvatar();
   const isIgorMode = mode === 'cpu' && cpuDifficulty === 'iigor';
   const isOnlineHost = Boolean(mode === 'online' && onlineRoom && myUid && onlineRoom.hostUid === myUid);
   const isOnlineGuest = Boolean(mode === 'online' && onlineRoom && myUid && onlineRoom.guestUid === myUid);
@@ -1540,21 +1542,48 @@ export const PongArena: React.FC<PongArenaProps> = ({
         >
           {/* Compact Top Match Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 text-xs sm:text-sm shrink-0">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5 sm:gap-3">
               <span
-                className={`font-bold ${isAtari ? 'text-amber-300' : ''}`}
+                className={`inline-flex items-center gap-2 font-bold ${isAtari ? 'text-amber-300' : ''}`}
                 style={!isAtari ? { color: modernDesign.leftPaddleColor } : undefined}
               >
+                <InGameAvatarThumb
+                  name={leftLabel}
+                  avatarOverride={
+                    mode === 'online' && onlineRoom
+                      ? onlineRoom.hostUid === myUid
+                        ? undefined
+                        : avatarDirectory[onlineRoom.hostUid] || ''
+                      : undefined
+                  }
+                  ringColor={isAtari ? '#FCD34D' : modernDesign.leftPaddleColor}
+                  clickable={mode !== 'online' || onlineRoom?.hostUid === myUid}
+                />
                 {leftLabel}
               </span>
               <span className="font-mono-tabular text-base font-bold">
                 {leftScore} : {rightScore}
               </span>
               <span
-                className={`font-bold ${isIgorMode ? 'text-rose-300' : isAtari ? 'text-white' : ''}`}
+                className={`inline-flex items-center gap-2 font-bold ${isIgorMode ? 'text-rose-300' : isAtari ? 'text-white' : ''}`}
                 style={!isAtari && !isIgorMode ? { color: modernDesign.rightPaddleColor } : undefined}
               >
                 {rightLabel}
+                {(isIgorMode || (mode === 'online' && onlineRoom?.guestUid)) && (
+                  <InGameAvatarThumb
+                    name={rightLabel}
+                    avatarOverride={
+                      mode === 'online' && onlineRoom
+                        ? onlineRoom.guestUid === myUid
+                          ? undefined
+                          : avatarDirectory[onlineRoom.guestUid] || ''
+                        : ''
+                    }
+                    isBoss={isIgorMode && mode !== 'online'}
+                    ringColor={isIgorMode ? '#FDA4AF' : isAtari ? '#FFFFFF' : modernDesign.rightPaddleColor}
+                    clickable={mode === 'online' && onlineRoom?.guestUid === myUid}
+                  />
+                )}
               </span>
             </div>
 

@@ -47,7 +47,17 @@ service cloud.firestore {
 
     function isValidGameId(gid) {
       return gid is string && gid.size() >= 3 && gid.size() <= 16 &&
-        gid in ['squash3d', 'tron', 'pinball', 'tanks', 'bomberman', 'pacman', 'asteroids', 'breakout', 'invaders', 'snake', 'pong'];
+        gid in ['squash3d', 'tron', 'pinball', 'tempest', 'orbit', 'qix', 'tanks', 'bomberman', 'pacman', 'asteroids', 'breakout', 'invaders', 'snake', 'pong'];
+    }
+
+    // Strictly allow built-in presets, Google OAuth profile photos, or compact raster thumbnails (blocks IP-tracking third-party URLs & SVG XSS)
+    function isValidAvatar(av) {
+      return av is string && av.size() <= 8192 && (
+        av == '' ||
+        av.matches('^preset:[a-z0-9_]{1,24}$') ||
+        (av.size() <= 512 && av.matches('^https://lh[0-9a-zA-Z\\-]*\\.googleusercontent\\.com/[^\\s"\'<>]+$')) ||
+        av.matches('^data:image/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$')
+      );
     }
 
     // --- Entity Validation Blueprints ---
@@ -59,7 +69,7 @@ service cloud.firestore {
         'lastSeenAt', 'createdAt', 'updatedAt'
       ]) &&
       data.keys().hasOnly([
-        'uid', 'callsign', 'isPublic', 'status', 'roomId',
+        'uid', 'callsign', 'avatar', 'isPublic', 'status', 'roomId',
         'wins', 'losses', 'bestRally', 'tokens', 'desiredStake',
         'desiredGame', 'gdprAccepted',
         'lastSeenAt', 'createdAt', 'updatedAt'
@@ -67,6 +77,7 @@ service cloud.firestore {
       isValidId(data.uid) &&
       data.uid == request.auth.uid &&
       isValidCallsign(data.callsign) &&
+      (!('avatar' in data) || isValidAvatar(data.avatar)) &&
       data.isPublic is bool &&
       data.isPublic == true &&
       data.status is string &&
@@ -78,7 +89,7 @@ service cloud.firestore {
       data.losses is int && data.losses >= 0 && data.losses <= 999999 &&
       data.bestRally is int && data.bestRally >= 0 && data.bestRally <= 9999 &&
       data.tokens is int && data.tokens >= 0 && data.tokens <= 99999999 &&
-      data.desiredStake is int && data.desiredStake >= 0 && data.desiredStake <= 1000000 &&
+      data.desiredStake is int && data.desiredStake >= 0 && data.desiredStake <= 100000 &&
       isValidGameId(data.desiredGame) &&
       data.gdprAccepted is bool &&
       data.gdprAccepted == true &&
@@ -120,7 +131,7 @@ service cloud.firestore {
       isValidOptionalId(data.targetUid) &&
       data.winScore is int && data.winScore >= 5 && data.winScore <= 15 &&
       data.crazyMode is bool &&
-      data.stake is int && data.stake >= 0 && data.stake <= 1000000 &&
+      data.stake is int && data.stake >= 0 && data.stake <= 100000 &&
       isValidOptionalId(data.winnerUid) &&
       data.hostY is int && data.hostY >= 0 && data.hostY <= 1000 &&
       data.guestY is int && data.guestY >= 0 && data.guestY <= 1000 &&
@@ -142,12 +153,13 @@ service cloud.firestore {
         'igorWins', 'bestRally', 'createdAt', 'updatedAt'
       ]) &&
       data.keys().hasOnly([
-        'uid', 'callsign', 'isPublic', 'rating', 'wins',
+        'uid', 'callsign', 'avatar', 'isPublic', 'rating', 'wins',
         'igorWins', 'bestRally', 'createdAt', 'updatedAt'
       ]) &&
       isValidId(data.uid) &&
       data.uid == request.auth.uid &&
       isValidCallsign(data.callsign) &&
+      (!('avatar' in data) || isValidAvatar(data.avatar)) &&
       data.isPublic is bool &&
       data.isPublic == true &&
       data.rating is int && data.rating >= 0 && data.rating <= 9999999 &&
@@ -171,6 +183,9 @@ service cloud.firestore {
         uid == request.auth.uid &&
         isValidPlayer(incoming()) &&
         incoming().tokens == 10000 &&
+        incoming().wins <= 1 &&
+        incoming().losses <= 1 &&
+        incoming().bestRally <= 500 &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
         incoming().lastSeenAt == request.time;
@@ -184,12 +199,14 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         incoming().lastSeenAt == request.time &&
         incoming().wins >= existing().wins &&
+        incoming().wins <= existing().wins + 1 &&
         incoming().losses >= existing().losses &&
+        incoming().losses <= existing().losses + 1 &&
         incoming().bestRally >= existing().bestRally &&
-        (!('tokens' in existing()) || incoming().tokens <= existing().tokens + 1000000) &&
+        (!('tokens' in existing()) || incoming().tokens <= existing().tokens + 100000) &&
         (
           incoming().diff(existing()).affectedKeys().hasOnly([
-            'callsign', 'status', 'roomId', 'wins', 'losses', 'bestRally',
+            'callsign', 'avatar', 'status', 'roomId', 'wins', 'losses', 'bestRally',
             'tokens', 'desiredStake', 'desiredGame', 'gdprAccepted',
             'lastSeenAt', 'updatedAt'
           ])
@@ -217,6 +234,7 @@ service cloud.firestore {
         isValidRoom(incoming()) &&
         incoming().roomId == roomId &&
         incoming().hostUid == request.auth.uid &&
+        incoming().targetUid != request.auth.uid &&
         incoming().status == 'waiting' &&
         incoming().guestUid == '' &&
         incoming().guestName == '' &&
@@ -243,11 +261,12 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         (
-          // Action 1: Guest joins a waiting room directly from player list (zero codes)
+          // Action 1: Guest joins an open waiting room OR accepts a direct challenge aimed at them
           (
             existing().status == 'waiting' &&
             existing().guestUid == '' &&
             request.auth.uid != existing().hostUid &&
+            (!('targetUid' in existing()) || existing().targetUid == '' || existing().targetUid == request.auth.uid) &&
             incoming().guestUid == request.auth.uid &&
             incoming().guestName.size() >= 1 &&
             incoming().status == 'playing' &&
@@ -255,26 +274,33 @@ service cloud.firestore {
               'guestUid', 'guestName', 'status', 'updatedAt'
             ])
           ) ||
-          // Action 2: Host syncs left paddle + authoritative ball/score while playing
+          // Action 2: Host syncs left paddle + authoritative ball/score while playing (step-bounded scores)
           (
             existing().status == 'playing' &&
             existing().hostUid == request.auth.uid &&
             incoming().status == 'playing' &&
             incoming().hostScore >= existing().hostScore &&
+            incoming().hostScore <= existing().hostScore + 2 &&
             incoming().guestScore >= existing().guestScore &&
+            incoming().guestScore <= existing().guestScore + 2 &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'hostY', 'ballX', 'ballY', 'ballVx', 'ballVy',
               'hostScore', 'guestScore', 'rally', 'ballEffect', 'updatedAt'
             ])
           ) ||
-          // Action 3: Host concludes match (goal win or host forfeit)
+          // Action 3: Host concludes match (Host win requires reaching winScore; Guest win covers goal win or host forfeit)
           (
             existing().status == 'playing' &&
             existing().hostUid == request.auth.uid &&
             incoming().status == 'finished' &&
-            incoming().winnerUid in [existing().hostUid, existing().guestUid] &&
             incoming().hostScore >= existing().hostScore &&
+            incoming().hostScore <= existing().hostScore + 2 &&
             incoming().guestScore >= existing().guestScore &&
+            incoming().guestScore <= existing().guestScore + 2 &&
+            (
+              (incoming().winnerUid == existing().hostUid && incoming().hostScore >= existing().winScore) ||
+              incoming().winnerUid == existing().guestUid
+            ) &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'hostY', 'ballX', 'ballY', 'ballVx', 'ballVy',
               'hostScore', 'guestScore', 'rally', 'ballEffect',
@@ -318,6 +344,10 @@ service cloud.firestore {
         isValidId(uid) &&
         uid == request.auth.uid &&
         isValidScore(incoming()) &&
+        incoming().rating <= 500 &&
+        incoming().wins <= 1 &&
+        incoming().igorWins <= 1 &&
+        incoming().bestRally <= 500 &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
 
@@ -329,12 +359,15 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         incoming().rating >= existing().rating &&
+        incoming().rating <= existing().rating + 500 &&
         incoming().wins >= existing().wins &&
+        incoming().wins <= existing().wins + 1 &&
         incoming().igorWins >= existing().igorWins &&
+        incoming().igorWins <= existing().igorWins + 1 &&
         incoming().bestRally >= existing().bestRally &&
         (
           incoming().diff(existing()).affectedKeys().hasOnly([
-            'callsign', 'rating', 'wins', 'igorWins', 'bestRally', 'updatedAt'
+            'callsign', 'avatar', 'rating', 'wins', 'igorWins', 'bestRally', 'updatedAt'
           ])
         );
 

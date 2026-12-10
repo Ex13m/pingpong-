@@ -2,9 +2,12 @@ import React, { useMemo, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
   BellRing,
+  Camera,
   Check,
   Coins,
+  Crown,
   EyeOff,
+  Flame,
   Gamepad2,
   Plus,
   RefreshCw,
@@ -14,6 +17,7 @@ import {
   Trash2,
   Trophy,
   Users,
+  Volume2,
   Wifi,
 } from 'lucide-react';
 import { checkOnlineConnection } from '../services/firebase';
@@ -21,14 +25,18 @@ import {
   ArcadeGameId,
   MatchRoom,
   PlayerProfile,
-  ScoreRecord,
+  RichListEntry,
   VisualTheme,
 } from '../types';
+import { PlayerAvatar } from './PlayerAvatar';
 
 export const GAME_LABELS: Record<ArcadeGameId, string> = {
   squash3d: 'Гипер-Сквош 3D',
   tron: 'Трон-Байки',
   pinball: 'Глитч-Пинбол',
+  tempest: 'Туннель-Темпест 3D',
+  orbit: 'Грави-Рогатка',
+  qix: 'Свет-Крой 81',
   pong: 'Пинг-Понг 72',
   tanks: 'Танчики',
   bomberman: 'Бомбермен',
@@ -44,6 +52,9 @@ const GAME_OPTIONS: ArcadeGameId[] = [
   'squash3d',
   'tron',
   'pinball',
+  'tempest',
+  'orbit',
+  'qix',
   'tanks',
   'bomberman',
   'pacman',
@@ -65,6 +76,8 @@ interface OnlineLobbyProps {
   onAcceptGdprAndAntiSpam: () => void;
   onDeleteGdprData: () => Promise<void>;
   callsign: string;
+  myAvatar: string;
+  onOpenAvatarPicker: () => void;
   onCallsignChange: (val: string) => void;
   onSaveCallsign: () => void;
   onSignIn: () => Promise<void>;
@@ -86,11 +99,14 @@ interface OnlineLobbyProps {
   ) => Promise<void>;
   onJoinRoom: (room: MatchRoom) => Promise<void>;
   onCancelWaitingRoom: () => Promise<void>;
-  leaderboard: ScoreRecord[];
+  leaderboard: RichListEntry[];
   loadingLeaderboard: boolean;
   onRefreshLeaderboard: () => void;
   statusMessage: string | null;
   modeView: 'online' | 'leaderboard';
+  notifPermission?: NotificationPermission | 'unsupported';
+  onRequestNotifications?: () => void;
+  onTestMatchSignal?: () => void;
 }
 
 export const OnlineLobby: React.FC<OnlineLobbyProps> = ({
@@ -102,6 +118,8 @@ export const OnlineLobby: React.FC<OnlineLobbyProps> = ({
   onAcceptGdprAndAntiSpam,
   onDeleteGdprData,
   callsign,
+  myAvatar,
+  onOpenAvatarPicker,
   onCallsignChange,
   onSaveCallsign,
   onSignIn,
@@ -122,8 +140,12 @@ export const OnlineLobby: React.FC<OnlineLobbyProps> = ({
   onRefreshLeaderboard,
   statusMessage,
   modeView,
+  notifPermission = 'unsupported',
+  onRequestNotifications,
+  onTestMatchSignal,
 }) => {
   const isAtari = theme === 'atari';
+  const [leaderboardSort, setLeaderboardSort] = useState<'tokens' | 'rating' | 'igor'>('tokens');
   const [winScore, setWinScore] = useState(7);
   const [crazyMode, setCrazyMode] = useState(false);
   const [selectedStake, setSelectedStake] = useState<number>(myDesiredStake || 1000);
@@ -143,7 +165,11 @@ export const OnlineLobby: React.FC<OnlineLobbyProps> = ({
       const raw = localStorage.getItem(MUTED_PLAYERS_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
+        if (Array.isArray(parsed)) {
+          return parsed
+            .filter((item): item is string => typeof item === 'string' && item.length > 0 && item.length <= 128)
+            .slice(0, 100);
+        }
       }
     } catch {
       // Ignore storage error
@@ -233,157 +259,319 @@ export const OnlineLobby: React.FC<OnlineLobbyProps> = ({
     );
   }
 
-  // Signed-out Gate with GDPR & Anti-Spam transparency
-  if (!user) {
-    return (
-      <div className={`${surfaceClass} p-6 sm:p-8 max-w-2xl mx-auto space-y-5`}>
-        <div className="text-center space-y-2.5">
-          <h2
-            className={`text-lg sm:text-xl font-bold ${
-              isAtari ? 'font-arcade text-amber-300 leading-relaxed' : 'text-white'
-            }`}
-          >
-            {modeView === 'leaderboard'
-              ? 'Таблица чемпионов Atari'
-              : 'Онлайн-список игроков · Без кодов'}
-          </h2>
-          <p className={`text-sm leading-relaxed max-w-lg mx-auto ${mutedText}`}>
-            Заходите в общий список игроков в сети — сразу видно, <strong className="text-white">кто онлайн</strong>, <strong className="text-amber-300">сколько поставил токенов</strong> и <strong className="text-cyan-300">во что хочет играть</strong>. Выбрали любого и сразу играете!
-          </p>
-        </div>
-
-        {/* Transparent GDPR + Anti-Spam notice before sign-in */}
-        <div className="p-4 rounded-xl bg-black/35 border border-emerald-500/35 text-left space-y-2 text-xs">
-          <div className="font-bold text-emerald-300 flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4 shrink-0" />
-            GDPR и защита от спама
+  // Rich List & Champions Leaderboard View (requires sign-in; hidden after logout)
+  if (modeView === 'leaderboard') {
+    if (!user) {
+      return (
+        <div className={`${surfaceClass} p-6 sm:p-8 max-w-2xl mx-auto text-center space-y-5`}>
+          <div className="space-y-2.5">
+            <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500/15 border border-amber-400/40 text-amber-300 mx-auto">
+              <Trophy className="w-6 h-6" />
+            </div>
+            <h2
+              className={`text-lg sm:text-xl font-bold ${
+                isAtari ? 'font-arcade text-amber-300 leading-relaxed' : 'text-white'
+              }`}
+            >
+              Рейтинг игроков скрыт
+            </h2>
+            <p className={`text-sm leading-relaxed max-w-md mx-auto ${mutedText}`}>
+              Вы вышли из аккаунта. Войдите через Google, чтобы открыть общий рейтинг игроков, балансы токенов и таблицу побед.
+            </p>
           </div>
-          <p className={mutedText}>
-            В списке публикуются только ваш игровой ник, выбранная игра и ставка. Почта Google, реальное имя и IP-адрес скрыты. В любой момент можно удалить профиль одной кнопкой по правилам GDPR.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-black/30 border border-amber-500/35 text-xs font-mono-tabular">
-          <Coins className="w-4 h-4 text-amber-400" />
-          <span>
-            Ваш банк: <strong className="text-amber-300">{myTokens.toLocaleString('ru-RU')} 🪙</strong>
-          </span>
-          <span aria-hidden="true">·</span>
-          <button
-            type="button"
-            onClick={onOpenTokenShop}
-            className="text-amber-300 hover:text-amber-200 font-bold underline underline-offset-4 cursor-pointer"
-          >
-            Посмотреть покупку токенов ($10 = 10к)
-          </button>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
           <button
             type="button"
             onClick={() => void onSignIn()}
-            className={`min-h-[46px] px-6 py-3 text-sm font-semibold rounded-xl transition-colors whitespace-nowrap cursor-pointer ${
+            className={`min-h-[46px] px-6 py-2.5 text-sm font-bold rounded-xl transition-colors whitespace-nowrap cursor-pointer ${
               isAtari
                 ? 'bg-amber-500 hover:bg-amber-400 text-[#14100b]'
                 : 'bg-cyan-500 hover:bg-cyan-400 text-slate-950'
             }`}
           >
-            Войти в список игроков (Google)
+            Войти через Google и открыть рейтинг
           </button>
-          {modeView === 'online' && (
-            <>
-              <button
-                type="button"
-                onClick={() => onStartLossSim(2500)}
-                className="min-h-[46px] px-4 py-3 text-sm font-semibold rounded-xl border border-rose-500/60 bg-rose-950/50 hover:bg-rose-900/60 text-rose-200 flex items-center gap-2 whitespace-nowrap cursor-pointer"
-              >
-                <Skull className="w-4 h-4" />
-                Симуляция проигрыша
-              </button>
-              <button
-                type="button"
-                disabled={pinging}
-                onClick={() => void handleCheckServer()}
-                className="min-h-[46px] px-4 py-3 text-xs sm:text-sm font-medium rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-slate-200 flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
-              >
-                <Wifi className="w-4 h-4 text-emerald-400" />
-                {pinging ? 'Проверка...' : 'Проверить сервер'}
-              </button>
-            </>
-          )}
         </div>
-        {pingResult && (
-          <div className={`text-center text-xs font-mono-tabular ${pingResult.ok ? 'text-emerald-300' : 'text-rose-300'}`}>
-            {pingResult.message}
-          </div>
-        )}
-        {statusMessage && (
-          <div className="text-center text-xs text-amber-300 font-medium">{statusMessage}</div>
-        )}
-      </div>
-    );
-  }
+      );
+    }
 
-  // Leaderboard View
-  if (modeView === 'leaderboard') {
+    const compareRows = (a: RichListEntry, b: RichListEntry) => {
+      if (leaderboardSort === 'tokens') {
+        return b.tokens - a.tokens || b.rating - a.rating || b.wins - a.wins;
+      }
+      if (leaderboardSort === 'igor') {
+        return b.igorWins - a.igorWins || b.tokens - a.tokens || b.rating - a.rating;
+      }
+      return b.rating - a.rating || b.tokens - a.tokens || b.wins - a.wins;
+    };
+
+    // Merge current user's live balance/avatar first, then sort so rank updates immediately
+    const mergedRows: RichListEntry[] = leaderboard.some((r) => r.uid === user.uid)
+      ? leaderboard.map((r) =>
+          r.uid === user.uid
+            ? {
+                ...r,
+                tokens: myTokens,
+                avatar: myAvatar || r.avatar,
+                callsign: callsign || r.callsign,
+                isOnline: true,
+              }
+            : r
+        )
+      : [
+          ...leaderboard,
+          {
+            uid: user.uid,
+            callsign: callsign || 'PLAYER72',
+            avatar: myAvatar,
+            tokens: myTokens,
+            rating: 0,
+            wins: 0,
+            losses: 0,
+            igorWins: 0,
+            bestRally: 0,
+            isOnline: true,
+          },
+        ];
+
+    const displayRows = [...mergedRows].sort(compareRows);
+
+    const myUidKey = user.uid;
+    const myRankIndex = displayRows.findIndex((r) => r.uid === myUidKey);
+    const totalPoolTokens = displayRows.reduce((acc, r) => acc + (r.tokens || 0), 0);
+    const podium = displayRows.slice(0, 3);
+
     return (
-      <div className={`${surfaceClass} p-6 space-y-5`}>
-        <div className="flex items-center justify-between gap-4 flex-wrap">
-          <div>
-            <h2 className="text-lg font-bold flex items-center gap-2">
-              <Trophy className={`w-5 h-5 ${isAtari ? 'text-amber-400' : 'text-cyan-400'}`} />
-              Таблица чемпионов
-            </h2>
-            <p className={`text-xs mt-1 ${mutedText}`}>
-              Рейтинг, победы в онлайне, победы над боссом И-И-горем и рекорды длинных серий
-            </p>
+      <div className="space-y-5">
+        {/* Top Personal Wealth & Avatar Card */}
+        <div className={`${surfaceClass} p-5 flex flex-wrap items-center justify-between gap-4`}>
+          <div className="flex items-center gap-3.5 min-w-0">
+            <PlayerAvatar
+              avatar={myAvatar}
+              name={callsign}
+              size="lg"
+              ringColor={isAtari ? '#f59e0b' : '#22d3ee'}
+              onClick={onOpenAvatarPicker}
+              title="Нажмите, чтобы загрузить или выбрать аватарку"
+            />
+            <div className="min-w-0">
+              <div className="text-xs text-[#b5a898] flex flex-wrap items-center gap-1.5">
+                <span>Ваш профиль в рейтинге бабла</span>
+                {myRankIndex >= 0 && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono-tabular font-bold text-amber-300">
+                      Место #{myRankIndex + 1}
+                    </span>
+                  </>
+                )}
+              </div>
+              <div className="flex flex-wrap items-baseline gap-2.5 mt-0.5">
+                <span className="text-base sm:text-lg font-bold text-white truncate">
+                  {callsign}
+                </span>
+                <span className="text-lg sm:text-xl font-extrabold font-mono-tabular text-amber-300">
+                  {myTokens.toLocaleString('ru-RU')} 🪙
+                </span>
+              </div>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={onRefreshLeaderboard}
-            disabled={loadingLeaderboard}
-            className={`px-3.5 py-2 text-xs font-medium rounded-lg border flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
-              isAtari
-                ? 'border-[#5a4530] hover:border-amber-400 text-[#f4efe6]'
-                : 'border-slate-700 hover:border-cyan-400 text-slate-200'
-            }`}
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loadingLeaderboard ? 'animate-spin' : ''}`} />
-            Обновить
-          </button>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={onOpenAvatarPicker}
+              className="min-h-[40px] px-3.5 py-2 rounded-xl border border-white/20 bg-white/5 hover:border-amber-400 hover:bg-white/10 text-xs font-semibold text-white flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            >
+              <Camera className="w-4 h-4 text-amber-300" />
+              Сменить аватар
+            </button>
+            <button
+              type="button"
+              onClick={onOpenTokenShop}
+              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 hover:brightness-110 text-[#140d04] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              Докупить бабло ($10)
+            </button>
+            {user && (
+              <button
+                type="button"
+                onClick={onRefreshLeaderboard}
+                disabled={loadingLeaderboard}
+                className={`min-h-[40px] px-3.5 py-2 text-xs font-medium rounded-xl border flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+                  isAtari
+                    ? 'border-[#5a4530] hover:border-amber-400 text-[#f4efe6]'
+                    : 'border-slate-700 hover:border-cyan-400 text-slate-200'
+                }`}
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingLeaderboard ? 'animate-spin' : ''}`} />
+                Обновить
+              </button>
+            )}
+          </div>
         </div>
 
-        {leaderboard.length === 0 ? (
-          <div className={`py-10 text-center text-sm ${mutedText}`}>
-            Пока нет записей в таблице. Сыграйте матч — ваш результат сохранится автоматически!
+        {/* Sign-in Prompt Banner if not logged in */}
+        {!user && (
+          <div className={`${surfaceClass} p-5 flex flex-wrap items-center justify-between gap-4 border-amber-500/40`}>
+            <div className="space-y-1 max-w-xl">
+              <div className="text-sm font-bold text-amber-300">
+                Войдите через Google, чтобы увидеть богачей со всего сервера
+              </div>
+              <p className={`text-xs ${mutedText}`}>
+                Сейчас показан ваш локальный банк ({myTokens.toLocaleString('ru-RU')} 🪙). После входа ваш аватар и бабло попадут в общую таблицу всех игроков!
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void onSignIn()}
+              className={`min-h-[44px] px-5 py-2.5 text-xs sm:text-sm font-bold rounded-xl transition-colors whitespace-nowrap cursor-pointer ${
+                isAtari
+                  ? 'bg-amber-500 hover:bg-amber-400 text-[#14100b]'
+                  : 'bg-cyan-500 hover:bg-cyan-400 text-slate-950'
+              }`}
+            >
+              Войти и открыть общий рейтинг
+            </button>
           </div>
-        ) : (
+        )}
+
+        {/* Top-3 Wealth Podium (when 2+ players are loaded) */}
+        {podium.length >= 2 && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {podium.map((entry, idx) => {
+              const medalColors = [
+                { border: 'border-amber-400/70', ring: '#facc15', text: 'text-amber-300', place: '1 место · Олигарх #1' },
+                { border: 'border-slate-300/50', ring: '#cbd5e1', text: 'text-slate-200', place: '2 место · Серебро' },
+                { border: 'border-orange-400/50', ring: '#fb923c', text: 'text-orange-300', place: '3 место · Бронза' },
+              ][idx];
+
+              return (
+                <div
+                  key={entry.uid}
+                  className={`${surfaceClass} p-4 flex items-center gap-3.5 ${medalColors.border}`}
+                >
+                  <PlayerAvatar
+                    avatar={entry.avatar}
+                    name={entry.callsign}
+                    size="lg"
+                    ringColor={medalColors.ring}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className={`text-[11px] font-bold ${medalColors.text} flex items-center gap-1`}>
+                      <Crown className="w-3.5 h-3.5 shrink-0" />
+                      {medalColors.place}
+                    </div>
+                    <div className="text-sm font-bold text-white truncate mt-0.5">
+                      {entry.callsign}
+                    </div>
+                    <div className="text-base font-extrabold font-mono-tabular text-amber-300">
+                      {entry.tokens.toLocaleString('ru-RU')} 🪙
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Main Rich List Table */}
+        <div className={`${surfaceClass} p-5 sm:p-6 space-y-4`}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base sm:text-lg font-bold flex items-center gap-2">
+                <Trophy className={`w-5 h-5 ${isAtari ? 'text-amber-400' : 'text-cyan-400'}`} />
+                Таблица рейтинга · У кого сколько бабла
+              </h2>
+              <p className={`text-xs mt-0.5 font-mono-tabular ${mutedText}`}>
+                Игроков в рейтинге: {displayRows.length} · Общий капитал зала: {totalPoolTokens.toLocaleString('ru-RU')} 🪙
+              </p>
+            </div>
+
+            {/* Interactive Sort Controls */}
+            <div className="flex items-center gap-1 p-1 rounded-xl bg-black/40 border border-white/10">
+              {(
+                [
+                  { id: 'tokens', label: 'По баблу 🪙', icon: Coins },
+                  { id: 'rating', label: 'По рейтингу', icon: Trophy },
+                  { id: 'igor', label: 'Босс И-И-горь', icon: Flame },
+                ] as const
+              ).map((tab) => {
+                const Icon = tab.icon;
+                const active = leaderboardSort === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setLeaderboardSort(tab.id)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+                      active
+                        ? isAtari
+                          ? 'bg-amber-500 text-[#14100b]'
+                          : 'bg-cyan-500 text-slate-950'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className={`text-xs border-b ${isAtari ? 'border-[#3a2d20] text-[#a89b89]' : 'border-slate-800 text-slate-400'}`}>
                   <th className="py-2.5 pr-3 font-medium">#</th>
                   <th className="py-2.5 px-3 font-medium">Игрок</th>
+                  <th className="py-2.5 px-3 font-medium text-right">Бабло (Токены)</th>
                   <th className="py-2.5 px-3 font-medium text-right">Рейтинг</th>
                   <th className="py-2.5 px-3 font-medium text-right">Победы</th>
-                  <th className="py-2.5 px-3 font-medium text-right">Победы над И-И-горем</th>
+                  <th className="py-2.5 px-3 font-medium text-right">И-И-горь</th>
                   <th className="py-2.5 pl-3 font-medium text-right">Макс. серия</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5 text-sm">
-                {leaderboard.map((entry, idx) => {
-                  const isMe = entry.uid === user.uid;
+                {displayRows.map((entry, idx) => {
+                  const isMe = entry.uid === myUidKey;
                   return (
                     <tr
                       key={entry.uid}
-                      className={isMe ? (isAtari ? 'bg-amber-500/10' : 'bg-cyan-500/10') : ''}
+                      className={isMe ? (isAtari ? 'bg-amber-500/12' : 'bg-cyan-500/12') : ''}
                     >
                       <td className="py-3 pr-3 font-mono-tabular font-bold text-amber-400">
                         {idx + 1}
                       </td>
-                      <td className="py-3 px-3 font-medium">
-                        <span>{entry.callsign}</span>
-                        {isMe && <span className={`ml-2 text-xs ${mutedText}`}>· Вы</span>}
+                      <td className="py-3 px-3">
+                        <div className="flex items-center gap-2.5 min-w-[160px]">
+                          <PlayerAvatar
+                            avatar={entry.avatar}
+                            name={entry.callsign}
+                            size="md"
+                            ringColor={
+                              idx === 0
+                                ? '#facc15'
+                                : isMe
+                                  ? '#22d3ee'
+                                  : 'rgba(255,255,255,0.2)'
+                            }
+                            onClick={isMe ? onOpenAvatarPicker : undefined}
+                          />
+                          <div className="min-w-0">
+                            <div className="font-semibold text-white truncate flex items-center gap-1.5">
+                              <span className="truncate">{entry.callsign}</span>
+                              {isMe && <span className={`text-xs font-normal ${mutedText}`}>· Вы</span>}
+                            </div>
+                            <div className={`text-[11px] ${entry.isOnline ? 'text-emerald-300' : mutedText}`}>
+                              {entry.isOnline ? 'В сети сейчас' : 'Офлайн'}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono-tabular font-extrabold text-amber-300 whitespace-nowrap">
+                        {entry.tokens.toLocaleString('ru-RU')} 🪙
                       </td>
                       <td className="py-3 px-3 text-right font-mono-tabular font-semibold">
                         {entry.rating.toLocaleString('ru-RU')}
@@ -399,6 +587,104 @@ export const OnlineLobby: React.FC<OnlineLobbyProps> = ({
               </tbody>
             </table>
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Signed-out Gate for Online 1v1 Lobby with GDPR & Anti-Spam transparency
+  if (!user) {
+    return (
+      <div className={`${surfaceClass} p-6 sm:p-8 max-w-2xl mx-auto space-y-5`}>
+        <div className="text-center space-y-2.5">
+          <h2
+            className={`text-lg sm:text-xl font-bold ${
+              isAtari ? 'font-arcade text-amber-300 leading-relaxed' : 'text-white'
+            }`}
+          >
+            Онлайн-список игроков · Без кодов
+          </h2>
+          <p className={`text-sm leading-relaxed max-w-lg mx-auto ${mutedText}`}>
+            Заходите в общий список игроков в сети — сразу видно, <strong className="text-white">кто онлайн</strong>, <strong className="text-amber-300">сколько поставил токенов</strong> и <strong className="text-cyan-300">во что хочет играть</strong>. Выбрали любого и сразу играете!
+          </p>
+        </div>
+
+        {/* Transparent GDPR + Anti-Spam notice before sign-in */}
+        <div className="p-4 rounded-xl bg-black/35 border border-emerald-500/35 text-left space-y-2 text-xs">
+          <div className="font-bold text-emerald-300 flex items-center gap-1.5">
+            <ShieldCheck className="w-4 h-4 shrink-0" />
+            GDPR и защита от спама
+          </div>
+          <p className={mutedText}>
+            В списке публикуются только ваш игровой ник, аватарка, выбранная игра и ставка. Почта Google, реальное имя и IP-адрес скрыты. В любой момент можно удалить профиль одной кнопкой по правилам GDPR.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-black/30 border border-amber-500/35 text-xs font-mono-tabular">
+          <PlayerAvatar
+            avatar={myAvatar}
+            name={callsign}
+            size="sm"
+            onClick={onOpenAvatarPicker}
+          />
+          <span>
+            Ваш банк: <strong className="text-amber-300">{myTokens.toLocaleString('ru-RU')} 🪙</strong>
+          </span>
+          <span aria-hidden="true">·</span>
+          <button
+            type="button"
+            onClick={onOpenAvatarPicker}
+            className="text-cyan-300 hover:text-cyan-200 font-bold underline underline-offset-4 cursor-pointer"
+          >
+            Аватарка
+          </button>
+          <span aria-hidden="true">·</span>
+          <button
+            type="button"
+            onClick={onOpenTokenShop}
+            className="text-amber-300 hover:text-amber-200 font-bold underline underline-offset-4 cursor-pointer"
+          >
+            Покупка токенов ($10 = 10к)
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+          <button
+            type="button"
+            onClick={() => void onSignIn()}
+            className={`min-h-[46px] px-6 py-3 text-sm font-semibold rounded-xl transition-colors whitespace-nowrap cursor-pointer ${
+              isAtari
+                ? 'bg-amber-500 hover:bg-amber-400 text-[#14100b]'
+                : 'bg-cyan-500 hover:bg-cyan-400 text-slate-950'
+            }`}
+          >
+            Войти в список игроков (Google)
+          </button>
+          <button
+            type="button"
+            onClick={() => onStartLossSim(2500)}
+            className="min-h-[46px] px-4 py-3 text-sm font-semibold rounded-xl border border-rose-500/60 bg-rose-950/50 hover:bg-rose-900/60 text-rose-200 flex items-center gap-2 whitespace-nowrap cursor-pointer"
+          >
+            <Skull className="w-4 h-4" />
+            Симуляция проигрыша
+          </button>
+          <button
+            type="button"
+            disabled={pinging}
+            onClick={() => void handleCheckServer()}
+            className="min-h-[46px] px-4 py-3 text-xs sm:text-sm font-medium rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-slate-200 flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+          >
+            <Wifi className="w-4 h-4 text-emerald-400" />
+            {pinging ? 'Проверка...' : 'Проверить сервер'}
+          </button>
+        </div>
+        {pingResult && (
+          <div className={`text-center text-xs font-mono-tabular ${pingResult.ok ? 'text-emerald-300' : 'text-rose-300'}`}>
+            {pingResult.message}
+          </div>
+        )}
+        {statusMessage && (
+          <div className="text-center text-xs text-amber-300 font-medium">{statusMessage}</div>
         )}
       </div>
     );
@@ -485,7 +771,7 @@ export const OnlineLobby: React.FC<OnlineLobbyProps> = ({
 
   const handleApplyMySlot = async (stakeVal: number, gameVal: ArcadeGameId) => {
     if (busy || cooldownSec > 0) return;
-    const cleanStake = Math.max(0, Math.min(1000000, Math.round(stakeVal)));
+    const cleanStake = Math.max(0, Math.min(100000, Math.round(stakeVal)));
     if (cleanStake > myTokens) {
       onOpenTokenShop();
       return;
@@ -509,9 +795,14 @@ export const OnlineLobby: React.FC<OnlineLobbyProps> = ({
       <div className={`${surfaceClass} p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4`}>
         <div className="flex flex-wrap items-center gap-4 sm:gap-6">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center shrink-0">
-              <Coins className="w-5 h-5 text-amber-400" />
-            </div>
+            <PlayerAvatar
+              avatar={myAvatar}
+              name={callsign}
+              size="lg"
+              ringColor={isAtari ? '#f59e0b' : '#22d3ee'}
+              onClick={onOpenAvatarPicker}
+              title="Нажмите, чтобы сменить аватарку"
+            />
             <div>
               <div className="text-[11px] text-[#c4b6a4]">Ваш баланс токенов</div>
               <div className="text-lg sm:text-xl font-extrabold font-mono-tabular text-amber-300">
@@ -538,6 +829,14 @@ export const OnlineLobby: React.FC<OnlineLobbyProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onClick={onOpenAvatarPicker}
+            className="min-h-[42px] px-3.5 py-2 rounded-lg border border-white/20 bg-white/5 hover:border-amber-400 text-slate-100 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+          >
+            <Camera className="w-4 h-4 text-amber-300" />
+            Аватарка
+          </button>
+          <button
+            type="button"
             onClick={onOpenTokenShop}
             className="min-h-[42px] px-4 py-2 rounded-lg bg-gradient-to-r from-amber-400 to-yellow-300 hover:brightness-110 text-[#140d04] text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
           >
@@ -556,6 +855,69 @@ export const OnlineLobby: React.FC<OnlineLobbyProps> = ({
             <Skull className="w-4 h-4" />
             Симуляция проигрыша
           </button>
+        </div>
+      </div>
+
+      {/* Sound Signal & Screen Activation Strip */}
+      <div
+        className={`rounded-xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 ${
+          myWaitingRoom
+            ? 'border-emerald-400/60 bg-emerald-950/35'
+            : isAtari
+              ? 'border-[#4a3726] bg-[#1a140f]/85'
+              : 'border-slate-700/80 bg-slate-900/75'
+        }`}
+      >
+        <div className="flex items-center gap-2.5 text-xs sm:text-sm">
+          <BellRing
+            className={`w-4 h-4 shrink-0 ${
+              myWaitingRoom ? 'text-emerald-300 animate-pulse' : 'text-amber-300'
+            }`}
+          />
+          <span className="text-slate-100">
+            <strong className={myWaitingRoom ? 'text-emerald-300' : 'text-amber-200'}>
+              {myWaitingRoom
+                ? 'Сигнал вызова наготове:'
+                : 'Авто-сигнал и активация экрана:'}
+            </strong>{' '}
+            <span className={mutedText}>
+              при принятии вызова сработает громкий звук, голос, вспышка экрана и автопереход на арену.
+            </span>
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {onTestMatchSignal && (
+            <button
+              type="button"
+              onClick={onTestMatchSignal}
+              className="min-h-[36px] px-3 py-1.5 rounded-lg border border-emerald-400/60 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            >
+              <Volume2 className="w-3.5 h-3.5" />
+              Тест сигнала
+            </button>
+          )}
+          {onRequestNotifications && notifPermission !== 'unsupported' && (
+            <button
+              type="button"
+              onClick={onRequestNotifications}
+              disabled={notifPermission === 'granted' || notifPermission === 'denied'}
+              className={`min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap ${
+                notifPermission === 'granted'
+                  ? 'border-emerald-500/50 bg-emerald-950/50 text-emerald-300 cursor-default'
+                  : notifPermission === 'denied'
+                    ? 'border-slate-700 bg-slate-900/50 text-slate-400 cursor-not-allowed'
+                    : 'border-cyan-400/60 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 cursor-pointer'
+              }`}
+            >
+              <BellRing className="w-3.5 h-3.5" />
+              {notifPermission === 'granted'
+                ? 'Фон-уведомления ВКЛ'
+                : notifPermission === 'denied'
+                  ? 'Уведомления заблокированы'
+                  : 'Вкл. фон-уведомления'}
+            </button>
+          )}
         </div>
       </div>
 
@@ -813,7 +1175,7 @@ export const OnlineLobby: React.FC<OnlineLobbyProps> = ({
             >
               Все игры ({onlinePlayers.length})
             </button>
-            {(['pong', 'squash3d', 'tanks', 'bomberman'] as ArcadeGameId[]).map((gid) => (
+            {(['pong', 'squash3d', 'tron', 'tempest', 'orbit', 'qix'] as ArcadeGameId[]).map((gid) => (
               <button
                 key={gid}
                 type="button"
@@ -854,22 +1216,30 @@ export const OnlineLobby: React.FC<OnlineLobbyProps> = ({
                     isMe ? 'bg-white/[0.03] -mx-3 px-3 rounded-lg' : ''
                   }`}
                 >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm">
-                      <span className="font-bold text-white truncate">{p.callsign}</span>
-                      {isMe && <span className={`text-xs ${mutedText}`}>· Вы</span>}
-                      <span aria-hidden="true" className="opacity-40">·</span>
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-300">
-                        <Gamepad2 className="w-3.5 h-3.5" />
-                        Хочет: {GAME_LABELS[wantedGame]}
-                      </span>
-                      <span aria-hidden="true" className="opacity-40">·</span>
-                      <span className="text-xs font-mono-tabular font-bold text-amber-300">
-                        {offeredStake > 0
-                          ? `Ставка: ${offeredStake.toLocaleString('ru-RU')} 🪙`
-                          : 'Без ставки'}
-                      </span>
-                    </div>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <PlayerAvatar
+                      avatar={isMe ? myAvatar || p.avatar : p.avatar}
+                      name={p.callsign}
+                      size="md"
+                      ringColor={isMe ? '#22d3ee' : openRoom ? '#34d399' : 'rgba(251,191,36,0.55)'}
+                      onClick={isMe ? onOpenAvatarPicker : undefined}
+                    />
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm">
+                        <span className="font-bold text-white truncate">{p.callsign}</span>
+                        {isMe && <span className={`text-xs ${mutedText}`}>· Вы</span>}
+                        <span aria-hidden="true" className="opacity-40">·</span>
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-300">
+                          <Gamepad2 className="w-3.5 h-3.5" />
+                          Хочет: {GAME_LABELS[wantedGame]}
+                        </span>
+                        <span aria-hidden="true" className="opacity-40">·</span>
+                        <span className="text-xs font-mono-tabular font-bold text-amber-300">
+                          {offeredStake > 0
+                            ? `Ставка: ${offeredStake.toLocaleString('ru-RU')} 🪙`
+                            : 'Без ставки'}
+                        </span>
+                      </div>
                     <div className={`text-xs font-mono-tabular flex flex-wrap items-center gap-x-2 gap-y-0.5 ${mutedText}`}>
                       <span>
                         Статус:{' '}
@@ -897,6 +1267,7 @@ export const OnlineLobby: React.FC<OnlineLobbyProps> = ({
                           </span>
                         </>
                       )}
+                    </div>
                     </div>
                   </div>
 

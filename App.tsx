@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
-import { Crown, Flame, LogOut, Rocket, Shield, Sparkles, Zap } from 'lucide-react';
+import { BellRing, BookOpen, Crown, Flame, Globe, LogOut, Rocket, Shield, Sparkles, Swords, Tag, Trophy, X, Zap } from 'lucide-react';
 import { AsteroidsArena } from './components/AsteroidsArena';
 import { AudioDeck } from './components/AudioDeck';
+import { AvatarPickerModal } from './components/AvatarPickerModal';
 import { BombermanArena } from './components/BombermanArena';
 import { BreakoutArena } from './components/BreakoutArena';
 import { CoinPaywallPrank } from './components/CoinPaywallPrank';
@@ -13,13 +14,17 @@ import { MobileBottomNav } from './components/MobileBottomNav';
 import { MotionStinger } from './components/MotionStinger';
 import { OnlineLobby } from './components/OnlineLobby';
 import { OnlineLossSimModal } from './components/OnlineLossSimModal';
+import { OrbitArena } from './components/OrbitArena';
 import { PacManArena } from './components/PacManArena';
 import { PinballArena } from './components/PinballArena';
+import { AvatarProvider, PlayerAvatar, sanitizeAvatarValue } from './components/PlayerAvatar';
 import { PongArena } from './components/PongArena';
+import { QixArena } from './components/QixArena';
 import { RemotionMotionHero } from './components/RemotionMotionHero';
 import { SnakeArena } from './components/SnakeArena';
 import { Squash3DArena } from './components/Squash3DArena';
 import { TanksArena } from './components/TanksArena';
+import { TempestArena } from './components/TempestArena';
 import { TronArena } from './components/TronArena';
 import {
   IGOR_EFFECT_CATALOG,
@@ -27,6 +32,8 @@ import {
   IgorEffectItem,
   TokenShopModal,
 } from './components/TokenShopModal';
+import { VersionDocsModal } from './components/VersionDocsModal';
+import { APP_VERSION, IGOR_WIN_RULES } from './version';
 import MosaicShaderBackground, {
   MosaicAccent,
   MosaicScene,
@@ -39,6 +46,7 @@ import {
 } from './game/nanoBananaThemes';
 import { soundEngine } from './game/soundEngine';
 import { useMobileDevice } from './hooks/useMobileDevice';
+import { translateText, useLanguage } from './services/i18n';
 import marqueeImageUrl from './src/assets/images/atari_pong_marquee_1796858787721.jpg';
 import {
   adjustPlayerTokens,
@@ -50,7 +58,7 @@ import {
   DEFAULT_DESIRED_STAKE,
   DEFAULT_STARTING_TOKENS,
   deleteMyOnlineData,
-  fetchLeaderboard,
+  fetchRichLeaderboard,
   forfeitGuestPongRoom,
   joinPongRoom,
   pushGuestPaddleY,
@@ -64,6 +72,7 @@ import {
   subscribeOnlinePlayers,
   subscribePublicRooms,
   subscribeRoom,
+  updatePlayerAvatar,
   updatePlayerLobbyPrefs,
   upsertPlayerPresence,
 } from './services/firebase';
@@ -76,7 +85,7 @@ import {
   ModernDesignConfig,
   MusicTrack,
   PlayerProfile,
-  ScoreRecord,
+  RichListEntry,
   TokenLedgerEntry,
   VisualTheme,
 } from './types';
@@ -87,6 +96,9 @@ const GAME_TITLES: Record<ArcadeGameId, string> = {
   squash3d: 'ГИПЕР-СКВОШ 3D',
   tron: 'ТРОН-БАЙКИ И-И-ГОРЯ',
   pinball: 'ГЛИТЧ-ПИНБОЛ И-И-ГОРЯ',
+  tempest: 'ТУННЕЛЬ-ТЕМПЕСТ 3D',
+  orbit: 'ГРАВИ-РОГАТКА И-И-ГОРЯ',
+  qix: 'СВЕТ-КРОЙ 81',
   tanks: 'ТАНЧИКИ 1977',
   bomberman: 'БОМБЕРМЕН',
   pacman: 'ПАКМАН',
@@ -107,10 +119,12 @@ const LOCAL_GDPR_KEY = 'atari_arcade_gdpr_antispam_v1';
 const LOCAL_LEDGER_KEY = 'atari_arcade_token_ledger_v1';
 const LOCAL_IGOR_OWNED_FX_KEY = 'atari_arcade_igor_owned_fx_v1';
 const LOCAL_IGOR_ACTIVE_FX_KEY = 'atari_arcade_igor_active_fx_v1';
+const LOCAL_AVATAR_KEY = 'atari_arcade_player_avatar_v1';
 const FREE_GAMES_LIMIT = 20;
 const MARQUEE_IMAGE_PATH = marqueeImageUrl;
 
 const App: React.FC = () => {
+  const { lang, setLang } = useLanguage();
   // Visual & Audio Preferences (3 Themes: Atari 1972 | Супер Модерн | Nano Banana 3)
   const [theme, setTheme] = useState<VisualTheme>('atari');
   const [modernDesign, setModernDesign] = useState<ModernDesignConfig>(() => generateModernDesign());
@@ -203,6 +217,8 @@ const App: React.FC = () => {
   const [winScore, setWinScore] = useState(5);
   const [cpuDifficulty, setCpuDifficulty] = useState<CpuDifficulty>('pro');
   const [deployModalOpen, setDeployModalOpen] = useState(false);
+  const [docsModalOpen, setDocsModalOpen] = useState(false);
+  const [docsModalTab, setDocsModalTab] = useState<'changelog' | 'docs'>('changelog');
   const [marqueeFailed, setMarqueeFailed] = useState(false);
 
   // Local best rally
@@ -219,11 +235,21 @@ const App: React.FC = () => {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [callsign, setCallsign] = useState('PONG72');
+  const [playerAvatar, setPlayerAvatar] = useState<string>(() => {
+    try {
+      const saved = localStorage.getItem(LOCAL_AVATAR_KEY);
+      if (saved !== null) return sanitizeAvatarValue(saved);
+    } catch {
+      // Ignore storage error
+    }
+    return 'preset:tron_rider';
+  });
+  const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
   const [onlinePlayers, setOnlinePlayers] = useState<PlayerProfile[]>([]);
   const [publicRooms, setPublicRooms] = useState<MatchRoom[]>([]);
   const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
   const [activeRoom, setActiveRoom] = useState<MatchRoom | null>(null);
-  const [leaderboard, setLeaderboard] = useState<ScoreRecord[]>([]);
+  const [leaderboard, setLeaderboard] = useState<RichListEntry[]>([]);
   const [loadingLeaderboard, setLoadingLeaderboard] = useState(false);
   const [lobbyMessage, setLobbyMessage] = useState<string | null>(null);
 
@@ -257,7 +283,21 @@ const App: React.FC = () => {
       const raw = localStorage.getItem(LOCAL_LEDGER_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed.slice(0, 25);
+        if (Array.isArray(parsed)) {
+          return parsed
+            .filter(
+              (item): item is TokenLedgerEntry =>
+                Boolean(item) &&
+                typeof item === 'object' &&
+                typeof item.id === 'string' &&
+                typeof item.label === 'string' &&
+                typeof item.delta === 'number' &&
+                Number.isFinite(item.delta) &&
+                typeof item.balanceAfter === 'number' &&
+                Number.isFinite(item.balanceAfter)
+            )
+            .slice(0, 25);
+        }
       }
     } catch {
       // Ignore storage error
@@ -265,11 +305,14 @@ const App: React.FC = () => {
     return [];
   });
   const [ownedIgorEffects, setOwnedIgorEffects] = useState<IgorEffectId[]>(() => {
+    const validIds = new Set<string>(IGOR_EFFECT_CATALOG.map((fx) => fx.id));
     try {
       const raw = localStorage.getItem(LOCAL_IGOR_OWNED_FX_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
+        if (Array.isArray(parsed)) {
+          return parsed.filter((id): id is IgorEffectId => typeof id === 'string' && validIds.has(id));
+        }
       }
     } catch {
       // Ignore storage error
@@ -277,11 +320,14 @@ const App: React.FC = () => {
     return [];
   });
   const [activeIgorEffects, setActiveIgorEffects] = useState<IgorEffectId[]>(() => {
+    const validIds = new Set<string>(IGOR_EFFECT_CATALOG.map((fx) => fx.id));
     try {
       const raw = localStorage.getItem(LOCAL_IGOR_ACTIVE_FX_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
+        if (Array.isArray(parsed)) {
+          return parsed.filter((id): id is IgorEffectId => typeof id === 'string' && validIds.has(id));
+        }
       }
     } catch {
       // Ignore storage error
@@ -323,15 +369,40 @@ const App: React.FC = () => {
   }, []);
 
   const settledRoomsRef = useRef<Set<string>>(new Set());
+  const alertedMatchRoomsRef = useRef<Set<string>>(new Set());
+  const alertedIncomingChallengesRef = useRef<Set<string>>(new Set());
+  const onlineArenaRef = useRef<HTMLDivElement | null>(null);
+  const titleFlashTimerRef = useRef<number | null>(null);
+  const wakeFlashTimerRef = useRef<number | null>(null);
+  const alertBannerTimerRef = useRef<number | null>(null);
+  const baseDocumentTitleRef = useRef<string>(
+    typeof document !== 'undefined' && document.title ? document.title : 'ATARI ARCADE 72'
+  );
+  const [screenWakeFlash, setScreenWakeFlash] = useState(false);
+  const [matchAlertBanner, setMatchAlertBanner] = useState<{
+    id: string;
+    title: string;
+    subtitle: string;
+    stake: number;
+    isTest?: boolean;
+  } | null>(null);
+  const [notifPermission, setNotifPermission] = useState<NotificationPermission | 'unsupported'>(() => {
+    if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
+    return Notification.permission;
+  });
   const myTokensRef = useRef<number>(myTokens);
   const callsignRef = useRef<string>(callsign);
   const activeRoomIdRef = useRef<string | null>(activeRoomId);
+  const playerAvatarRef = useRef<string>(playerAvatar);
   useEffect(() => {
     callsignRef.current = callsign;
   }, [callsign]);
   useEffect(() => {
     activeRoomIdRef.current = activeRoomId;
   }, [activeRoomId]);
+  useEffect(() => {
+    playerAvatarRef.current = playerAvatar;
+  }, [playerAvatar]);
   useEffect(() => {
     myTokensRef.current = myTokens;
     try {
@@ -387,6 +458,8 @@ const App: React.FC = () => {
       } else {
         setOnlinePlayers([]);
         setPublicRooms([]);
+        setLeaderboard([]);
+        setCallsign('PONG72');
         setActiveRoomId(null);
         setActiveRoom(null);
       }
@@ -410,7 +483,7 @@ const App: React.FC = () => {
         currentName,
         activeRoomIdRef.current ? 'in_match' : 'lobby',
         activeRoomIdRef.current || '',
-        { desiredGame: myDesiredGame }
+        { desiredGame: myDesiredGame, avatar: playerAvatarRef.current || user.photoURL || '' }
       );
     }
 
@@ -434,6 +507,19 @@ const App: React.FC = () => {
         if (profile.callsign) {
           setCallsign((prev) => (prev === 'PONG72' ? profile.callsign : prev));
         }
+        if (profile.avatar) {
+          setPlayerAvatar((prev) => {
+            if (!prev || prev === 'preset:tron_rider') {
+              try {
+                localStorage.setItem(LOCAL_AVATAR_KEY, profile.avatar);
+              } catch {
+                // Ignore storage error
+              }
+              return profile.avatar;
+            }
+            return prev;
+          });
+        }
       }
     });
 
@@ -445,7 +531,175 @@ const App: React.FC = () => {
     };
   }, [authReady, user, uid, gdprConsent, antiSpamVerified, myDesiredGame]);
 
-  // Active room listener + auto-switch to Online tab as soon as rival joins
+  const stopTitleFlash = useCallback(() => {
+    if (titleFlashTimerRef.current !== null) {
+      window.clearInterval(titleFlashTimerRef.current);
+      titleFlashTimerRef.current = null;
+    }
+    if (typeof document !== 'undefined') {
+      document.title = baseDocumentTitleRef.current;
+    }
+  }, []);
+
+  const startTitleFlash = useCallback(
+    (alertTitle: string) => {
+      if (typeof document === 'undefined') return;
+      stopTitleFlash();
+      let toggle = true;
+      document.title = alertTitle;
+      titleFlashTimerRef.current = window.setInterval(() => {
+        toggle = !toggle;
+        document.title = toggle ? alertTitle : baseDocumentTitleRef.current;
+      }, 700);
+    },
+    [stopTitleFlash]
+  );
+
+  // Stop tab title blinking as soon as the user focuses/returns to the tab
+  useEffect(() => {
+    const onFocusOrVisible = () => {
+      if (typeof document === 'undefined' || !document.hidden) {
+        stopTitleFlash();
+      }
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    return () => {
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+      stopTitleFlash();
+      if (wakeFlashTimerRef.current !== null) window.clearTimeout(wakeFlashTimerRef.current);
+      if (alertBannerTimerRef.current !== null) window.clearTimeout(alertBannerTimerRef.current);
+    };
+  }, [stopTitleFlash]);
+
+  const handleRequestNotifications = useCallback(async () => {
+    soundEngine.unlock();
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      setNotifPermission('unsupported');
+      return;
+    }
+    try {
+      const result = await Notification.requestPermission();
+      setNotifPermission(result);
+      if (result === 'granted') {
+        setLobbyMessage('Фоновые уведомления включены — вы точно не пропустите принятый вызов!');
+      } else if (result === 'denied') {
+        setLobbyMessage('Уведомления браузера отключены в настройках — звуковой сигнал и вспышка экрана продолжат работать.');
+      }
+    } catch {
+      // Ignore browser permission API errors
+    }
+  }, []);
+
+  const triggerOnlineScreenActivation = useCallback(
+    (opts: {
+      rivalName: string;
+      stake: number;
+      gameTitle?: string;
+      isTest?: boolean;
+    }) => {
+      const { rivalName, stake, gameTitle, isTest = false } = opts;
+
+      // 1. Loud arcade fanfare + Russian voice callout
+      soundEngine.unlock();
+      soundEngine.playMatchAcceptedAlarm(rivalName);
+
+      // 2. Haptic vibration on supported mobile devices
+      try {
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          navigator.vibrate([180, 80, 220, 80, 260]);
+        }
+      } catch {
+        // Ignore vibration API errors
+      }
+
+      // 3. Activate screen: switch to online arena, close blocking modals, bring window to front & scroll
+      if (!isTest) {
+        setActiveTab('online');
+      }
+      setDocsModalOpen(false);
+      setAvatarPickerOpen(false);
+      setTokenShopOpen(false);
+      setDeployModalOpen(false);
+      setLossSimOpen(false);
+
+      try {
+        window.focus();
+      } catch {
+        // Ignore iframe focus restrictions
+      }
+
+      window.setTimeout(() => {
+        if (!isTest && onlineArenaRef.current) {
+          onlineArenaRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      }, 90);
+
+      // 4. Dramatic full-screen wake pulse + broadcast stinger + floating banner
+      triggerStinger(isTest ? 'ТЕСТ СИГНАЛА: ВЫЗОВ ПРИНЯТ!' : 'ВЫЗОВ ПРИНЯТ! В БОЙ!');
+      setScreenWakeFlash(true);
+      if (wakeFlashTimerRef.current !== null) window.clearTimeout(wakeFlashTimerRef.current);
+      wakeFlashTimerRef.current = window.setTimeout(() => {
+        setScreenWakeFlash(false);
+      }, 2800);
+
+      const subtitle = `${rivalName}${gameTitle ? ` · ${gameTitle}` : ''}${
+        stake > 0 ? ` · Ставка ${stake.toLocaleString('ru-RU')} 🪙` : ' · Дружеский матч'
+      }`;
+      setMatchAlertBanner({
+        id: `${Date.now()}`,
+        title: isTest ? 'ТЕСТ СИГНАЛА — ВЫЗОВ ПРИНЯТ!' : 'ВЫЗОВ ПРИНЯТ! МАТЧ НАЧИНАЕТСЯ!',
+        subtitle,
+        stake,
+        isTest,
+      });
+      if (alertBannerTimerRef.current !== null) window.clearTimeout(alertBannerTimerRef.current);
+      alertBannerTimerRef.current = window.setTimeout(() => {
+        setMatchAlertBanner(null);
+      }, 5500);
+
+      // 5. Background tab blinking + OS Desktop Notification when tab is hidden (or during test)
+      const isHidden = typeof document !== 'undefined' && document.hidden;
+      if (isHidden) {
+        startTitleFlash(translateText('🔔 ВЫЗОВ ПРИНЯТ! В БОЙ! — ATARI ARCADE 72', lang));
+      }
+      if (
+        (isHidden || isTest) &&
+        typeof window !== 'undefined' &&
+        'Notification' in window &&
+        Notification.permission === 'granted'
+      ) {
+        try {
+          const notifTitle = translateText(
+            isTest ? '🔔 Тест сигнала — Вызов принят!' : '🔔 Вызов принят! Соперник в игре!',
+            lang
+          );
+          const notifBody = translateText(subtitle, lang);
+          const notif = new Notification(notifTitle, {
+            body: notifBody,
+            tag: isTest ? 'atari-match-test' : 'atari-match-accepted',
+            requireInteraction: !isTest,
+          });
+          notif.onclick = () => {
+            try {
+              window.focus();
+            } catch {
+              // Ignore
+            }
+            notif.close();
+          };
+        } catch {
+          // Ignore Notification constructor errors in restricted iframes
+        }
+      }
+    },
+    [lang, startTitleFlash, triggerStinger]
+  );
+
+  // Active room listener: loud sound signal + screen activation the moment opponent accepts!
   useEffect(() => {
     if (!authReady || !uid || !activeRoomId) {
       setActiveRoom(null);
@@ -456,18 +710,93 @@ const App: React.FC = () => {
       if (!room) {
         setActiveRoomId(null);
       } else if (room.status === 'playing') {
-        setActiveTab((prev) => {
-          if (prev !== 'online') {
-            soundEngine.unlock();
-            soundEngine.playCountdownBeep(true);
-            return 'online';
-          }
-          return prev;
-        });
+        const isMyMatch = room.hostUid === uid || room.guestUid === uid;
+        if (isMyMatch && !alertedMatchRoomsRef.current.has(room.roomId)) {
+          alertedMatchRoomsRef.current.add(room.roomId);
+          const rivalName =
+            room.hostUid === uid
+              ? room.guestName || 'Соперник'
+              : room.hostName || 'Соперник';
+          triggerOnlineScreenActivation({
+            rivalName,
+            stake: room.stake || 0,
+            gameTitle: GAME_TITLES[room.gameId],
+          });
+        } else {
+          setActiveTab((prev) => (prev !== 'online' ? 'online' : prev));
+        }
       }
     });
     return unsub;
-  }, [authReady, uid, activeRoomId]);
+  }, [authReady, uid, activeRoomId, triggerOnlineScreenActivation]);
+
+  // Incoming direct challenges watcher: ring & alert even if user is on another tab!
+  const incomingDirectChallenges = useMemo(() => {
+    if (!uid) return [];
+    return publicRooms.filter(
+      (r) => r.status === 'waiting' && r.targetUid === uid && r.hostUid !== uid
+    );
+  }, [publicRooms, uid]);
+
+  useEffect(() => {
+    if (!uid || incomingDirectChallenges.length === 0) return;
+    for (const challenge of incomingDirectChallenges) {
+      if (alertedIncomingChallengesRef.current.has(challenge.roomId)) continue;
+      alertedIncomingChallengesRef.current.add(challenge.roomId);
+
+      soundEngine.unlock();
+      soundEngine.playIncomingChallengePing(challenge.hostName);
+      try {
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          navigator.vibrate([140, 80, 140]);
+        }
+      } catch {
+        // Ignore vibration error
+      }
+      setScreenWakeFlash(true);
+      if (wakeFlashTimerRef.current !== null) window.clearTimeout(wakeFlashTimerRef.current);
+      wakeFlashTimerRef.current = window.setTimeout(() => setScreenWakeFlash(false), 2200);
+
+      if (typeof document !== 'undefined' && document.hidden) {
+        startTitleFlash(
+          translateText(`⚔️ ВЫЗОВ ОТ ${challenge.hostName.toUpperCase()}!`, lang)
+        );
+        if (
+          typeof window !== 'undefined' &&
+          'Notification' in window &&
+          Notification.permission === 'granted'
+        ) {
+          try {
+            const notif = new Notification(
+              translateText(`⚔️ Вас вызывает ${challenge.hostName}!`, lang),
+              {
+                body: translateText(
+                  `${GAME_TITLES[challenge.gameId]} · ${
+                    challenge.stake > 0
+                      ? `Ставка ${challenge.stake.toLocaleString('ru-RU')} 🪙`
+                      : 'Без ставки'
+                  }`,
+                  lang
+                ),
+                tag: `atari-challenge-${challenge.roomId}`,
+              }
+            );
+            notif.onclick = () => {
+              try {
+                window.focus();
+              } catch {
+                // Ignore
+              }
+              setActiveTab('online');
+              notif.close();
+            };
+          } catch {
+            // Ignore
+          }
+        }
+      }
+    }
+  }, [uid, incomingDirectChallenges, lang, startTitleFlash]);
 
   const openTokenShop = useCallback((tab: 'topup' | 'igor_fx' = 'topup') => {
     setTokenShopTab(tab);
@@ -579,7 +908,7 @@ const App: React.FC = () => {
 
   const handleUpdateMyLobbyPrefs = useCallback(
     async (nextStake: number, nextGame: ArcadeGameId) => {
-      const cleanStake = Math.max(0, Math.min(1000000, Math.round(nextStake)));
+      const cleanStake = Math.max(0, Math.min(100000, Math.round(nextStake)));
       const cleanGame = sanitizeGameId(nextGame, 'pong');
       setMyDesiredStake(cleanStake);
       setMyDesiredGame(cleanGame);
@@ -678,12 +1007,12 @@ const App: React.FC = () => {
     [applyTokenDelta]
   );
 
-  // Leaderboard loader
+  // Rich List & Leaderboard loader
   const loadLeaderboard = useCallback(async () => {
     if (!authReady || !uid) return;
     setLoadingLeaderboard(true);
     try {
-      const entries = await fetchLeaderboard();
+      const entries = await fetchRichLeaderboard();
       setLeaderboard(entries);
     } catch {
       // Logged in firebase service
@@ -697,6 +1026,53 @@ const App: React.FC = () => {
       void loadLeaderboard();
     }
   }, [activeTab, authReady, uid, loadLeaderboard]);
+
+  const openAvatarPicker = useCallback(() => {
+    if (typeof document !== 'undefined' && document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => {});
+    }
+    setAvatarPickerOpen(true);
+  }, []);
+
+  const handleSaveAvatar = useCallback(
+    async (nextAvatar: string) => {
+      const clean = sanitizeAvatarValue(nextAvatar);
+      setPlayerAvatar(clean);
+      try {
+        localStorage.setItem(LOCAL_AVATAR_KEY, clean);
+      } catch {
+        // Ignore storage error
+      }
+      if (user && gdprConsent && antiSpamVerified) {
+        await updatePlayerAvatar(
+          user,
+          sanitizeCallsign(callsign || user.displayName, 'PLAYER72'),
+          clean,
+          activeRoomId ? 'in_match' : 'lobby',
+          activeRoomId || ''
+        );
+        if (activeTab === 'leaderboard') {
+          void loadLeaderboard();
+        }
+      }
+      setLobbyMessage('Аватарка обновлена — теперь она видна во всех 14 играх и рейтинге!');
+    },
+    [user, gdprConsent, antiSpamVerified, callsign, activeRoomId, activeTab, loadLeaderboard]
+  );
+
+  const avatarDirectory = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const p of onlinePlayers) {
+      if (p.avatar) map[p.uid] = p.avatar;
+    }
+    for (const r of leaderboard) {
+      if (r.avatar && !map[r.uid]) map[r.uid] = r.avatar;
+    }
+    if (user?.uid && playerAvatar) {
+      map[user.uid] = playerAvatar;
+    }
+    return map;
+  }, [onlinePlayers, leaderboard, user, playerAvatar]);
 
   const handleSignIn = async () => {
     setLobbyMessage(null);
@@ -745,7 +1121,8 @@ const App: React.FC = () => {
     targetUid = ''
   ) => {
     if (!user) return;
-    const cleanStake = Math.max(0, Math.min(1000000, Math.round(stake)));
+    soundEngine.unlock();
+    const cleanStake = Math.max(0, Math.min(100000, Math.round(stake)));
     if (cleanStake > myTokensRef.current) {
       setLobbyMessage(
         `Недостаточно токенов для ставки ${cleanStake.toLocaleString('ru-RU')} 🪙. Докупите пакет $10 = 10 000 🪙!`
@@ -782,6 +1159,7 @@ const App: React.FC = () => {
 
   const handleJoinRoom = async (room: MatchRoom) => {
     if (!user || room.hostUid === user.uid) return;
+    soundEngine.unlock();
     const requiredStake = room.stake || 0;
     if (requiredStake > myTokensRef.current) {
       setLobbyMessage(
@@ -888,13 +1266,14 @@ const App: React.FC = () => {
             : result.mode === 'online'
               ? 180
               : 100
-          : 20 + result.maxRally * 2;
+          : Math.min(120, 20 + result.maxRally * 2);
 
         void submitPongScore(user, callsign, {
           ratingDelta,
           won: result.won,
           beatIgor,
           rally: result.maxRally,
+          avatar: playerAvatar,
         });
         void upsertPlayerPresence(
           user,
@@ -905,11 +1284,12 @@ const App: React.FC = () => {
             win: result.mode === 'online' && result.won,
             loss: result.mode === 'online' && !result.won,
             rally: result.maxRally,
+            avatar: playerAvatar,
           }
         );
       }
     },
-    [localBestRally, user, callsign, activeRoomId]
+    [localBestRally, user, callsign, activeRoomId, playerAvatar]
   );
 
   const handleExitOnlineMatch = async () => {
@@ -972,17 +1352,22 @@ const App: React.FC = () => {
   );
 
   const heroTitle = isIgorTab
-    ? 'РЕЖИМ И-И-ГОРЬ: ПЕРЕХВАТЫ, ЧИТЫ И 3 АВТОРСКИЕ ИГРЫ'
+    ? 'РЕЖИМ И-И-ГОРЬ: ПЕРЕХВАТЫ, ЧИТЫ И 6 АВТОРСКИХ ИГР'
     : isAtari
-      ? 'ATARI ARCADE — 11 ЛЕГЕНДАРНЫХ ИГР'
+      ? 'ATARI ARCADE — 14 ЛЕГЕНДАРНЫХ ИГР'
       : isNano
         ? `NANO BANANA 3 · ${nanoIndex + 1}/5 ${activeDesign.name.toUpperCase()}`
         : `СУПЕР МОДЕРН · ${activeDesign.name.toUpperCase()}`;
   const heroSubtitle = isAtari
-    ? 'Хиты И-И-горя (Гипер-Сквош 3D, Трон-Байки, Глитч-Пинбол) + Танчики, Бомбермен, Пакман, Астероиды, Арканоид, Захватчики, Змейка и Понг'
+    ? '6 хитов И-И-горя (Гипер-Сквош 3D, Трон-Байки, Глитч-Пинбол, Туннель-Темпест 3D, Грави-Рогатка, Свет-Крой 81) + 8 классик Atari'
     : `Арена: ${activeDesign.subtitle}`;
 
   return (
+    <AvatarProvider
+      playerAvatar={playerAvatar}
+      openAvatarPicker={openAvatarPicker}
+      avatarDirectory={avatarDirectory}
+    >
     <div
       className={`relative min-h-screen flex flex-col transition-colors duration-300 ${
         isAtari ? 'text-[#f4efe6]' : 'text-slate-100'
@@ -1007,6 +1392,86 @@ const App: React.FC = () => {
         isIgor={isIgorTab}
       />
 
+      {/* Full-Screen Wake Flash Overlay when Online Challenge is Accepted / Received */}
+      {screenWakeFlash && (
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 z-50 pointer-events-none animate-pulse border-[6px] sm:border-[10px] border-emerald-400 bg-emerald-400/10 shadow-[inset_0_0_90px_rgba(52,211,153,0.55)]"
+        />
+      )}
+
+      {/* High-Contrast Floating Match-Accepted Screen Activation Banner */}
+      {matchAlertBanner && (
+        <div
+          role="alert"
+          onClick={() => setMatchAlertBanner(null)}
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92vw] max-w-xl cursor-pointer rounded-2xl border-2 border-emerald-300 bg-emerald-950/95 px-5 py-3.5 shadow-[0_0_45px_rgba(16,185,129,0.65)] backdrop-blur-md transition-all"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-400 text-slate-950 animate-bounce">
+                <BellRing className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs sm:text-sm font-black tracking-wide text-emerald-200">
+                  {matchAlertBanner.title}
+                </div>
+                <div className="truncate text-xs text-white/90 font-medium">
+                  {matchAlertBanner.subtitle}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setMatchAlertBanner(null);
+              }}
+              className="rounded-lg p-1.5 text-emerald-200 hover:bg-emerald-800/70 hover:text-white cursor-pointer"
+              aria-label="Закрыть оповещение"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Cross-Tab Floating Incoming Direct Challenge Alert (visible even while playing CPU / И-И-горь) */}
+      {incomingDirectChallenges.length > 0 && activeTab !== 'online' && !isOnlineMatchActive && (
+        <div className="fixed bottom-20 md:bottom-6 right-4 z-50 w-[92vw] max-w-md rounded-2xl border-2 border-amber-400 bg-[#140e08]/95 p-4 shadow-[0_0_40px_rgba(245,158,11,0.45)] backdrop-blur-md">
+          <div className="flex items-center gap-2 text-xs sm:text-sm font-extrabold text-amber-300 mb-2">
+            <Swords className="h-4 w-4 animate-pulse" />
+            Вас вызвали в онлайн-игру!
+          </div>
+          <div className="space-y-2">
+            {incomingDirectChallenges.slice(0, 2).map((room) => (
+              <div
+                key={room.roomId}
+                className="flex items-center justify-between gap-3 rounded-xl bg-white/5 px-3 py-2"
+              >
+                <div className="min-w-0 text-xs text-slate-100">
+                  <div className="font-bold truncate">{room.hostName}</div>
+                  <div className="text-[11px] text-amber-200/90">
+                    {GAME_TITLES[room.gameId]} ·{' '}
+                    {room.stake > 0 ? `${room.stake.toLocaleString('ru-RU')} 🪙` : 'Без ставки'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('online');
+                    void handleJoinRoom(room);
+                  }}
+                  className="shrink-0 rounded-lg bg-emerald-400 hover:bg-emerald-300 px-3.5 py-2 text-xs font-extrabold text-slate-950 cursor-pointer"
+                >
+                  Принять!
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Top Bar Contract: 3 zones — Wordmark | 5 Single-line Nav Links (md+) | 1 Primary Action */}
       <header
         className={`relative z-30 w-full border-b px-3.5 md:px-8 py-2.5 md:py-3.5 backdrop-blur-xl transition-colors ${
@@ -1017,16 +1482,76 @@ const App: React.FC = () => {
         style={!isAtari ? { borderColor: activeDesign.cabinetBorder } : undefined}
       >
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-4 md:gap-8">
-          <button
-            type="button"
-            onClick={() => handleSelectNavTab('cpu')}
-            className={`min-h-[40px] text-xs sm:text-sm md:text-base font-bold tracking-tight whitespace-nowrap shrink-0 cursor-pointer ${
-              isAtari ? 'font-arcade text-amber-400' : ''
-            }`}
-            style={!isAtari ? { color: activeDesign.accentHex } : undefined}
-          >
-            ATARI ARCADE 72
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleSelectNavTab('cpu')}
+              className={`min-h-[40px] text-xs sm:text-sm md:text-base font-bold tracking-tight whitespace-nowrap shrink-0 cursor-pointer ${
+                isAtari ? 'font-arcade text-amber-400' : ''
+              }`}
+              style={!isAtari ? { color: activeDesign.accentHex } : undefined}
+            >
+              ATARI ARCADE 72
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDocsModalTab('changelog');
+                setDocsModalOpen(true);
+              }}
+              className={`px-2 py-0.5 rounded-md border text-[11px] font-mono-tabular font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                isAtari
+                  ? 'border-[#5a432b] bg-[#241b13] text-amber-300 hover:border-amber-400'
+                  : 'border-slate-700 bg-slate-900/90 text-cyan-300 hover:border-cyan-400'
+              }`}
+              title="Открыть историю версий и документацию проекта"
+            >
+              v{APP_VERSION}
+            </button>
+            <div
+              data-no-i18n="1"
+              className={`inline-flex items-center rounded-md border p-0.5 text-[11px] font-bold ${
+                isAtari
+                  ? 'border-[#5a432b] bg-[#1a140e]'
+                  : 'border-slate-700 bg-slate-900/90'
+              }`}
+              title="Switch Language / Переключить язык (EN / RU)"
+            >
+              <Globe className="w-3 h-3 mx-1 text-slate-400 hidden sm:inline" />
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.unlock();
+                  setLang('en');
+                }}
+                className={`px-1.5 py-0.5 rounded transition-colors cursor-pointer ${
+                  lang === 'en'
+                    ? isAtari
+                      ? 'bg-amber-500 text-[#14100b]'
+                      : 'bg-cyan-400 text-slate-950'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.unlock();
+                  setLang('ru');
+                }}
+                className={`px-1.5 py-0.5 rounded transition-colors cursor-pointer ${
+                  lang === 'ru'
+                    ? isAtari
+                      ? 'bg-amber-500 text-[#14100b]'
+                      : 'bg-cyan-400 text-slate-950'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                RU
+              </button>
+            </div>
+          </div>
 
           <nav className="hidden md:flex items-center gap-6 overflow-x-auto">
             {(
@@ -1035,7 +1560,7 @@ const App: React.FC = () => {
                 { id: 'iigor', label: 'И-И-горь' },
                 { id: 'local2p', label: 'На двоих' },
                 { id: 'online', label: 'Онлайн 1 на 1' },
-                { id: 'leaderboard', label: 'Рекорды' },
+                { id: 'leaderboard', label: 'Рейтинг 🪙' },
               ] as Array<{ id: NavTab; label: string }>
             ).map((item) => {
               const active = activeTab === item.id;
@@ -1062,12 +1587,20 @@ const App: React.FC = () => {
             })}
           </nav>
 
-          <div className="shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
+            <PlayerAvatar
+              avatar={playerAvatar}
+              name={user ? callsign : 'Игрок 1'}
+              size="sm"
+              ringColor={isAtari ? '#f59e0b' : activeDesign.accentHex}
+              onClick={() => setAvatarPickerOpen(true)}
+              title="Нажмите, чтобы загрузить или сменить аватарку"
+            />
             {user ? (
               <button
                 type="button"
                 onClick={() => void handleSignOut()}
-                className={`min-h-[40px] px-3.5 py-2 text-xs font-semibold rounded-lg border flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`min-h-[40px] px-3 py-2 text-xs font-semibold rounded-lg border flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   isAtari
                     ? 'border-[#57422e] text-[#f4efe6] hover:border-amber-400'
                     : 'border-slate-700 text-slate-200 hover:border-cyan-400'
@@ -1170,6 +1703,9 @@ const App: React.FC = () => {
 
             <div className="flex flex-wrap items-center justify-between gap-4">
               {(selectedGame === 'pong' ||
+                selectedGame === 'tron' ||
+                (selectedGame === 'pinball' && activeTab === 'local2p') ||
+                selectedGame === 'orbit' ||
                 selectedGame === 'tanks' ||
                 selectedGame === 'bomberman' ||
                 selectedGame === 'snake') ? (
@@ -1198,7 +1734,9 @@ const App: React.FC = () => {
                 </div>
               ) : (
                 <div className="text-xs text-[#b5a898]">
-                  Уровни и скорость ускоряются автоматически по ходу игры
+                  {isIgorTab
+                    ? `Босс-режим: ${IGOR_WIN_RULES[selectedGame].winCondition(winScore)}`
+                    : 'Уровни и скорость ускоряются автоматически по ходу игры'}
                 </div>
               )}
 
@@ -1250,6 +1788,32 @@ const App: React.FC = () => {
                 </div>
               )}
             </div>
+          </div>
+        )}
+
+        {/* Explicit Boss II-Gor Win Condition Strip (Crystal clear for all 14 games!) */}
+        {(activeTab === 'cpu' || activeTab === 'iigor') && isIgorTab && (
+          <div className="px-4 py-2.5 rounded-xl border border-amber-400/45 bg-gradient-to-r from-[#241216]/90 via-[#1a0d12]/90 to-[#1f170c]/90 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm min-w-0">
+              <Trophy className="w-4 h-4 text-amber-300 shrink-0" />
+              <span className="font-bold text-amber-300 whitespace-nowrap">
+                Условие победы над И-И-горем:
+              </span>
+              <span className="text-white font-semibold">
+                {IGOR_WIN_RULES[selectedGame].winCondition(winScore)}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setDocsModalTab('docs');
+                setDocsModalOpen(true);
+              }}
+              className="px-2.5 py-1 rounded-lg border border-amber-400/45 bg-amber-500/10 hover:bg-amber-500/20 text-amber-200 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              Все 14 правил и финты
+            </button>
           </div>
         )}
 
@@ -1385,6 +1949,46 @@ const App: React.FC = () => {
                 onRecordResult={handleRecordResult}
               />
             )}
+            {selectedGame === 'tempest' && (
+              <TempestArena
+                mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
+                theme={theme}
+                modernDesign={activeDesign}
+                crtScanlines={crtScanlines}
+                cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
+                playerName={user ? callsign : 'Игрок 1'}
+                onRematchStart={regenerateModernDesign}
+                onRegenerateModernDesign={regenerateModernDesign}
+                onRecordResult={handleRecordResult}
+              />
+            )}
+            {selectedGame === 'orbit' && (
+              <OrbitArena
+                mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
+                theme={theme}
+                modernDesign={activeDesign}
+                crtScanlines={crtScanlines}
+                winScore={winScore}
+                cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
+                playerName={user ? callsign : 'Игрок 1'}
+                onRematchStart={regenerateModernDesign}
+                onRegenerateModernDesign={regenerateModernDesign}
+                onRecordResult={handleRecordResult}
+              />
+            )}
+            {selectedGame === 'qix' && (
+              <QixArena
+                mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
+                theme={theme}
+                modernDesign={activeDesign}
+                crtScanlines={crtScanlines}
+                cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
+                playerName={user ? callsign : 'Игрок 1'}
+                onRematchStart={regenerateModernDesign}
+                onRegenerateModernDesign={regenerateModernDesign}
+                onRecordResult={handleRecordResult}
+              />
+            )}
             {selectedGame === 'pong' && (
               <PongArena
                 mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
@@ -1499,24 +2103,26 @@ const App: React.FC = () => {
 
         {/* Active Online 1v1 Pong Match */}
         {activeTab === 'online' && isOnlineMatchActive && activeRoom && (
-          <PongArena
-            mode="online"
-            theme={theme}
-            modernDesign={activeDesign}
-            crtScanlines={crtScanlines}
-            winScore={activeRoom.winScore}
-            cpuDifficulty="pro"
-            playerName={callsign}
-            onlineRoom={activeRoom}
-            myUid={user?.uid}
-            onRegenerateModernDesign={regenerateModernDesign}
-            onSyncHostState={handleSyncHostState}
-            onSyncGuestPaddle={handleSyncGuestPaddle}
-            onForfeitOnline={handleForfeitOnline}
-            onRecordResult={handleRecordResult}
-            onExitOnlineMatch={() => void handleExitOnlineMatch()}
-            onOpenTokenShop={() => openTokenShop('topup')}
-          />
+          <div ref={onlineArenaRef}>
+            <PongArena
+              mode="online"
+              theme={theme}
+              modernDesign={activeDesign}
+              crtScanlines={crtScanlines}
+              winScore={activeRoom.winScore}
+              cpuDifficulty="pro"
+              playerName={callsign}
+              onlineRoom={activeRoom}
+              myUid={user?.uid}
+              onRegenerateModernDesign={regenerateModernDesign}
+              onSyncHostState={handleSyncHostState}
+              onSyncGuestPaddle={handleSyncGuestPaddle}
+              onForfeitOnline={handleForfeitOnline}
+              onRecordResult={handleRecordResult}
+              onExitOnlineMatch={() => void handleExitOnlineMatch()}
+              onOpenTokenShop={() => openTokenShop('topup')}
+            />
+          </div>
         )}
 
         {/* Zero-Code Live Player List, Anti-Spam, GDPR & Leaderboard */}
@@ -1530,6 +2136,8 @@ const App: React.FC = () => {
             onAcceptGdprAndAntiSpam={handleAcceptGdprAndAntiSpam}
             onDeleteGdprData={handleDeleteGdprData}
             callsign={callsign}
+            myAvatar={playerAvatar}
+            onOpenAvatarPicker={() => setAvatarPickerOpen(true)}
             onCallsignChange={setCallsign}
             onSaveCallsign={() => void handleSaveCallsign()}
             onSignIn={handleSignIn}
@@ -1553,6 +2161,16 @@ const App: React.FC = () => {
             onRefreshLeaderboard={() => void loadLeaderboard()}
             statusMessage={lobbyMessage}
             modeView={activeTab === 'leaderboard' ? 'leaderboard' : 'online'}
+            notifPermission={notifPermission}
+            onRequestNotifications={() => void handleRequestNotifications()}
+            onTestMatchSignal={() =>
+              triggerOnlineScreenActivation({
+                rivalName: 'СОПЕРНИК-72',
+                stake: myDesiredStake,
+                gameTitle: GAME_TITLES[myDesiredGame],
+                isTest: true,
+              })
+            }
           />
         )}
       </main>
@@ -1566,15 +2184,30 @@ const App: React.FC = () => {
         }`}
       >
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3 text-xs">
-          <span>Atari Arcade · 9 игр + Гипер-Сквош 3D · Atari 1972 / Супер Модерн / Nano Banana 3</span>
-          <button
-            type="button"
-            onClick={() => setDeployModalOpen(true)}
-            className="inline-flex items-center gap-1.5 hover:text-white transition-colors underline underline-offset-4 cursor-pointer"
-          >
-            <Rocket className="w-3.5 h-3.5" />
-            Как задеплоить на GitHub и Netlify
-          </button>
+          <span>
+            Atari Arcade <strong className="font-mono-tabular text-amber-300">v{APP_VERSION}</strong> · 14 игр (6 авторских хитов И-И-горя + 8 классик) · Atari 1972 / Супер Модерн / Nano Banana 3
+          </span>
+          <div className="flex flex-wrap items-center gap-4">
+            <button
+              type="button"
+              onClick={() => {
+                setDocsModalTab('changelog');
+                setDocsModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 hover:text-white transition-colors underline underline-offset-4 cursor-pointer"
+            >
+              <Tag className="w-3.5 h-3.5" />
+              Версии и документация (v{APP_VERSION})
+            </button>
+            <button
+              type="button"
+              onClick={() => setDeployModalOpen(true)}
+              className="inline-flex items-center gap-1.5 hover:text-white transition-colors underline underline-offset-4 cursor-pointer"
+            >
+              <Rocket className="w-3.5 h-3.5" />
+              Как задеплоить на GitHub и Netlify
+            </button>
+          </div>
         </div>
       </footer>
 
@@ -1592,6 +2225,15 @@ const App: React.FC = () => {
         theme={theme}
       />
 
+      <VersionDocsModal
+        open={docsModalOpen}
+        initialTab={docsModalTab}
+        theme={theme}
+        winScore={winScore}
+        selectedGame={selectedGame}
+        onClose={() => setDocsModalOpen(false)}
+      />
+
       <TokenShopModal
         open={tokenShopOpen}
         initialTab={tokenShopTab}
@@ -1604,6 +2246,16 @@ const App: React.FC = () => {
         onTopUp={handleTopUpTokens}
         onBuyEffect={handleBuyIgorEffect}
         onToggleEffect={handleToggleIgorEffect}
+      />
+
+      <AvatarPickerModal
+        open={avatarPickerOpen}
+        theme={theme}
+        playerName={user ? callsign : 'Игрок 1'}
+        currentAvatar={playerAvatar}
+        googlePhotoUrl={user?.photoURL}
+        onSaveAvatar={handleSaveAvatar}
+        onClose={() => setAvatarPickerOpen(false)}
       />
 
       <OnlineLossSimModal
@@ -1629,6 +2281,7 @@ const App: React.FC = () => {
         />
       )}
     </div>
+    </AvatarProvider>
   );
 };
 

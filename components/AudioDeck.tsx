@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Monitor, Music, Palette, Shuffle, SlidersHorizontal, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
+import { Monitor, Music, Palette, Radio, Shuffle, SlidersHorizontal, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
 import { NANO_BANANA_DESIGNS } from '../game/nanoBananaThemes';
+import { soundEngine } from '../game/soundEngine';
 import { ModernDesignConfig, MusicTrack, VisualTheme } from '../types';
 
 interface AudioDeckProps {
@@ -271,6 +272,15 @@ export const AudioDeck: React.FC<AudioDeckProps> = ({
                 CRT
               </button>
             </div>
+
+            <button
+              type="button"
+              onClick={() => soundEngine.playRadioCommsCheck()}
+              className="w-full min-h-[44px] px-4 rounded-xl border border-emerald-400/50 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Radio className="w-4 h-4" />
+              Рация (Тест)
+            </button>
           </div>
         </div>
       )}
@@ -499,6 +509,20 @@ export const AudioDeck: React.FC<AudioDeckProps> = ({
           >
             <Monitor className="w-3.5 h-3.5" />
             CRT
+          </button>
+
+          <button
+            type="button"
+            onClick={() => soundEngine.playRadioCommsCheck()}
+            className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+              isAtari
+                ? 'bg-[#211b14] border-emerald-500/50 text-emerald-300 hover:bg-emerald-950/50'
+                : 'bg-slate-800/90 border-emerald-500/45 text-emerald-300 hover:bg-emerald-950/50'
+            }`}
+            title="Проверка рации"
+          >
+            <Radio className="w-3.5 h-3.5" />
+            Рация
           </button>
 
           <button

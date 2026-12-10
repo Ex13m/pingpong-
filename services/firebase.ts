@@ -30,6 +30,7 @@ import {
   BallEffect,
   MatchRoom,
   PlayerProfile,
+  RichListEntry,
   ScoreRecord,
 } from '../types';
 
@@ -106,6 +107,9 @@ export const VALID_ARCADE_GAMES: ArcadeGameId[] = [
   'squash3d',
   'tron',
   'pinball',
+  'tempest',
+  'orbit',
+  'qix',
   'pong',
   'tanks',
   'bomberman',
@@ -115,6 +119,20 @@ export const VALID_ARCADE_GAMES: ArcadeGameId[] = [
   'invaders',
   'snake',
 ];
+
+const AVATAR_PRESET_RE = /^preset:[a-z0-9_]{1,24}$/;
+const AVATAR_HTTPS_RE = /^https:\/\/lh[0-9a-zA-Z-]*\.googleusercontent\.com\/[^\s"'<>]{1,460}$/;
+const AVATAR_DATA_RE = /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/;
+
+export function sanitizeAvatar(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 8192) return '';
+  if (AVATAR_PRESET_RE.test(trimmed)) return trimmed;
+  if (trimmed.length <= 512 && AVATAR_HTTPS_RE.test(trimmed)) return trimmed;
+  if (AVATAR_DATA_RE.test(trimmed)) return trimmed;
+  return '';
+}
 
 export function sanitizeGameId(raw: unknown, fallback: ArcadeGameId = 'pong'): ArcadeGameId {
   if (typeof raw === 'string' && VALID_ARCADE_GAMES.includes(raw as ArcadeGameId)) {
@@ -231,6 +249,7 @@ export async function upsertPlayerPresence(
     tokensDelta?: number;
     desiredStake?: number;
     desiredGame?: ArcadeGameId;
+    avatar?: string;
   }
 ): Promise<PlayerProfile> {
   const path = `players/${user.uid}`;
@@ -244,18 +263,22 @@ export async function upsertPlayerPresence(
       const initialStake = clampInt(
         statsDelta?.desiredStake ?? DEFAULT_DESIRED_STAKE,
         0,
-        1000000
+        100000
       );
       const initialGame = sanitizeGameId(statsDelta?.desiredGame, DEFAULT_DESIRED_GAME);
+      const initialAvatar = sanitizeAvatar(
+        statsDelta?.avatar !== undefined ? statsDelta.avatar : user.photoURL || ''
+      );
       const initial = {
         uid: user.uid,
         callsign: safeName,
+        avatar: initialAvatar,
         isPublic: true,
         status,
         roomId: safeRoom,
         wins: statsDelta?.win ? 1 : 0,
         losses: statsDelta?.loss ? 1 : 0,
-        bestRally: clampInt(statsDelta?.rally || 0, 0, 9999),
+        bestRally: clampInt(statsDelta?.rally || 0, 0, 500),
         tokens: DEFAULT_STARTING_TOKENS,
         desiredStake: initialStake,
         desiredGame: initialGame,
@@ -272,16 +295,19 @@ export async function upsertPlayerPresence(
     const prevTokens = typeof prev.tokens === 'number' ? prev.tokens : DEFAULT_STARTING_TOKENS;
     const prevStake = typeof prev.desiredStake === 'number' ? prev.desiredStake : DEFAULT_DESIRED_STAKE;
     const prevGame = sanitizeGameId(prev.desiredGame, DEFAULT_DESIRED_GAME);
+    const prevAvatar = sanitizeAvatar(prev.avatar || '');
+    const nextAvatar =
+      statsDelta?.avatar !== undefined ? sanitizeAvatar(statsDelta.avatar) : prevAvatar;
     const nextWins = clampInt((prev.wins || 0) + (statsDelta?.win ? 1 : 0), 0, 999999);
     const nextLosses = clampInt((prev.losses || 0) + (statsDelta?.loss ? 1 : 0), 0, 999999);
     const nextRally = clampInt(Math.max(prev.bestRally || 0, statsDelta?.rally || 0), 0, 9999);
     const delta = statsDelta?.tokensDelta ?? 0;
-    const cappedDelta = Math.max(-prevTokens, Math.min(1000000, Math.round(delta)));
+    const cappedDelta = Math.max(-prevTokens, Math.min(100000, Math.round(delta)));
     const nextTokens = clampInt(prevTokens + cappedDelta, 0, 99999999);
     const nextStake =
       statsDelta?.desiredStake !== undefined
-        ? clampInt(statsDelta.desiredStake, 0, 1000000)
-        : clampInt(prevStake, 0, 1000000);
+        ? clampInt(statsDelta.desiredStake, 0, 100000)
+        : clampInt(prevStake, 0, 100000);
     const nextGame =
       statsDelta?.desiredGame !== undefined
         ? sanitizeGameId(statsDelta.desiredGame, prevGame)
@@ -289,6 +315,7 @@ export async function upsertPlayerPresence(
 
     await updateDoc(ref, {
       callsign: safeName,
+      avatar: nextAvatar,
       status,
       roomId: safeRoom,
       wins: nextWins,
@@ -305,6 +332,7 @@ export async function upsertPlayerPresence(
     return {
       uid: user.uid,
       callsign: safeName,
+      avatar: nextAvatar,
       isPublic: true,
       status,
       roomId: safeRoom,
@@ -337,6 +365,7 @@ export function subscribeMyPlayer(
       onData({
         uid: raw.uid || uid,
         callsign: raw.callsign || 'PLAYER72',
+        avatar: sanitizeAvatar(raw.avatar || ''),
         isPublic: raw.isPublic ?? true,
         status: raw.status === 'in_match' ? 'in_match' : 'lobby',
         roomId: raw.roomId || '',
@@ -360,6 +389,30 @@ export function subscribeMyPlayer(
       }
     }
   );
+}
+
+export async function updatePlayerAvatar(
+  user: User,
+  callsign: string,
+  avatar: string,
+  status: 'lobby' | 'in_match' = 'lobby',
+  roomId = ''
+): Promise<string> {
+  const safeAvatar = sanitizeAvatar(avatar);
+  await upsertPlayerPresence(user, callsign, status, roomId, { avatar: safeAvatar });
+  try {
+    const scoreRef = doc(db, 'scores', user.uid);
+    const scoreSnap = await getDoc(scoreRef);
+    if (scoreSnap.exists()) {
+      await updateDoc(scoreRef, {
+        avatar: safeAvatar,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch {
+    // Non-fatal if user has no score doc yet
+  }
+  return safeAvatar;
 }
 
 export async function adjustPlayerTokens(
@@ -449,6 +502,7 @@ export function subscribeOnlinePlayers(
           return {
             uid: raw.uid || d.id,
             callsign: raw.callsign || 'PLAYER72',
+            avatar: sanitizeAvatar(raw.avatar || ''),
             isPublic: raw.isPublic ?? true,
             status: (raw.status === 'in_match' ? 'in_match' : 'lobby') as 'lobby' | 'in_match',
             roomId: raw.roomId || '',
@@ -588,9 +642,10 @@ export async function createPongRoom(
   const path = `rooms/${roomId}`;
   const safeHost = sanitizeCallsign(hostName || user.displayName, 'HOST72');
   const safeTarget = clampInt(winScore, 5, 15);
-  const safeStake = clampInt(stake, 0, 1000000);
+  const safeStake = clampInt(stake, 0, 100000);
   const safeGame = sanitizeGameId(gameId, 'pong');
-  const safeTargetUid = targetUid.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128);
+  const rawTargetUid = targetUid.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128);
+  const safeTargetUid = rawTargetUid === user.uid ? '' : rawTargetUid;
 
   const payload = {
     roomId,
@@ -758,7 +813,7 @@ export async function cancelWaitingRoom(roomId: string): Promise<void> {
   }
 }
 
-// --- Global Arcade Leaderboard (/scores/{uid}) ---
+// --- Global Arcade Leaderboard & Rich List (/scores/{uid} + /players/{uid}) ---
 
 export async function submitPongScore(
   user: User,
@@ -768,13 +823,15 @@ export async function submitPongScore(
     won: boolean;
     beatIgor: boolean;
     rally: number;
+    avatar?: string;
   }
 ): Promise<void> {
   const path = `scores/${user.uid}`;
   const ref = doc(db, 'scores', user.uid);
   const safeName = sanitizeCallsign(callsign || user.displayName, 'PLAYER72');
-  const safeDelta = clampInt(opts.ratingDelta, 0, 5000);
+  const safeDelta = clampInt(opts.ratingDelta, 0, 500);
   const safeRally = clampInt(opts.rally, 0, 9999);
+  const safeAvatar = sanitizeAvatar(opts.avatar ?? user.photoURL ?? '');
 
   try {
     const snap = await getDoc(ref);
@@ -782,11 +839,12 @@ export async function submitPongScore(
       await setDoc(ref, {
         uid: user.uid,
         callsign: safeName,
+        avatar: safeAvatar,
         isPublic: true,
         rating: safeDelta,
         wins: opts.won ? 1 : 0,
         igorWins: opts.beatIgor ? 1 : 0,
-        bestRally: safeRally,
+        bestRally: clampInt(safeRally, 0, 500),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -794,8 +852,11 @@ export async function submitPongScore(
     }
 
     const prev = snap.data() as ScoreRecord;
+    const nextAvatar =
+      opts.avatar !== undefined ? safeAvatar : sanitizeAvatar(prev.avatar || safeAvatar);
     await updateDoc(ref, {
       callsign: safeName,
+      avatar: nextAvatar,
       rating: clampInt((prev.rating || 0) + safeDelta, 0, 9999999),
       wins: clampInt((prev.wins || 0) + (opts.won ? 1 : 0), 0, 999999),
       igorWins: clampInt((prev.igorWins || 0) + (opts.beatIgor ? 1 : 0), 0, 999999),
@@ -813,9 +874,94 @@ export async function fetchLeaderboard(): Promise<ScoreRecord[]> {
     const q = query(collection(db, path), where('isPublic', '==', true), limit(50));
     const snap = await getDocs(q);
     return snap.docs
-      .map((d) => d.data() as ScoreRecord)
+      .map((d) => {
+        const raw = d.data() as Partial<ScoreRecord>;
+        return {
+          uid: raw.uid || d.id,
+          callsign: raw.callsign || 'PLAYER72',
+          avatar: sanitizeAvatar(raw.avatar || ''),
+          isPublic: raw.isPublic ?? true,
+          rating: raw.rating || 0,
+          wins: raw.wins || 0,
+          igorWins: raw.igorWins || 0,
+          bestRally: raw.bestRally || 0,
+          createdAt: raw.createdAt ?? null,
+          updatedAt: raw.updatedAt ?? null,
+        };
+      })
       .sort((a, b) => b.rating - a.rating || b.wins - a.wins);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+/**
+ * Unified Rich List & Champions Leaderboard:
+ * Merges public /players (money/tokens, avatars, live status) with /scores (rating, Boss II-Gor wins, rallies).
+ */
+export async function fetchRichLeaderboard(): Promise<RichListEntry[]> {
+  try {
+    const playersQuery = query(collection(db, 'players'), where('isPublic', '==', true), limit(100));
+    const scoresQuery = query(collection(db, 'scores'), where('isPublic', '==', true), limit(100));
+    const [playersSnap, scoresSnap] = await Promise.all([
+      getDocs(playersQuery),
+      getDocs(scoresQuery),
+    ]);
+
+    const now = Date.now();
+    const merged = new Map<string, RichListEntry>();
+
+    for (const d of playersSnap.docs) {
+      const raw = d.data() as Partial<PlayerProfile>;
+      const uid = raw.uid || d.id;
+      const lastMs = raw.lastSeenAt?.toMillis?.() ?? 0;
+      merged.set(uid, {
+        uid,
+        callsign: raw.callsign || 'PLAYER72',
+        avatar: sanitizeAvatar(raw.avatar || ''),
+        tokens: typeof raw.tokens === 'number' ? raw.tokens : DEFAULT_STARTING_TOKENS,
+        rating: 0,
+        wins: raw.wins || 0,
+        losses: raw.losses || 0,
+        igorWins: 0,
+        bestRally: raw.bestRally || 0,
+        isOnline: lastMs > 0 && now - lastMs < 5 * 60 * 1000,
+        desiredGame: sanitizeGameId(raw.desiredGame, DEFAULT_DESIRED_GAME),
+      });
+    }
+
+    for (const d of scoresSnap.docs) {
+      const raw = d.data() as Partial<ScoreRecord>;
+      const uid = raw.uid || d.id;
+      const existing = merged.get(uid);
+      if (existing) {
+        existing.rating = raw.rating || 0;
+        existing.wins = Math.max(existing.wins, raw.wins || 0);
+        existing.igorWins = raw.igorWins || 0;
+        existing.bestRally = Math.max(existing.bestRally, raw.bestRally || 0);
+        if (!existing.avatar && raw.avatar) {
+          existing.avatar = sanitizeAvatar(raw.avatar);
+        }
+      } else {
+        merged.set(uid, {
+          uid,
+          callsign: raw.callsign || 'PLAYER72',
+          avatar: sanitizeAvatar(raw.avatar || ''),
+          tokens: DEFAULT_STARTING_TOKENS,
+          rating: raw.rating || 0,
+          wins: raw.wins || 0,
+          losses: 0,
+          igorWins: raw.igorWins || 0,
+          bestRally: raw.bestRally || 0,
+          isOnline: false,
+        });
+      }
+    }
+
+    return Array.from(merged.values()).sort(
+      (a, b) => b.tokens - a.tokens || b.rating - a.rating || b.wins - a.wins
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'players');
   }
 }

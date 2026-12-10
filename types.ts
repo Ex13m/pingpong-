@@ -2,6 +2,9 @@ export type ArcadeGameId =
   | 'squash3d'
   | 'tron'
   | 'pinball'
+  | 'tempest'
+  | 'orbit'
+  | 'qix'
   | 'tanks'
   | 'bomberman'
   | 'pacman'
@@ -68,6 +71,7 @@ export interface ModernDesignConfig {
 export interface PlayerProfile {
   uid: string;
   callsign: string;
+  avatar: string;
   isPublic: boolean;
   status: 'lobby' | 'in_match';
   roomId: string;
@@ -115,6 +119,7 @@ export interface MatchRoom {
 export interface ScoreRecord {
   uid: string;
   callsign: string;
+  avatar?: string;
   isPublic: boolean;
   rating: number;
   wins: number;
@@ -122,6 +127,20 @@ export interface ScoreRecord {
   bestRally: number;
   createdAt?: { toMillis: () => number } | null;
   updatedAt?: { toMillis: () => number } | null;
+}
+
+export interface RichListEntry {
+  uid: string;
+  callsign: string;
+  avatar: string;
+  tokens: number;
+  rating: number;
+  wins: number;
+  losses: number;
+  igorWins: number;
+  bestRally: number;
+  isOnline: boolean;
+  desiredGame?: ArcadeGameId;
 }
 
 export interface TokenLedgerEntry {
