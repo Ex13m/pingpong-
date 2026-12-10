@@ -1,4 +1,7 @@
 export type ArcadeGameId =
+  | 'squash3d'
+  | 'tron'
+  | 'pinball'
   | 'tanks'
   | 'bomberman'
   | 'pacman'
@@ -73,6 +76,8 @@ export interface PlayerProfile {
   bestRally: number;
   tokens: number;
   desiredStake: number;
+  desiredGame: ArcadeGameId;
+  gdprAccepted: boolean;
   lastSeenAt?: { toMillis: () => number } | null;
   createdAt?: { toMillis: () => number } | null;
   updatedAt?: { toMillis: () => number } | null;
@@ -83,10 +88,12 @@ export interface MatchRoom {
   roomCode: string;
   isPublic: boolean;
   status: 'waiting' | 'playing' | 'finished';
+  gameId: ArcadeGameId;
   hostUid: string;
   hostName: string;
   guestUid: string;
   guestName: string;
+  targetUid: string;
   winScore: number;
   crazyMode: boolean;
   stake: number;
@@ -119,7 +126,7 @@ export interface ScoreRecord {
 
 export interface TokenLedgerEntry {
   id: string;
-  type: 'win' | 'loss' | 'topup' | 'sim_loss';
+  type: 'win' | 'loss' | 'wager_win' | 'wager_loss' | 'topup' | 'sim_loss' | 'igor_fx';
   delta: number;
   balanceAfter: number;
   label: string;

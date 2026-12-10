@@ -54,6 +54,15 @@
           "type": "integer",
           "description": "Preferred wager stake posted in the online player list (0..1000000)."
         },
+        "desiredGame": {
+          "type": "string",
+          "enum": ["squash3d", "tanks", "bomberman", "pacman", "asteroids", "breakout", "invaders", "snake", "pong"],
+          "description": "Arcade game the player wants to play online."
+        },
+        "gdprAccepted": {
+          "type": "boolean",
+          "description": "Explicit GDPR consent flag confirming public nickname/game/stake display."
+        },
         "lastSeenAt": {
           "type": "string",
           "format": "date-time",
@@ -81,6 +90,8 @@
         "bestRally",
         "tokens",
         "desiredStake",
+        "desiredGame",
+        "gdprAccepted",
         "lastSeenAt",
         "createdAt",
         "updatedAt"
@@ -112,14 +123,19 @@
         "status": {
           "type": "string",
           "enum": ["waiting", "playing", "finished"],
-          "description": "Lifecycle status of the Pong duel."
+          "description": "Lifecycle status of the online duel."
+        },
+        "gameId": {
+          "type": "string",
+          "enum": ["squash3d", "tanks", "bomberman", "pacman", "asteroids", "breakout", "invaders", "snake", "pong"],
+          "description": "Selected arcade game for the match."
         },
         "hostUid": {
           "type": "string",
           "minLength": 1,
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "UID of the left-paddle host player."
+          "description": "UID of the host player."
         },
         "hostName": {
           "type": "string",
@@ -132,13 +148,20 @@
           "minLength": 0,
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]*$",
-          "description": "UID of the right-paddle guest player."
+          "description": "UID of the guest player."
         },
         "guestName": {
           "type": "string",
           "minLength": 0,
           "maxLength": 24,
           "description": "Callsign of the guest."
+        },
+        "targetUid": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$",
+          "description": "Optional UID of directly challenged player in the player list."
         },
         "winScore": {
           "type": "integer",
@@ -216,10 +239,12 @@
         "roomCode",
         "isPublic",
         "status",
+        "gameId",
         "hostUid",
         "hostName",
         "guestUid",
         "guestName",
+        "targetUid",
         "winScore",
         "crazyMode",
         "stake",

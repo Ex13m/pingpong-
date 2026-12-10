@@ -74,8 +74,127 @@
   animation: board-shake 220ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* --- Remotion-style Kinetic UI Motion System (compositor-only: transform & opacity) --- */
+@keyframes remotion-clip-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.97);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, -2px, 0) scale(1.005);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes remotion-spring-card {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes remotion-sheen {
+  0% {
+    transform: translate3d(-135%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.45;
+  }
+  80% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translate3d(235%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+@keyframes remotion-stinger-wipe {
+  0% {
+    transform: translate3d(-115%, 0, 0) skewX(-14deg);
+    opacity: 0.95;
+  }
+  45% {
+    transform: translate3d(0%, 0, 0) skewX(-14deg);
+    opacity: 0.92;
+  }
+  100% {
+    transform: translate3d(118%, 0, 0) skewX(-14deg);
+    opacity: 0;
+  }
+}
+
+@keyframes remotion-sheet-up {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 36px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.motion-spring-in {
+  animation: remotion-clip-in 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.motion-card-enter {
+  animation: remotion-spring-card 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.motion-sheet-up {
+  animation: remotion-sheet-up 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.motion-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 42%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.22),
+    transparent
+  );
+  pointer-events: none;
+  animation: remotion-sheen 4.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.motion-stinger-bar {
+  animation: remotion-stinger-wipe 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Mobile ergonomics & safe-area support */
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-board-shake {
-    animation: none;
+  .animate-board-shake,
+  .motion-spring-in,
+  .motion-card-enter,
+  .motion-sheet-up,
+  .motion-stinger-bar,
+  .motion-sheen::after {
+    animation: none !important;
   }
 }

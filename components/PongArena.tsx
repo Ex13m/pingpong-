@@ -246,6 +246,21 @@ export const PongArena: React.FC<PongArenaProps> = ({
   const lastNetworkPushRef = useRef<number>(0);
   const lastSentPaddleRef = useRef<number>(500);
   const serveFreezeUntilRef = useRef<number>(0);
+  const onlineRoomRef = useRef<MatchRoom | null>(onlineRoom);
+  const onSyncHostStateRef = useRef(onSyncHostState);
+  const onSyncGuestPaddleRef = useRef(onSyncGuestPaddle);
+  const remoteHostYTargetRef = useRef<number>(COURT_H / 2);
+  const remoteGuestYTargetRef = useRef<number>(COURT_H / 2);
+
+  useEffect(() => {
+    onlineRoomRef.current = onlineRoom;
+  }, [onlineRoom]);
+  useEffect(() => {
+    onSyncHostStateRef.current = onSyncHostState;
+  }, [onSyncHostState]);
+  useEffect(() => {
+    onSyncGuestPaddleRef.current = onSyncGuestPaddle;
+  }, [onSyncGuestPaddle]);
 
   // Input state refs
   const keysRef = useRef<Set<string>>(new Set());
@@ -431,13 +446,21 @@ export const PongArena: React.FC<PongArenaProps> = ({
 
     if (onlineRoom.status === 'playing') {
       if (isOnlineHost) {
-        // Host receives Guest paddle Y
-        rightYRef.current = (onlineRoom.guestY / 1000) * COURT_H;
+        // Host receives Guest paddle Y (smoothly interpolated at 60fps)
+        remoteGuestYTargetRef.current = (onlineRoom.guestY / 1000) * COURT_H;
       } else if (isOnlineGuest) {
         // Guest receives Host paddle + authoritative ball/score
-        leftYRef.current = (onlineRoom.hostY / 1000) * COURT_H;
-        ballXRef.current = (onlineRoom.ballX / 1000) * COURT_W;
-        ballYRef.current = (onlineRoom.ballY / 1000) * COURT_H;
+        remoteHostYTargetRef.current = (onlineRoom.hostY / 1000) * COURT_H;
+        const netBallX = (onlineRoom.ballX / 1000) * COURT_W;
+        const netBallY = (onlineRoom.ballY / 1000) * COURT_H;
+        const dist = Math.hypot(netBallX - ballXRef.current, netBallY - ballYRef.current);
+        if (dist > 140) {
+          ballXRef.current = netBallX;
+          ballYRef.current = netBallY;
+        } else {
+          ballXRef.current += (netBallX - ballXRef.current) * 0.65;
+          ballYRef.current += (netBallY - ballYRef.current) * 0.65;
+        }
         ballVxRef.current = onlineRoom.ballVx;
         ballVyRef.current = onlineRoom.ballVy;
         ballEffectRef.current = onlineRoom.ballEffect;
@@ -829,19 +852,25 @@ export const PongArena: React.FC<PongArenaProps> = ({
           }
           rightYRef.current = Math.max(rightH / 2 + 8, Math.min(COURT_H - rightH / 2 - 8, rightYRef.current));
 
-          // Throttled guest paddle sync (~110ms only when moved)
+          // Smoothly interpolate Host's left paddle on Guest screen
+          leftYRef.current += (remoteHostYTargetRef.current - leftYRef.current) * Math.min(1, 18 * dt);
+
+          // Throttled guest paddle sync (~95ms only when moved)
           const normGuestY = Math.round((rightYRef.current / COURT_H) * 1000);
           if (
-            nowPerf - lastNetworkPushRef.current > 110 &&
-            Math.abs(normGuestY - lastSentPaddleRef.current) >= 8
+            nowPerf - lastNetworkPushRef.current > 95 &&
+            Math.abs(normGuestY - lastSentPaddleRef.current) >= 6
           ) {
             lastNetworkPushRef.current = nowPerf;
             lastSentPaddleRef.current = normGuestY;
-            onSyncGuestPaddle?.(normGuestY);
+            onSyncGuestPaddleRef.current?.(normGuestY);
           }
 
-          // Smooth client-side ball extrapolation between Host sync frames
-          ballXRef.current += ballVxRef.current * dt;
+          // Smooth client-side ball extrapolation between Host sync frames (clamped inside court rails)
+          ballXRef.current = Math.max(
+            PADDLE_MARGIN,
+            Math.min(COURT_W - PADDLE_MARGIN, ballXRef.current + ballVxRef.current * dt)
+          );
           ballYRef.current += ballVyRef.current * dt;
           if (ballYRef.current < BALL_R) {
             ballYRef.current = BALL_R;
@@ -893,6 +922,10 @@ export const PongArena: React.FC<PongArenaProps> = ({
               }
               rightYRef.current = Math.max(rightH / 2 + 8, Math.min(COURT_H - rightH / 2 - 8, rightYRef.current));
             }
+          } else if (isOnlineHost) {
+            // Smoothly interpolate Guest's right paddle on Host screen
+            rightYRef.current += (remoteGuestYTargetRef.current - rightYRef.current) * Math.min(1, 18 * dt);
+            rightYRef.current = Math.max(rightH / 2 + 8, Math.min(COURT_H - rightH / 2 - 8, rightYRef.current));
           }
 
           // Authoritative Ball Physics (CPU, Local 2P, Online Host)
@@ -960,7 +993,7 @@ export const PongArena: React.FC<PongArenaProps> = ({
               ballVyRef.current = Math.sin(bounceAngle) * nextSpeed;
 
               // Online crazy mode: hitting on paddle edge triggers spin curve!
-              if (mode === 'online' && onlineRoom?.crazyMode && Math.abs(relHit) > 0.65) {
+              if (mode === 'online' && onlineRoomRef.current?.crazyMode && Math.abs(relHit) > 0.65) {
                 ballEffectRef.current = 'curve';
                 ballSpinRef.current = relHit * 460;
               } else if (ballEffectRef.current !== 'fire') {
@@ -1047,8 +1080,9 @@ export const PongArena: React.FC<PongArenaProps> = ({
               networkImportantEvent = true;
 
               if (rightScoreRef.current >= effectiveWinScore) {
-                if (isOnlineHost && onlineRoom) {
-                  onSyncHostState?.({
+                const roomSnap = onlineRoomRef.current;
+                if (isOnlineHost && roomSnap) {
+                  onSyncHostStateRef.current?.({
                     hostY: Math.round((leftYRef.current / COURT_H) * 1000),
                     ballX: 500,
                     ballY: 500,
@@ -1058,7 +1092,7 @@ export const PongArena: React.FC<PongArenaProps> = ({
                     guestScore: rightScoreRef.current,
                     rally: 0,
                     ballEffect: 'normal',
-                    winnerUid: onlineRoom.guestUid,
+                    winnerUid: roomSnap.guestUid,
                   });
                 }
                 concludeMatch('right');
@@ -1075,8 +1109,9 @@ export const PongArena: React.FC<PongArenaProps> = ({
               networkImportantEvent = true;
 
               if (leftScoreRef.current >= effectiveWinScore) {
-                if (isOnlineHost && onlineRoom) {
-                  onSyncHostState?.({
+                const roomSnap = onlineRoomRef.current;
+                if (isOnlineHost && roomSnap) {
+                  onSyncHostStateRef.current?.({
                     hostY: Math.round((leftYRef.current / COURT_H) * 1000),
                     ballX: 500,
                     ballY: 500,
@@ -1086,7 +1121,7 @@ export const PongArena: React.FC<PongArenaProps> = ({
                     guestScore: rightScoreRef.current,
                     rally: 0,
                     ballEffect: 'normal',
-                    winnerUid: onlineRoom.hostUid,
+                    winnerUid: roomSnap.hostUid,
                   });
                 }
                 concludeMatch('left');
@@ -1095,14 +1130,14 @@ export const PongArena: React.FC<PongArenaProps> = ({
               }
             }
 
-            // Host pushes authoritative state to Firestore on hits/goals OR ~140ms cadence
+            // Host pushes authoritative state to Firestore on hits/goals OR ~110ms cadence
             if (
               isOnlineHost &&
               playStateRef.current === 'playing' &&
-              (networkImportantEvent || nowPerf - lastNetworkPushRef.current > 140)
+              (networkImportantEvent || nowPerf - lastNetworkPushRef.current > 110)
             ) {
               lastNetworkPushRef.current = nowPerf;
-              onSyncHostState?.({
+              onSyncHostStateRef.current?.({
                 hostY: Math.round((leftYRef.current / COURT_H) * 1000),
                 ballX: Math.round((ballXRef.current / COURT_W) * 1000),
                 ballY: Math.round((ballYRef.current / COURT_H) * 1000),
@@ -1390,7 +1425,6 @@ export const PongArena: React.FC<PongArenaProps> = ({
     isIgorMode,
     isOnlineHost,
     isOnlineGuest,
-    onlineRoom,
     effectiveWinScore,
     spawnBurst,
     spawnShockwave,
@@ -1398,8 +1432,6 @@ export const PongArena: React.FC<PongArenaProps> = ({
     flashCallout,
     concludeMatch,
     resetServe,
-    onSyncHostState,
-    onSyncGuestPaddle,
   ]);
 
   const leftLabel =

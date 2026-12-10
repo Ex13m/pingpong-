@@ -45,16 +45,23 @@ service cloud.firestore {
       return code is string && code.size() >= 4 && code.size() <= 8 && code.matches('^[A-Z0-9]+$');
     }
 
+    function isValidGameId(gid) {
+      return gid is string && gid.size() >= 3 && gid.size() <= 16 &&
+        gid in ['squash3d', 'tron', 'pinball', 'tanks', 'bomberman', 'pacman', 'asteroids', 'breakout', 'invaders', 'snake', 'pong'];
+    }
+
     // --- Entity Validation Blueprints ---
     function isValidPlayer(data) {
       return data.keys().hasAll([
         'uid', 'callsign', 'isPublic', 'status', 'roomId',
         'wins', 'losses', 'bestRally', 'tokens', 'desiredStake',
+        'desiredGame', 'gdprAccepted',
         'lastSeenAt', 'createdAt', 'updatedAt'
       ]) &&
       data.keys().hasOnly([
         'uid', 'callsign', 'isPublic', 'status', 'roomId',
         'wins', 'losses', 'bestRally', 'tokens', 'desiredStake',
+        'desiredGame', 'gdprAccepted',
         'lastSeenAt', 'createdAt', 'updatedAt'
       ]) &&
       isValidId(data.uid) &&
@@ -72,6 +79,9 @@ service cloud.firestore {
       data.bestRally is int && data.bestRally >= 0 && data.bestRally <= 9999 &&
       data.tokens is int && data.tokens >= 0 && data.tokens <= 99999999 &&
       data.desiredStake is int && data.desiredStake >= 0 && data.desiredStake <= 1000000 &&
+      isValidGameId(data.desiredGame) &&
+      data.gdprAccepted is bool &&
+      data.gdprAccepted == true &&
       data.lastSeenAt is timestamp &&
       data.createdAt is timestamp &&
       data.updatedAt is timestamp;
@@ -79,8 +89,8 @@ service cloud.firestore {
 
     function isValidRoom(data) {
       return data.keys().hasAll([
-        'roomId', 'roomCode', 'isPublic', 'status',
-        'hostUid', 'hostName', 'guestUid', 'guestName',
+        'roomId', 'roomCode', 'isPublic', 'status', 'gameId',
+        'hostUid', 'hostName', 'guestUid', 'guestName', 'targetUid',
         'winScore', 'crazyMode', 'stake', 'winnerUid',
         'hostY', 'guestY',
         'ballX', 'ballY', 'ballVx', 'ballVy',
@@ -88,8 +98,8 @@ service cloud.firestore {
         'createdAt', 'updatedAt'
       ]) &&
       data.keys().hasOnly([
-        'roomId', 'roomCode', 'isPublic', 'status',
-        'hostUid', 'hostName', 'guestUid', 'guestName',
+        'roomId', 'roomCode', 'isPublic', 'status', 'gameId',
+        'hostUid', 'hostName', 'guestUid', 'guestName', 'targetUid',
         'winScore', 'crazyMode', 'stake', 'winnerUid',
         'hostY', 'guestY',
         'ballX', 'ballY', 'ballVx', 'ballVy',
@@ -102,10 +112,12 @@ service cloud.firestore {
       data.isPublic is bool &&
       data.status is string &&
       data.status in ['waiting', 'playing', 'finished'] &&
+      isValidGameId(data.gameId) &&
       isValidId(data.hostUid) &&
       isValidCallsign(data.hostName) &&
       isValidOptionalId(data.guestUid) &&
       isValidOptionalCallsign(data.guestName) &&
+      isValidOptionalId(data.targetUid) &&
       data.winScore is int && data.winScore >= 5 && data.winScore <= 15 &&
       data.crazyMode is bool &&
       data.stake is int && data.stake >= 0 && data.stake <= 1000000 &&
@@ -178,7 +190,8 @@ service cloud.firestore {
         (
           incoming().diff(existing()).affectedKeys().hasOnly([
             'callsign', 'status', 'roomId', 'wins', 'losses', 'bestRally',
-            'tokens', 'desiredStake', 'lastSeenAt', 'updatedAt'
+            'tokens', 'desiredStake', 'desiredGame', 'gdprAccepted',
+            'lastSeenAt', 'updatedAt'
           ])
         );
 
@@ -224,11 +237,13 @@ service cloud.firestore {
         incoming().hostName == existing().hostName &&
         incoming().winScore == existing().winScore &&
         incoming().crazyMode == existing().crazyMode &&
+        (!('gameId' in existing()) || incoming().gameId == existing().gameId) &&
+        (!('targetUid' in existing()) || incoming().targetUid == existing().targetUid) &&
         (!('stake' in existing()) || incoming().stake == existing().stake) &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         (
-          // Action 1: Guest joins a waiting Pong room (accepting the posted stake)
+          // Action 1: Guest joins a waiting room directly from player list (zero codes)
           (
             existing().status == 'waiting' &&
             existing().guestUid == '' &&

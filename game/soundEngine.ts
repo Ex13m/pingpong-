@@ -519,6 +519,65 @@ class PongSoundEngine {
     }
   }
 
+  public playCurveSlice(spinPower = 1): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxGain || this.muted || !this.sfxEnabled) return;
+    const t = ctx.currentTime;
+    const clamped = Math.max(0.4, Math.min(2.2, spinPower));
+
+    // Authentic Atari 2600 pitch-whip smear sound ("zwoooip!")
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = this.theme === 'atari' ? 'square' : 'sawtooth';
+    const startFreq = 260 + clamped * 160;
+    const peakFreq = 620 + clamped * 320;
+    osc.frequency.setValueAtTime(startFreq, t);
+    osc.frequency.exponentialRampToValueAtTime(peakFreq, t + 0.075);
+    osc.frequency.exponentialRampToValueAtTime(startFreq * 0.72, t + 0.19);
+
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(this.theme === 'atari' ? 0.28 : 0.22, t + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.21);
+
+    if (this.theme !== 'atari') {
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(peakFreq * 1.1, t);
+      filter.Q.setValueAtTime(2.6, t);
+      osc.connect(filter);
+      filter.connect(gain);
+    } else {
+      osc.connect(gain);
+    }
+    gain.connect(this.sfxGain);
+    osc.start(t);
+    osc.stop(t + 0.23);
+
+    // Crisp Atari paddle thump layered underneath
+    this.playVoice(this.theme === 'atari' ? 459 : 190, t, 0.06, this.theme === 'atari' ? 'square' : 'sine', 0.26, this.sfxGain);
+  }
+
+  public playTunnelWall(bounceCount = 1, isBackWall = false): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxGain || this.muted || !this.sfxEnabled) return;
+    const t = ctx.currentTime;
+    const lift = Math.min(14, Math.max(0, bounceCount - 1));
+    if (isBackWall) {
+      // Deep punchy far-wall echo slam
+      const base = this.theme === 'atari' ? 185 : 140;
+      this.playVoice(base, t, 0.095, this.theme === 'atari' ? 'square' : 'sine', 0.34, this.sfxGain);
+      this.playVoice(base * 2.1, t + 0.012, 0.07, this.theme === 'atari' ? 'square' : 'triangle', 0.18, this.sfxGain);
+      return;
+    }
+    const freq = midiToFreq(57 + lift * 2);
+    if (this.theme === 'atari') {
+      this.playVoice(freq, t, 0.055, 'square', 0.24, this.sfxGain);
+    } else {
+      this.playVoice(freq, t, 0.075, 'triangle', 0.22, this.sfxGain);
+      this.playVoice(freq * 1.5, t + 0.008, 0.05, 'sine', 0.11, this.sfxGain);
+    }
+  }
+
   public playScore(isPlayerGoal: boolean): void {
     const ctx = this.ensureContext();
     if (!ctx || !this.sfxGain || this.muted || !this.sfxEnabled) return;

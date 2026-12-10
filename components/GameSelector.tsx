@@ -1,13 +1,16 @@
 import React from 'react';
 import {
   Bomb,
+  Box,
   Crosshair,
+  Disc3,
   Gamepad2,
   Ghost,
   LayoutGrid,
   Orbit,
   Shield,
   Waves,
+  Zap,
 } from 'lucide-react';
 import { ArcadeGameId, ModernDesignConfig, VisualTheme } from '../types';
 
@@ -25,9 +28,34 @@ interface GameCatalogItem {
   year: string;
   tagline: string;
   icon: React.ComponentType<{ className?: string }>;
+  featured?: boolean;
 }
 
 const ARCADE_GAMES: GameCatalogItem[] = [
+  {
+    id: 'squash3d',
+    title: 'Гипер-Сквош 3D',
+    year: 'И-И-горь',
+    tagline: '3D-туннель и смаз',
+    icon: Box,
+    featured: true,
+  },
+  {
+    id: 'tron',
+    title: 'Трон-Байки',
+    year: 'И-И-горь',
+    tagline: 'Лазеры и прыжок',
+    icon: Zap,
+    featured: true,
+  },
+  {
+    id: 'pinball',
+    title: 'Глитч-Пинбол',
+    year: 'И-И-горь',
+    tagline: 'Мультибол и дуэль',
+    icon: Disc3,
+    featured: true,
+  },
   {
     id: 'tanks',
     title: 'Танчики',
@@ -97,8 +125,8 @@ export const GameSelector: React.FC<GameSelectorProps> = ({
 
   return (
     <section aria-label="Выбор игры Atari" className="w-full">
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        {ARCADE_GAMES.map((game) => {
+      <div className="flex md:grid md:grid-cols-3 gap-2 md:gap-2.5 overflow-x-auto md:overflow-visible snap-x snap-mandatory no-scrollbar pb-1 md:pb-0 -mx-1 px-1 md:mx-0 md:px-0">
+        {ARCADE_GAMES.map((game, idx) => {
           const active = selectedGame === game.id;
           const Icon = game.icon;
 
@@ -107,38 +135,43 @@ export const GameSelector: React.FC<GameSelectorProps> = ({
               key={game.id}
               type="button"
               onClick={() => onSelectGame(game.id)}
-              className={`px-3 py-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-2.5 ${
-                active
-                  ? isIgorMode
-                    ? 'bg-rose-500/20 border-rose-400 text-white shadow-[0_0_24px_rgba(244,63,94,0.2)]'
-                    : isAtari
-                      ? 'bg-[#2a2016] border-amber-400 text-amber-200'
-                      : 'text-white'
-                  : isAtari
-                    ? 'bg-[#17120e] border-[#3d2f21] text-[#c7bbb0] hover:border-[#6e553b] hover:text-white'
-                    : 'bg-white/[0.03] border-white/10 text-slate-300 hover:bg-white/[0.07] hover:text-white'
-              }`}
-              style={
-                active && !isAtari && !isIgorMode
+              style={{
+                animationDelay: `${idx * 24}ms`,
+                ...(active && !isAtari && !isIgorMode
                   ? {
                       backgroundColor: modernDesign.cabinetBg,
                       borderColor: modernDesign.accentHex,
                     }
-                  : undefined
-              }
+                  : {}),
+              }}
+              className={`motion-card-enter shrink-0 w-[156px] md:w-auto snap-start min-h-[54px] px-3 py-2.5 rounded-xl border text-left transition-transform active:scale-95 cursor-pointer flex items-center gap-2.5 ${
+                active
+                  ? isIgorMode || game.featured
+                    ? 'bg-rose-500/20 border-rose-400 text-white shadow-[0_0_24px_rgba(244,63,94,0.2)]'
+                    : isAtari
+                      ? 'bg-[#2a2016]/95 border-amber-400 text-amber-200'
+                      : 'text-white'
+                  : game.featured
+                    ? 'bg-rose-950/45 border-rose-500/45 text-rose-100 hover:border-rose-400'
+                    : isAtari
+                      ? 'bg-[#17120e]/85 border-[#3d2f21] text-[#c7bbb0] hover:border-[#6e553b] hover:text-white'
+                      : 'bg-slate-950/65 border-white/12 text-slate-300 hover:bg-white/[0.08] hover:text-white'
+              }`}
             >
               <div
                 className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
                   active
-                    ? isIgorMode
+                    ? isIgorMode || game.featured
                       ? 'bg-rose-500 text-white'
                       : isAtari
                         ? 'bg-amber-500 text-[#14100b]'
                         : ''
-                    : 'bg-white/5 text-slate-300'
+                    : game.featured
+                      ? 'bg-rose-500/25 text-rose-300'
+                      : 'bg-white/5 text-slate-300'
                 }`}
                 style={
-                  active && !isAtari && !isIgorMode
+                  active && !isAtari && !isIgorMode && !game.featured
                     ? {
                         backgroundColor: modernDesign.accentHex,
                         color: modernDesign.accentTextHex,
@@ -152,7 +185,7 @@ export const GameSelector: React.FC<GameSelectorProps> = ({
                 <div className="text-xs sm:text-sm font-bold leading-tight truncate">
                   {game.title}
                 </div>
-                <div className="text-[11px] opacity-75 truncate mt-0.5">
+                <div className="text-[10px] sm:text-[11px] opacity-75 truncate mt-0.5">
                   {game.year} · {game.tagline}
                 </div>
               </div>

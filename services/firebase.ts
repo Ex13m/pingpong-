@@ -1,8 +1,10 @@
 import { initializeApp } from 'firebase/app';
 import {
   getAuth,
+  getRedirectResult,
   GoogleAuthProvider,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   User,
 } from 'firebase/auth';
@@ -23,7 +25,13 @@ import {
   where,
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
-import { BallEffect, MatchRoom, PlayerProfile, ScoreRecord } from '../types';
+import {
+  ArcadeGameId,
+  BallEffect,
+  MatchRoom,
+  PlayerProfile,
+  ScoreRecord,
+} from '../types';
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -94,9 +102,39 @@ export async function testConnection(): Promise<void> {
 
 void testConnection();
 
-export function sanitizeCallsign(raw: string | null | undefined, fallback = 'PONG72'): string {
-  const cleaned = (raw || '').trim().replace(/\s+/g, ' ').slice(0, 24);
-  return cleaned.length >= 1 ? cleaned : fallback;
+export const VALID_ARCADE_GAMES: ArcadeGameId[] = [
+  'squash3d',
+  'tron',
+  'pinball',
+  'pong',
+  'tanks',
+  'bomberman',
+  'pacman',
+  'asteroids',
+  'breakout',
+  'invaders',
+  'snake',
+];
+
+export function sanitizeGameId(raw: unknown, fallback: ArcadeGameId = 'pong'): ArcadeGameId {
+  if (typeof raw === 'string' && VALID_ARCADE_GAMES.includes(raw as ArcadeGameId)) {
+    return raw as ArcadeGameId;
+  }
+  return fallback;
+}
+
+/** Anti-spam nickname sanitizer: removes URLs, handles, spam repeats, and enforces length limits */
+export function sanitizeCallsign(raw: string | null | undefined, fallback = 'PLAYER72'): string {
+  const stripped = (raw || '')
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/\b(?:www\.|\S+\.(?:com|ru|net|org|io|gg|me|xyz|tv|tg))\b/gi, '')
+    .replace(/@[a-zA-Z0-9_]+/g, '')
+    .replace(/(.)\1{4,}/g, '$1$1$1')
+    .replace(/[<>`{}[\]]/g, '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .slice(0, 24);
+  return stripped.length >= 1 ? stripped : fallback;
 }
 
 export function sanitizeRoomCode(raw: string): string {
@@ -112,9 +150,58 @@ export function generateRoomCode(): string {
   return code;
 }
 
-export async function signInWithGoogle(): Promise<User> {
-  const result = await signInWithPopup(auth, googleProvider);
-  return result.user;
+export async function signInWithGoogle(): Promise<User | null> {
+  try {
+    const result = await signInWithPopup(auth, googleProvider);
+    return result.user;
+  } catch (err) {
+    const code = (err as { code?: string })?.code || '';
+    if (
+      code === 'auth/popup-blocked' ||
+      code === 'auth/operation-not-supported-in-this-environment'
+    ) {
+      await signInWithRedirect(auth, googleProvider);
+      return null;
+    }
+    throw err;
+  }
+}
+
+export async function completeRedirectSignIn(): Promise<User | null> {
+  try {
+    const result = await getRedirectResult(auth);
+    return result?.user ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function checkOnlineConnection(): Promise<{
+  ok: boolean;
+  latencyMs: number;
+  message: string;
+}> {
+  const started = performance.now();
+  try {
+    await getDocFromServer(doc(db, 'players', auth.currentUser?.uid || '__ping__'));
+    const latencyMs = Math.max(1, Math.round(performance.now() - started));
+    return { ok: true, latencyMs, message: `Сервер онлайн доступен (${latencyMs} мс)` };
+  } catch (err) {
+    const latencyMs = Math.max(1, Math.round(performance.now() - started));
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes('permission-denied') || msg.includes('PERMISSION_DENIED')) {
+      return {
+        ok: true,
+        latencyMs,
+        message: `Сервер онлайн доступен (${latencyMs} мс) — войдите через Google`,
+      };
+    }
+    return {
+      ok: false,
+      latencyMs,
+      message: 'Нет связи с сервером Firebase. Проверьте интернет.',
+    };
+  }
 }
 
 export async function signOutUser(): Promise<void> {
@@ -128,6 +215,7 @@ function clampInt(val: number, min: number, max: number): number {
 
 export const DEFAULT_STARTING_TOKENS = 10000;
 export const DEFAULT_DESIRED_STAKE = 1000;
+export const DEFAULT_DESIRED_GAME: ArcadeGameId = 'pong';
 
 // --- Player Presence & Profile (/players/{uid}) ---
 
@@ -142,11 +230,12 @@ export async function upsertPlayerPresence(
     rally?: number;
     tokensDelta?: number;
     desiredStake?: number;
+    desiredGame?: ArcadeGameId;
   }
 ): Promise<PlayerProfile> {
   const path = `players/${user.uid}`;
   const ref = doc(db, 'players', user.uid);
-  const safeName = sanitizeCallsign(callsign || user.displayName, 'PONG72');
+  const safeName = sanitizeCallsign(callsign || user.displayName, 'PLAYER72');
   const safeRoom = roomId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
 
   try {
@@ -157,6 +246,7 @@ export async function upsertPlayerPresence(
         0,
         1000000
       );
+      const initialGame = sanitizeGameId(statsDelta?.desiredGame, DEFAULT_DESIRED_GAME);
       const initial = {
         uid: user.uid,
         callsign: safeName,
@@ -168,6 +258,8 @@ export async function upsertPlayerPresence(
         bestRally: clampInt(statsDelta?.rally || 0, 0, 9999),
         tokens: DEFAULT_STARTING_TOKENS,
         desiredStake: initialStake,
+        desiredGame: initialGame,
+        gdprAccepted: true,
         lastSeenAt: serverTimestamp(),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -179,6 +271,7 @@ export async function upsertPlayerPresence(
     const prev = snap.data() as Partial<PlayerProfile>;
     const prevTokens = typeof prev.tokens === 'number' ? prev.tokens : DEFAULT_STARTING_TOKENS;
     const prevStake = typeof prev.desiredStake === 'number' ? prev.desiredStake : DEFAULT_DESIRED_STAKE;
+    const prevGame = sanitizeGameId(prev.desiredGame, DEFAULT_DESIRED_GAME);
     const nextWins = clampInt((prev.wins || 0) + (statsDelta?.win ? 1 : 0), 0, 999999);
     const nextLosses = clampInt((prev.losses || 0) + (statsDelta?.loss ? 1 : 0), 0, 999999);
     const nextRally = clampInt(Math.max(prev.bestRally || 0, statsDelta?.rally || 0), 0, 9999);
@@ -189,6 +282,10 @@ export async function upsertPlayerPresence(
       statsDelta?.desiredStake !== undefined
         ? clampInt(statsDelta.desiredStake, 0, 1000000)
         : clampInt(prevStake, 0, 1000000);
+    const nextGame =
+      statsDelta?.desiredGame !== undefined
+        ? sanitizeGameId(statsDelta.desiredGame, prevGame)
+        : prevGame;
 
     await updateDoc(ref, {
       callsign: safeName,
@@ -199,6 +296,8 @@ export async function upsertPlayerPresence(
       bestRally: nextRally,
       tokens: nextTokens,
       desiredStake: nextStake,
+      desiredGame: nextGame,
+      gdprAccepted: true,
       lastSeenAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
@@ -214,6 +313,8 @@ export async function upsertPlayerPresence(
       bestRally: nextRally,
       tokens: nextTokens,
       desiredStake: nextStake,
+      desiredGame: nextGame,
+      gdprAccepted: true,
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
@@ -235,7 +336,7 @@ export function subscribeMyPlayer(
       const raw = snap.data() as Partial<PlayerProfile>;
       onData({
         uid: raw.uid || uid,
-        callsign: raw.callsign || 'PONG72',
+        callsign: raw.callsign || 'PLAYER72',
         isPublic: raw.isPublic ?? true,
         status: raw.status === 'in_match' ? 'in_match' : 'lobby',
         roomId: raw.roomId || '',
@@ -244,6 +345,8 @@ export function subscribeMyPlayer(
         bestRally: raw.bestRally || 0,
         tokens: typeof raw.tokens === 'number' ? raw.tokens : DEFAULT_STARTING_TOKENS,
         desiredStake: typeof raw.desiredStake === 'number' ? raw.desiredStake : DEFAULT_DESIRED_STAKE,
+        desiredGame: sanitizeGameId(raw.desiredGame, DEFAULT_DESIRED_GAME),
+        gdprAccepted: Boolean(raw.gdprAccepted ?? true),
         lastSeenAt: raw.lastSeenAt ?? null,
         createdAt: raw.createdAt ?? null,
         updatedAt: raw.updatedAt ?? null,
@@ -272,6 +375,20 @@ export async function adjustPlayerTokens(
   return updated.tokens;
 }
 
+export async function updatePlayerLobbyPrefs(
+  user: User,
+  callsign: string,
+  desiredStake: number,
+  desiredGame: ArcadeGameId,
+  status: 'lobby' | 'in_match' = 'lobby',
+  roomId = ''
+): Promise<PlayerProfile> {
+  return upsertPlayerPresence(user, callsign, status, roomId, {
+    desiredStake,
+    desiredGame,
+  });
+}
+
 export async function updatePlayerDesiredStake(
   user: User,
   callsign: string,
@@ -285,12 +402,43 @@ export async function updatePlayerDesiredStake(
   return updated.desiredStake;
 }
 
+/** GDPR Right to Erasure: permanently deletes player presence, leaderboard record, and waiting rooms */
+export async function deleteMyOnlineData(uid: string): Promise<void> {
+  try {
+    // Delete any waiting rooms owned by this user
+    const q = query(collection(db, 'rooms'), where('hostUid', '==', uid), limit(15));
+    const snap = await getDocs(q);
+    for (const d of snap.docs) {
+      const r = d.data() as Partial<MatchRoom>;
+      if (r.status === 'waiting') {
+        try {
+          await deleteDoc(doc(db, 'rooms', d.id));
+        } catch {
+          // Ignore already removed room
+        }
+      }
+    }
+  } catch {
+    // Continue erasing profile even if room query fails
+  }
+  try {
+    await deleteDoc(doc(db, 'players', uid));
+  } catch {
+    // Ignore if doc does not exist
+  }
+  try {
+    await deleteDoc(doc(db, 'scores', uid));
+  } catch {
+    // Ignore if score doc does not exist
+  }
+}
+
 export function subscribeOnlinePlayers(
   onData: (players: PlayerProfile[]) => void,
   onError?: (err: unknown) => void
 ): () => void {
   const path = 'players';
-  const q = query(collection(db, path), where('isPublic', '==', true), limit(40));
+  const q = query(collection(db, path), where('isPublic', '==', true), limit(50));
   return onSnapshot(
     q,
     (snapshot) => {
@@ -300,7 +448,7 @@ export function subscribeOnlinePlayers(
           const raw = d.data() as Partial<PlayerProfile>;
           return {
             uid: raw.uid || d.id,
-            callsign: raw.callsign || 'PONG72',
+            callsign: raw.callsign || 'PLAYER72',
             isPublic: raw.isPublic ?? true,
             status: (raw.status === 'in_match' ? 'in_match' : 'lobby') as 'lobby' | 'in_match',
             roomId: raw.roomId || '',
@@ -309,6 +457,8 @@ export function subscribeOnlinePlayers(
             bestRally: raw.bestRally || 0,
             tokens: typeof raw.tokens === 'number' ? raw.tokens : DEFAULT_STARTING_TOKENS,
             desiredStake: typeof raw.desiredStake === 'number' ? raw.desiredStake : DEFAULT_DESIRED_STAKE,
+            desiredGame: sanitizeGameId(raw.desiredGame, DEFAULT_DESIRED_GAME),
+            gdprAccepted: Boolean(raw.gdprAccepted ?? true),
             lastSeenAt: raw.lastSeenAt ?? null,
             createdAt: raw.createdAt ?? null,
             updatedAt: raw.updatedAt ?? null,
@@ -332,22 +482,27 @@ export function subscribeOnlinePlayers(
   );
 }
 
-// --- Online 1v1 Pong Rooms (/rooms/{roomId}) ---
+// --- Online 1v1 Rooms (/rooms/{roomId}) ---
 
 export function subscribePublicRooms(
   onData: (rooms: MatchRoom[]) => void,
   onError?: (err: unknown) => void
 ): () => void {
   const path = 'rooms';
-  const q = query(collection(db, path), where('isPublic', '==', true), limit(30));
+  const q = query(collection(db, path), where('isPublic', '==', true), limit(40));
   return onSnapshot(
     q,
     (snapshot) => {
       const now = Date.now();
       const rooms: MatchRoom[] = snapshot.docs
         .map((d) => {
-          const raw = d.data() as MatchRoom;
-          return { ...raw, stake: typeof raw.stake === 'number' ? raw.stake : 0 };
+          const raw = d.data() as Partial<MatchRoom>;
+          return {
+            ...(raw as MatchRoom),
+            gameId: sanitizeGameId(raw.gameId, 'pong'),
+            targetUid: raw.targetUid || '',
+            stake: typeof raw.stake === 'number' ? raw.stake : 0,
+          };
         })
         .filter((r) => {
           if (r.status === 'finished') return false;
@@ -377,7 +532,17 @@ export function subscribeRoom(
   return onSnapshot(
     doc(db, 'rooms', roomId),
     (snap) => {
-      onData(snap.exists() ? (snap.data() as MatchRoom) : null);
+      if (!snap.exists()) {
+        onData(null);
+        return;
+      }
+      const raw = snap.data() as Partial<MatchRoom>;
+      onData({
+        ...(raw as MatchRoom),
+        gameId: sanitizeGameId(raw.gameId, 'pong'),
+        targetUid: raw.targetUid || '',
+        stake: typeof raw.stake === 'number' ? raw.stake : 0,
+      });
     },
     (error) => {
       if (onError) onError(error);
@@ -390,29 +555,54 @@ export function subscribeRoom(
   );
 }
 
+/** Anti-spam helper: closes any stale waiting rooms owned by this user before creating a new one */
+export async function closeOwnWaitingRooms(uid: string): Promise<void> {
+  try {
+    const q = query(collection(db, 'rooms'), where('hostUid', '==', uid), limit(10));
+    const snap = await getDocs(q);
+    for (const d of snap.docs) {
+      const r = d.data() as Partial<MatchRoom>;
+      if (r.status === 'waiting') {
+        await deleteDoc(doc(db, 'rooms', d.id));
+      }
+    }
+  } catch {
+    // Non-fatal cleanup
+  }
+}
+
 export async function createPongRoom(
   user: User,
   hostName: string,
   winScore: number,
   crazyMode: boolean,
-  stake = 0
+  stake = 0,
+  gameId: ArcadeGameId = 'pong',
+  targetUid = ''
 ): Promise<MatchRoom> {
+  // Anti-spam: ensure max 1 open waiting table per player
+  await closeOwnWaitingRooms(user.uid);
+
   const roomCode = generateRoomCode();
   const roomId = `pong_${roomCode}_${Date.now().toString(36)}`;
   const path = `rooms/${roomId}`;
   const safeHost = sanitizeCallsign(hostName || user.displayName, 'HOST72');
   const safeTarget = clampInt(winScore, 5, 15);
   const safeStake = clampInt(stake, 0, 1000000);
+  const safeGame = sanitizeGameId(gameId, 'pong');
+  const safeTargetUid = targetUid.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128);
 
   const payload = {
     roomId,
     roomCode,
     isPublic: true,
     status: 'waiting' as const,
+    gameId: safeGame,
     hostUid: user.uid,
     hostName: safeHost,
     guestUid: '',
     guestName: '',
+    targetUid: safeTargetUid,
     winScore: safeTarget,
     crazyMode: Boolean(crazyMode),
     stake: safeStake,
@@ -568,7 +758,7 @@ export async function cancelWaitingRoom(roomId: string): Promise<void> {
   }
 }
 
-// --- Global Pong Leaderboard (/scores/{uid}) ---
+// --- Global Arcade Leaderboard (/scores/{uid}) ---
 
 export async function submitPongScore(
   user: User,
@@ -582,7 +772,7 @@ export async function submitPongScore(
 ): Promise<void> {
   const path = `scores/${user.uid}`;
   const ref = doc(db, 'scores', user.uid);
-  const safeName = sanitizeCallsign(callsign || user.displayName, 'PONG72');
+  const safeName = sanitizeCallsign(callsign || user.displayName, 'PLAYER72');
   const safeDelta = clampInt(opts.ratingDelta, 0, 5000);
   const safeRally = clampInt(opts.rally, 0, 9999);
 
