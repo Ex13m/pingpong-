@@ -1,0 +1,81 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-arcade: 'Press Start 2P', monospace;
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-sans);
+    background-color: #12100e;
+    color: #f4efe6;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+}
+
+.font-arcade {
+  font-family: var(--font-arcade);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Authentic Atari 1988 subtle walnut woodgrain bezel */
+.atari-woodgrain {
+  background-color: #3a2315;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 198, 130, 0.03) 0px,
+      rgba(255, 198, 130, 0.03) 2px,
+      rgba(16, 8, 4, 0.12) 2px,
+      rgba(16, 8, 4, 0.12) 7px
+    ),
+    linear-gradient(180deg, #4b2d1b 0%, #2d1a0f 55%, #3d2415 100%);
+}
+
+/* Subtle CRT scanline overlay (optional toggle) */
+.crt-scanlines {
+  background: linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0) 50%,
+    rgba(0, 0, 0, 0.24) 50%,
+    rgba(0, 0, 0, 0.24) 100%
+  );
+  background-size: 100% 4px;
+}
+
+/* Subtle modern glass arena surface */
+.modern-arena-bg {
+  background:
+    radial-gradient(circle at 20% 10%, rgba(56, 189, 248, 0.09), transparent 42%),
+    radial-gradient(circle at 80% 90%, rgba(245, 158, 11, 0.08), transparent 45%),
+    #090d16;
+}
+
+@keyframes board-shake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(-4px, 2px, 0); }
+  40% { transform: translate3d(4px, -2px, 0); }
+  60% { transform: translate3d(-3px, 1px, 0); }
+  80% { transform: translate3d(2px, -1px, 0); }
+}
+
+.animate-board-shake {
+  animation: board-shake 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-board-shake {
+    animation: none;
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Polyglot Gemini Assistant",
+  "description": "A sophisticated multi-language assistant demonstrating seamless switching between English and Russian with AI-powered translation and conversation features.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": []
+}

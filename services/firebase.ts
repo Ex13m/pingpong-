@@ -1,0 +1,513 @@
+import { initializeApp } from 'firebase/app';
+import {
+  getAuth,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signOut,
+  User,
+} from 'firebase/auth';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocFromServer,
+  getDocs,
+  getFirestore,
+  limit,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+} from 'firebase/firestore';
+import firebaseConfig from '../firebase-applet-config.json';
+import { BallEffect, MatchRoom, PlayerProfile, ScoreRecord } from '../types';
+
+const app = initializeApp(firebaseConfig);
+export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+export const auth = getAuth(app);
+const googleProvider = new GoogleAuthProvider();
+
+export enum OperationType {
+  CREATE = 'create',
+  UPDATE = 'update',
+  DELETE = 'delete',
+  LIST = 'list',
+  GET = 'get',
+  WRITE = 'write',
+}
+
+export interface FirestoreErrorInfo {
+  error: string;
+  operationType: OperationType;
+  path: string | null;
+  authInfo: {
+    userId?: string | null;
+    email?: string | null;
+    emailVerified?: boolean | null;
+    isAnonymous?: boolean | null;
+    tenantId?: string | null;
+    providerInfo?: {
+      providerId?: string | null;
+      email?: string | null;
+    }[];
+  };
+}
+
+export function handleFirestoreError(
+  error: unknown,
+  operationType: OperationType,
+  path: string | null
+): never {
+  const errInfo: FirestoreErrorInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: auth.currentUser?.uid,
+      email: auth.currentUser?.email,
+      emailVerified: auth.currentUser?.emailVerified,
+      isAnonymous: auth.currentUser?.isAnonymous,
+      tenantId: auth.currentUser?.tenantId,
+      providerInfo:
+        auth.currentUser?.providerData?.map((provider) => ({
+          providerId: provider.providerId,
+          email: provider.email,
+        })) || [],
+    },
+    operationType,
+    path,
+  };
+  console.error('Firestore Error: ', JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
+}
+
+export async function testConnection(): Promise<void> {
+  try {
+    await getDocFromServer(doc(db, 'test', 'connection'));
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('the client is offline')) {
+      console.error('Please check your Firebase configuration.');
+    }
+  }
+}
+
+void testConnection();
+
+export function sanitizeCallsign(raw: string | null | undefined, fallback = 'PONG72'): string {
+  const cleaned = (raw || '').trim().replace(/\s+/g, ' ').slice(0, 24);
+  return cleaned.length >= 1 ? cleaned : fallback;
+}
+
+export function sanitizeRoomCode(raw: string): string {
+  return raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+}
+
+export function generateRoomCode(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 6; i++) {
+    code += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return code;
+}
+
+export async function signInWithGoogle(): Promise<User> {
+  const result = await signInWithPopup(auth, googleProvider);
+  return result.user;
+}
+
+export async function signOutUser(): Promise<void> {
+  await signOut(auth);
+}
+
+function clampInt(val: number, min: number, max: number): number {
+  if (!Number.isFinite(val)) return min;
+  return Math.max(min, Math.min(max, Math.round(val)));
+}
+
+// --- Player Presence & Profile (/players/{uid}) ---
+
+export async function upsertPlayerPresence(
+  user: User,
+  callsign: string,
+  status: 'lobby' | 'in_match',
+  roomId = '',
+  statsDelta?: { win?: boolean; loss?: boolean; rally?: number }
+): Promise<PlayerProfile> {
+  const path = `players/${user.uid}`;
+  const ref = doc(db, 'players', user.uid);
+  const safeName = sanitizeCallsign(callsign || user.displayName, 'PONG72');
+  const safeRoom = roomId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+
+  try {
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      const initial = {
+        uid: user.uid,
+        callsign: safeName,
+        isPublic: true,
+        status,
+        roomId: safeRoom,
+        wins: statsDelta?.win ? 1 : 0,
+        losses: statsDelta?.loss ? 1 : 0,
+        bestRally: clampInt(statsDelta?.rally || 0, 0, 9999),
+        lastSeenAt: serverTimestamp(),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      await setDoc(ref, initial);
+      return { ...initial, lastSeenAt: null, createdAt: null, updatedAt: null };
+    }
+
+    const prev = snap.data() as PlayerProfile;
+    const nextWins = clampInt((prev.wins || 0) + (statsDelta?.win ? 1 : 0), 0, 999999);
+    const nextLosses = clampInt((prev.losses || 0) + (statsDelta?.loss ? 1 : 0), 0, 999999);
+    const nextRally = clampInt(Math.max(prev.bestRally || 0, statsDelta?.rally || 0), 0, 9999);
+
+    await updateDoc(ref, {
+      callsign: safeName,
+      status,
+      roomId: safeRoom,
+      wins: nextWins,
+      losses: nextLosses,
+      bestRally: nextRally,
+      lastSeenAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    return {
+      ...prev,
+      callsign: safeName,
+      status,
+      roomId: safeRoom,
+      wins: nextWins,
+      losses: nextLosses,
+      bestRally: nextRally,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export function subscribeOnlinePlayers(
+  onData: (players: PlayerProfile[]) => void,
+  onError?: (err: unknown) => void
+): () => void {
+  const path = 'players';
+  const q = query(collection(db, path), where('isPublic', '==', true), limit(40));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const now = Date.now();
+      const players: PlayerProfile[] = snapshot.docs
+        .map((d) => d.data() as PlayerProfile)
+        .filter((p) => {
+          const ts = p.lastSeenAt?.toMillis?.() ?? now;
+          return now - ts < 5 * 60 * 1000;
+        })
+        .sort((a, b) => (b.lastSeenAt?.toMillis?.() ?? 0) - (a.lastSeenAt?.toMillis?.() ?? 0));
+      onData(players);
+    },
+    (error) => {
+      if (onError) onError(error);
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch {
+        // Logged via handleFirestoreError
+      }
+    }
+  );
+}
+
+// --- Online 1v1 Pong Rooms (/rooms/{roomId}) ---
+
+export function subscribePublicRooms(
+  onData: (rooms: MatchRoom[]) => void,
+  onError?: (err: unknown) => void
+): () => void {
+  const path = 'rooms';
+  const q = query(collection(db, path), where('isPublic', '==', true), limit(30));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const now = Date.now();
+      const rooms: MatchRoom[] = snapshot.docs
+        .map((d) => d.data() as MatchRoom)
+        .filter((r) => {
+          if (r.status === 'finished') return false;
+          const updatedMs = r.updatedAt?.toMillis?.() ?? now;
+          return now - updatedMs < 30 * 60 * 1000;
+        })
+        .sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0));
+      onData(rooms);
+    },
+    (error) => {
+      if (onError) onError(error);
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch {
+        // Logged via handleFirestoreError
+      }
+    }
+  );
+}
+
+export function subscribeRoom(
+  roomId: string,
+  onData: (room: MatchRoom | null) => void,
+  onError?: (err: unknown) => void
+): () => void {
+  const path = `rooms/${roomId}`;
+  return onSnapshot(
+    doc(db, 'rooms', roomId),
+    (snap) => {
+      onData(snap.exists() ? (snap.data() as MatchRoom) : null);
+    },
+    (error) => {
+      if (onError) onError(error);
+      try {
+        handleFirestoreError(error, OperationType.GET, path);
+      } catch {
+        // Logged via handleFirestoreError
+      }
+    }
+  );
+}
+
+export async function createPongRoom(
+  user: User,
+  hostName: string,
+  winScore: number,
+  crazyMode: boolean
+): Promise<MatchRoom> {
+  const roomCode = generateRoomCode();
+  const roomId = `pong_${roomCode}_${Date.now().toString(36)}`;
+  const path = `rooms/${roomId}`;
+  const safeHost = sanitizeCallsign(hostName || user.displayName, 'HOST72');
+  const safeTarget = clampInt(winScore, 5, 15);
+
+  const payload = {
+    roomId,
+    roomCode,
+    isPublic: true,
+    status: 'waiting' as const,
+    hostUid: user.uid,
+    hostName: safeHost,
+    guestUid: '',
+    guestName: '',
+    winScore: safeTarget,
+    crazyMode: Boolean(crazyMode),
+    winnerUid: '',
+    hostY: 500,
+    guestY: 500,
+    ballX: 500,
+    ballY: 500,
+    ballVx: 480,
+    ballVy: 180,
+    hostScore: 0,
+    guestScore: 0,
+    rally: 0,
+    ballEffect: 'normal' as BallEffect,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    await setDoc(doc(db, 'rooms', roomId), payload);
+    return { ...payload, createdAt: null, updatedAt: null };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function joinPongRoom(
+  roomId: string,
+  user: User,
+  guestName: string
+): Promise<void> {
+  const path = `rooms/${roomId}`;
+  const safeGuest = sanitizeCallsign(guestName || user.displayName, 'GUEST72');
+  try {
+    await updateDoc(doc(db, 'rooms', roomId), {
+      guestUid: user.uid,
+      guestName: safeGuest,
+      status: 'playing',
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function findWaitingRoomByCode(code: string): Promise<MatchRoom | null> {
+  const cleanCode = sanitizeRoomCode(code);
+  if (cleanCode.length < 4) return null;
+  const path = 'rooms';
+  try {
+    const q = query(collection(db, path), where('isPublic', '==', true), limit(30));
+    const snap = await getDocs(q);
+    for (const d of snap.docs) {
+      const room = d.data() as MatchRoom;
+      if (room.roomCode === cleanCode && room.status === 'waiting') {
+        return room;
+      }
+    }
+    return null;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function pushHostPongState(
+  roomId: string,
+  state: {
+    hostY: number;
+    ballX: number;
+    ballY: number;
+    ballVx: number;
+    ballVy: number;
+    hostScore: number;
+    guestScore: number;
+    rally: number;
+    ballEffect: BallEffect;
+    winnerUid?: string;
+  }
+): Promise<void> {
+  const path = `rooms/${roomId}`;
+  const baseFields = {
+    hostY: clampInt(state.hostY, 0, 1000),
+    ballX: clampInt(state.ballX, 0, 1000),
+    ballY: clampInt(state.ballY, 0, 1000),
+    ballVx: clampInt(state.ballVx, -3000, 3000),
+    ballVy: clampInt(state.ballVy, -3000, 3000),
+    hostScore: clampInt(state.hostScore, 0, 99),
+    guestScore: clampInt(state.guestScore, 0, 99),
+    rally: clampInt(state.rally, 0, 999),
+    ballEffect: state.ballEffect,
+    updatedAt: serverTimestamp(),
+  };
+
+  const payload = state.winnerUid
+    ? { ...baseFields, status: 'finished', winnerUid: state.winnerUid }
+    : baseFields;
+
+  try {
+    await updateDoc(doc(db, 'rooms', roomId), payload);
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    if (msg.includes('permission-denied') || msg.includes('PERMISSION_DENIED')) {
+      return;
+    }
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function pushGuestPaddleY(roomId: string, guestY: number): Promise<void> {
+  const path = `rooms/${roomId}`;
+  try {
+    await updateDoc(doc(db, 'rooms', roomId), {
+      guestY: clampInt(guestY, 0, 1000),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    if (msg.includes('permission-denied') || msg.includes('PERMISSION_DENIED')) {
+      return;
+    }
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function forfeitGuestPongRoom(
+  roomId: string,
+  hostUid: string,
+  guestY: number
+): Promise<void> {
+  const path = `rooms/${roomId}`;
+  try {
+    await updateDoc(doc(db, 'rooms', roomId), {
+      guestY: clampInt(guestY, 0, 1000),
+      status: 'finished',
+      winnerUid: hostUid,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    if (msg.includes('permission-denied') || msg.includes('PERMISSION_DENIED')) {
+      return;
+    }
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function cancelWaitingRoom(roomId: string): Promise<void> {
+  const path = `rooms/${roomId}`;
+  try {
+    await deleteDoc(doc(db, 'rooms', roomId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+// --- Global Pong Leaderboard (/scores/{uid}) ---
+
+export async function submitPongScore(
+  user: User,
+  callsign: string,
+  opts: {
+    ratingDelta: number;
+    won: boolean;
+    beatIgor: boolean;
+    rally: number;
+  }
+): Promise<void> {
+  const path = `scores/${user.uid}`;
+  const ref = doc(db, 'scores', user.uid);
+  const safeName = sanitizeCallsign(callsign || user.displayName, 'PONG72');
+  const safeDelta = clampInt(opts.ratingDelta, 0, 5000);
+  const safeRally = clampInt(opts.rally, 0, 9999);
+
+  try {
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      await setDoc(ref, {
+        uid: user.uid,
+        callsign: safeName,
+        isPublic: true,
+        rating: safeDelta,
+        wins: opts.won ? 1 : 0,
+        igorWins: opts.beatIgor ? 1 : 0,
+        bestRally: safeRally,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      return;
+    }
+
+    const prev = snap.data() as ScoreRecord;
+    await updateDoc(ref, {
+      callsign: safeName,
+      rating: clampInt((prev.rating || 0) + safeDelta, 0, 9999999),
+      wins: clampInt((prev.wins || 0) + (opts.won ? 1 : 0), 0, 999999),
+      igorWins: clampInt((prev.igorWins || 0) + (opts.beatIgor ? 1 : 0), 0, 999999),
+      bestRally: clampInt(Math.max(prev.bestRally || 0, safeRally), 0, 9999),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function fetchLeaderboard(): Promise<ScoreRecord[]> {
+  const path = 'scores';
+  try {
+    const q = query(collection(db, path), where('isPublic', '==', true), limit(50));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => d.data() as ScoreRecord)
+      .sort((a, b) => b.rating - a.rating || b.wins - a.wins);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}

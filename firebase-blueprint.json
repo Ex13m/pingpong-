@@ -1,0 +1,302 @@
+{
+  "entities": {
+    "Player": {
+      "title": "Player",
+      "description": "Public arcade Pong player profile and online lobby presence without PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the player."
+        },
+        "callsign": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "description": "Public arcade nickname."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Visibility flag for online lobby presence."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["lobby", "in_match"],
+          "description": "Current online status in the arcade."
+        },
+        "roomId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]*$",
+          "description": "Active Pong room ID if in match or waiting."
+        },
+        "wins": {
+          "type": "integer",
+          "description": "Total online Pong victories."
+        },
+        "losses": {
+          "type": "integer",
+          "description": "Total online Pong defeats."
+        },
+        "bestRally": {
+          "type": "integer",
+          "description": "Longest consecutive paddle rally achieved."
+        },
+        "lastSeenAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest heartbeat."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest profile update."
+        }
+      },
+      "required": [
+        "uid",
+        "callsign",
+        "isPublic",
+        "status",
+        "roomId",
+        "wins",
+        "losses",
+        "bestRally",
+        "lastSeenAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Room": {
+      "title": "Room",
+      "description": "Real-time 1v1 online Atari Pong match room.",
+      "type": "object",
+      "properties": {
+        "roomId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique room identifier."
+        },
+        "roomCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 8,
+          "pattern": "^[A-Z0-9]+$",
+          "description": "Short uppercase invite code."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Whether the room is listed in the public lobby."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["waiting", "playing", "finished"],
+          "description": "Lifecycle status of the Pong duel."
+        },
+        "hostUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the left-paddle host player."
+        },
+        "hostName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "description": "Callsign of the host."
+        },
+        "guestUid": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$",
+          "description": "UID of the right-paddle guest player."
+        },
+        "guestName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 24,
+          "description": "Callsign of the guest."
+        },
+        "winScore": {
+          "type": "integer",
+          "description": "Target score required to win (5-15)."
+        },
+        "crazyMode": {
+          "type": "boolean",
+          "description": "Whether crazy tricks and curved power shots are enabled."
+        },
+        "winnerUid": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$",
+          "description": "UID of the match winner once finished."
+        },
+        "hostY": {
+          "type": "integer",
+          "description": "Normalized left paddle vertical center (0-1000)."
+        },
+        "guestY": {
+          "type": "integer",
+          "description": "Normalized right paddle vertical center (0-1000)."
+        },
+        "ballX": {
+          "type": "integer",
+          "description": "Normalized ball X coordinate (0-1000)."
+        },
+        "ballY": {
+          "type": "integer",
+          "description": "Normalized ball Y coordinate (0-1000)."
+        },
+        "ballVx": {
+          "type": "integer",
+          "description": "Normalized horizontal ball velocity (-3000..3000)."
+        },
+        "ballVy": {
+          "type": "integer",
+          "description": "Normalized vertical ball velocity (-3000..3000)."
+        },
+        "hostScore": {
+          "type": "integer",
+          "description": "Goals scored by host."
+        },
+        "guestScore": {
+          "type": "integer",
+          "description": "Goals scored by guest."
+        },
+        "rally": {
+          "type": "integer",
+          "description": "Current rally bounce count."
+        },
+        "ballEffect": {
+          "type": "string",
+          "enum": ["normal", "fire", "curve"],
+          "description": "Active special shot visual/physics effect."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of room creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest room sync."
+        }
+      },
+      "required": [
+        "roomId",
+        "roomCode",
+        "isPublic",
+        "status",
+        "hostUid",
+        "hostName",
+        "guestUid",
+        "guestName",
+        "winScore",
+        "crazyMode",
+        "winnerUid",
+        "hostY",
+        "guestY",
+        "ballX",
+        "ballY",
+        "ballVx",
+        "ballVy",
+        "hostScore",
+        "guestScore",
+        "rally",
+        "ballEffect",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ScoreEntry": {
+      "title": "ScoreEntry",
+      "description": "Global Pong arcade leaderboard record keyed by player UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the player."
+        },
+        "callsign": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "description": "Public arcade callsign."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Public leaderboard visibility flag."
+        },
+        "rating": {
+          "type": "integer",
+          "description": "Arcade ranking points."
+        },
+        "wins": {
+          "type": "integer",
+          "description": "Total victories across PvP and CPU."
+        },
+        "igorWins": {
+          "type": "integer",
+          "description": "Victories against Boss II-Gor."
+        },
+        "bestRally": {
+          "type": "integer",
+          "description": "Longest rally bounce streak."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of record creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        }
+      },
+      "required": [
+        "uid",
+        "callsign",
+        "isPublic",
+        "rating",
+        "wins",
+        "igorWins",
+        "bestRally",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/players/{uid}": {
+      "schema": { "$ref": "#/entities/Player" },
+      "description": "Public online Pong player presence and statistics (zero PII)."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/Room" },
+      "description": "Live 1v1 online Atari Pong rooms."
+    },
+    "/scores/{uid}": {
+      "schema": { "$ref": "#/entities/ScoreEntry" },
+      "description": "Global Pong arcade leaderboard entries, one per player."
+    }
+  }
+}

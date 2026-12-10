@@ -1,0 +1,320 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Deny all access by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidOptionalId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]*$');
+    }
+
+    function isValidCallsign(name) {
+      return name is string && name.size() >= 1 && name.size() <= 24;
+    }
+
+    function isValidOptionalCallsign(name) {
+      return name is string && name.size() <= 24;
+    }
+
+    function isValidRoomCode(code) {
+      return code is string && code.size() >= 4 && code.size() <= 8 && code.matches('^[A-Z0-9]+$');
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidPlayer(data) {
+      return data.keys().hasAll([
+        'uid', 'callsign', 'isPublic', 'status', 'roomId',
+        'wins', 'losses', 'bestRally', 'lastSeenAt', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'callsign', 'isPublic', 'status', 'roomId',
+        'wins', 'losses', 'bestRally', 'lastSeenAt', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.uid) &&
+      data.uid == request.auth.uid &&
+      isValidCallsign(data.callsign) &&
+      data.isPublic is bool &&
+      data.isPublic == true &&
+      data.status is string &&
+      data.status in ['lobby', 'in_match'] &&
+      data.roomId is string &&
+      data.roomId.size() <= 64 &&
+      data.roomId.matches('^[a-zA-Z0-9_\\-]*$') &&
+      data.wins is int && data.wins >= 0 && data.wins <= 999999 &&
+      data.losses is int && data.losses >= 0 && data.losses <= 999999 &&
+      data.bestRally is int && data.bestRally >= 0 && data.bestRally <= 9999 &&
+      data.lastSeenAt is timestamp &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidRoom(data) {
+      return data.keys().hasAll([
+        'roomId', 'roomCode', 'isPublic', 'status',
+        'hostUid', 'hostName', 'guestUid', 'guestName',
+        'winScore', 'crazyMode', 'winnerUid',
+        'hostY', 'guestY',
+        'ballX', 'ballY', 'ballVx', 'ballVy',
+        'hostScore', 'guestScore', 'rally', 'ballEffect',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'roomId', 'roomCode', 'isPublic', 'status',
+        'hostUid', 'hostName', 'guestUid', 'guestName',
+        'winScore', 'crazyMode', 'winnerUid',
+        'hostY', 'guestY',
+        'ballX', 'ballY', 'ballVx', 'ballVy',
+        'hostScore', 'guestScore', 'rally', 'ballEffect',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.roomId) &&
+      data.roomId.size() <= 64 &&
+      isValidRoomCode(data.roomCode) &&
+      data.isPublic is bool &&
+      data.status is string &&
+      data.status in ['waiting', 'playing', 'finished'] &&
+      isValidId(data.hostUid) &&
+      isValidCallsign(data.hostName) &&
+      isValidOptionalId(data.guestUid) &&
+      isValidOptionalCallsign(data.guestName) &&
+      data.winScore is int && data.winScore >= 5 && data.winScore <= 15 &&
+      data.crazyMode is bool &&
+      isValidOptionalId(data.winnerUid) &&
+      data.hostY is int && data.hostY >= 0 && data.hostY <= 1000 &&
+      data.guestY is int && data.guestY >= 0 && data.guestY <= 1000 &&
+      data.ballX is int && data.ballX >= 0 && data.ballX <= 1000 &&
+      data.ballY is int && data.ballY >= 0 && data.ballY <= 1000 &&
+      data.ballVx is int && data.ballVx >= -3000 && data.ballVx <= 3000 &&
+      data.ballVy is int && data.ballVy >= -3000 && data.ballVy <= 3000 &&
+      data.hostScore is int && data.hostScore >= 0 && data.hostScore <= 99 &&
+      data.guestScore is int && data.guestScore >= 0 && data.guestScore <= 99 &&
+      data.rally is int && data.rally >= 0 && data.rally <= 999 &&
+      data.ballEffect is string && data.ballEffect in ['normal', 'fire', 'curve'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidScore(data) {
+      return data.keys().hasAll([
+        'uid', 'callsign', 'isPublic', 'rating', 'wins',
+        'igorWins', 'bestRally', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'callsign', 'isPublic', 'rating', 'wins',
+        'igorWins', 'bestRally', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.uid) &&
+      data.uid == request.auth.uid &&
+      isValidCallsign(data.callsign) &&
+      data.isPublic is bool &&
+      data.isPublic == true &&
+      data.rating is int && data.rating >= 0 && data.rating <= 9999999 &&
+      data.wins is int && data.wins >= 0 && data.wins <= 999999 &&
+      data.igorWins is int && data.igorWins >= 0 && data.igorWins <= 999999 &&
+      data.bestRally is int && data.bestRally >= 0 && data.bestRally <= 9999 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // --- Collection: /players/{uid} ---
+    match /players/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (
+        uid == request.auth.uid || existing().isPublic == true
+      );
+
+      allow list: if isSignedIn() && existing().isPublic == true;
+
+      allow create: if isVerified() &&
+        isValidId(uid) &&
+        uid == request.auth.uid &&
+        isValidPlayer(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().lastSeenAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(uid) &&
+        uid == request.auth.uid &&
+        isValidPlayer(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().lastSeenAt == request.time &&
+        incoming().wins >= existing().wins &&
+        incoming().losses >= existing().losses &&
+        incoming().bestRally >= existing().bestRally &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'callsign', 'status', 'roomId', 'wins', 'losses', 'bestRally', 'lastSeenAt', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerified() && isValidId(uid) && uid == request.auth.uid;
+    }
+
+    // --- Collection: /rooms/{roomId} ---
+    match /rooms/{roomId} {
+      allow get: if isSignedIn() && isValidId(roomId) && (
+        existing().isPublic == true ||
+        existing().hostUid == request.auth.uid ||
+        existing().guestUid == request.auth.uid
+      );
+
+      allow list: if isSignedIn() && (
+        existing().isPublic == true ||
+        existing().hostUid == request.auth.uid ||
+        existing().guestUid == request.auth.uid
+      );
+
+      allow create: if isVerified() &&
+        isValidId(roomId) &&
+        isValidRoom(incoming()) &&
+        incoming().roomId == roomId &&
+        incoming().hostUid == request.auth.uid &&
+        incoming().status == 'waiting' &&
+        incoming().guestUid == '' &&
+        incoming().guestName == '' &&
+        incoming().winnerUid == '' &&
+        incoming().hostScore == 0 &&
+        incoming().guestScore == 0 &&
+        incoming().rally == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(roomId) &&
+        isValidRoom(incoming()) &&
+        existing().status != 'finished' &&
+        incoming().roomId == existing().roomId &&
+        incoming().roomCode == existing().roomCode &&
+        incoming().hostUid == existing().hostUid &&
+        incoming().hostName == existing().hostName &&
+        incoming().winScore == existing().winScore &&
+        incoming().crazyMode == existing().crazyMode &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Action 1: Guest joins a waiting Pong room
+          (
+            existing().status == 'waiting' &&
+            existing().guestUid == '' &&
+            request.auth.uid != existing().hostUid &&
+            incoming().guestUid == request.auth.uid &&
+            incoming().guestName.size() >= 1 &&
+            incoming().status == 'playing' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'guestUid', 'guestName', 'status', 'updatedAt'
+            ])
+          ) ||
+          // Action 2: Host syncs left paddle + authoritative ball/score while playing
+          (
+            existing().status == 'playing' &&
+            existing().hostUid == request.auth.uid &&
+            incoming().status == 'playing' &&
+            incoming().hostScore >= existing().hostScore &&
+            incoming().guestScore >= existing().guestScore &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'hostY', 'ballX', 'ballY', 'ballVx', 'ballVy',
+              'hostScore', 'guestScore', 'rally', 'ballEffect', 'updatedAt'
+            ])
+          ) ||
+          // Action 3: Host concludes match (goal win or host forfeit)
+          (
+            existing().status == 'playing' &&
+            existing().hostUid == request.auth.uid &&
+            incoming().status == 'finished' &&
+            incoming().winnerUid in [existing().hostUid, existing().guestUid] &&
+            incoming().hostScore >= existing().hostScore &&
+            incoming().guestScore >= existing().guestScore &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'hostY', 'ballX', 'ballY', 'ballVx', 'ballVy',
+              'hostScore', 'guestScore', 'rally', 'ballEffect',
+              'status', 'winnerUid', 'updatedAt'
+            ])
+          ) ||
+          // Action 4: Guest syncs right paddle position while playing
+          (
+            existing().status == 'playing' &&
+            existing().guestUid == request.auth.uid &&
+            incoming().status == 'playing' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'guestY', 'updatedAt'
+            ])
+          ) ||
+          // Action 5: Guest forfeits match -> Host wins
+          (
+            existing().status == 'playing' &&
+            existing().guestUid == request.auth.uid &&
+            incoming().status == 'finished' &&
+            incoming().winnerUid == existing().hostUid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'guestY', 'status', 'winnerUid', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerified() &&
+        isValidId(roomId) &&
+        existing().hostUid == request.auth.uid &&
+        existing().status == 'waiting';
+    }
+
+    // --- Collection: /scores/{uid} ---
+    match /scores/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && existing().isPublic == true;
+
+      allow list: if isSignedIn() && existing().isPublic == true;
+
+      allow create: if isVerified() &&
+        isValidId(uid) &&
+        uid == request.auth.uid &&
+        isValidScore(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(uid) &&
+        uid == request.auth.uid &&
+        isValidScore(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().rating >= existing().rating &&
+        incoming().wins >= existing().wins &&
+        incoming().igorWins >= existing().igorWins &&
+        incoming().bestRally >= existing().bestRally &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'callsign', 'rating', 'wins', 'igorWins', 'bestRally', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerified() && isValidId(uid) && uid == request.auth.uid;
+    }
+  }
+}
