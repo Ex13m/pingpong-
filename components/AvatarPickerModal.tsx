@@ -14,6 +14,8 @@ interface AvatarPickerModalProps {
   playerName: string;
   currentAvatar: string;
   googlePhotoUrl?: string | null;
+  isSignedIn?: boolean;
+  onRequestSignIn?: () => Promise<void> | void;
   onSaveAvatar: (nextAvatar: string) => Promise<void> | void;
   onClose: () => void;
 }
@@ -24,26 +26,41 @@ export const AvatarPickerModal: React.FC<AvatarPickerModalProps> = ({
   playerName,
   currentAvatar,
   googlePhotoUrl,
+  isSignedIn = false,
+  onRequestSignIn,
   onSaveAvatar,
   onClose,
 }) => {
   const isAtari = theme === 'atari';
   const [draft, setDraft] = useState<string>(currentAvatar);
+  const [googleReloadKey, setGoogleReloadKey] = useState(0);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const wasOpenRef = useRef(false);
 
+  // Only initialize draft on open transition so background profile snapshots never overwrite the user's pick
   React.useEffect(() => {
-    if (open) {
+    if (open && !wasOpenRef.current) {
       setDraft(currentAvatar);
       setErrorMsg(null);
+      setGoogleReloadKey((k) => k + 1);
     }
+    wasOpenRef.current = open;
   }, [open, currentAvatar]);
 
   if (!open) return null;
 
   const safeGooglePhoto = sanitizeAvatarValue(googlePhotoUrl || '');
+  const isGoogleSelected = Boolean(safeGooglePhoto && draft === safeGooglePhoto);
+
+  const selectGooglePhoto = () => {
+    if (!safeGooglePhoto) return;
+    setErrorMsg(null);
+    setDraft(safeGooglePhoto);
+    setGoogleReloadKey((k) => k + 1);
+  };
 
   const handleFileSelected = async (file: File | undefined) => {
     if (!file) return;
@@ -119,6 +136,7 @@ export const AvatarPickerModal: React.FC<AvatarPickerModalProps> = ({
             name={playerName}
             size="xl"
             ringColor={isAtari ? '#f59e0b' : '#22d3ee'}
+            reloadKey={googleReloadKey}
           />
           <div className="flex-1 min-w-0 text-center sm:text-left space-y-2">
             <div className="text-sm font-bold text-white truncate">{playerName}</div>
@@ -131,6 +149,7 @@ export const AvatarPickerModal: React.FC<AvatarPickerModalProps> = ({
                 name={playerName}
                 size="sm"
                 ringColor={isAtari ? '#f59e0b' : '#22d3ee'}
+                reloadKey={googleReloadKey}
               />
               <span className="font-sans font-bold text-amber-300 truncate max-w-[120px]">
                 {playerName}
@@ -164,19 +183,33 @@ export const AvatarPickerModal: React.FC<AvatarPickerModalProps> = ({
             {uploading ? 'Сжимаем фото...' : 'Загрузить своё фото'}
           </button>
 
-          {safeGooglePhoto && (
+          {safeGooglePhoto ? (
             <button
               type="button"
-              onClick={() => {
-                setErrorMsg(null);
-                setDraft(safeGooglePhoto);
-              }}
-              className="min-h-[42px] px-3.5 py-2 rounded-xl border border-white/20 bg-white/5 hover:bg-white/10 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              onClick={selectGooglePhoto}
+              className={`min-h-[42px] px-3.5 py-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                isGoogleSelected
+                  ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200'
+                  : 'border-white/20 bg-white/5 hover:bg-white/10 text-slate-100'
+              }`}
             >
-              <UserCircle2 className="w-4 h-4 text-emerald-400" />
+              {isGoogleSelected ? (
+                <Check className="w-4 h-4 text-emerald-400" />
+              ) : (
+                <UserCircle2 className="w-4 h-4 text-emerald-400" />
+              )}
               Фото из Google
             </button>
-          )}
+          ) : !isSignedIn && onRequestSignIn ? (
+            <button
+              type="button"
+              onClick={() => void onRequestSignIn()}
+              className="min-h-[42px] px-3.5 py-2 rounded-xl border border-white/20 bg-white/5 hover:bg-white/10 text-xs font-semibold flex items-center gap-1.5 text-slate-200 cursor-pointer"
+            >
+              <UserCircle2 className="w-4 h-4 text-emerald-400" />
+              Войти для фото Google
+            </button>
+          ) : null}
 
           {draft && (
             <button
@@ -199,13 +232,35 @@ export const AvatarPickerModal: React.FC<AvatarPickerModalProps> = ({
           </div>
         )}
 
-        {/* 12 Curated Arcade Preset Avatars */}
+        {/* Google Account Avatar + 12 Curated Arcade Preset Avatars */}
         <div className="space-y-2.5">
           <div className="text-xs font-semibold text-[#c7bbb0] flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5 text-amber-400" />
             Или выберите готовый аркадный аватар:
           </div>
           <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+            {safeGooglePhoto && (
+              <button
+                type="button"
+                onClick={selectGooglePhoto}
+                className={`p-2 rounded-xl border flex flex-col items-center gap-1.5 transition-all cursor-pointer ${
+                  isGoogleSelected
+                    ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                    : 'bg-white/[0.03] border-white/10 text-slate-300 hover:border-emerald-400/50'
+                }`}
+              >
+                <PlayerAvatar
+                  avatar={safeGooglePhoto}
+                  name={playerName}
+                  size="md"
+                  ringColor={isGoogleSelected ? '#34d399' : 'rgba(52,211,153,0.45)'}
+                  reloadKey={googleReloadKey}
+                />
+                <span className="text-[11px] font-medium truncate w-full text-center">
+                  Аватар Google
+                </span>
+              </button>
+            )}
             {AVATAR_PRESETS.map((preset) => {
               const selected = draft === preset.value;
               return (

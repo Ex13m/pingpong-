@@ -364,6 +364,7 @@ export interface PlayerAvatarProps {
   onClick?: () => void;
   title?: string;
   isBoss?: boolean;
+  reloadKey?: number;
 }
 
 export const PlayerAvatar: React.FC<PlayerAvatarProps> = ({
@@ -375,18 +376,20 @@ export const PlayerAvatar: React.FC<PlayerAvatarProps> = ({
   onClick,
   title,
   isBoss = false,
+  reloadKey = 0,
 }) => {
-  const [imgFailed, setImgFailed] = useState(false);
+  // 0 = primary load (no-referrer), 1 = retry once without referrerPolicy, 2 = initials fallback
+  const [imgStage, setImgStage] = useState<0 | 1 | 2>(0);
   const safeAvatar = sanitizeAvatarValue(avatar);
   const preset = safeAvatar ? PRESET_MAP.get(safeAvatar) : undefined;
   const isImageSrc = Boolean(
     safeAvatar && !preset && (safeAvatar.startsWith('https://') || safeAvatar.startsWith('data:image/'))
   );
 
-  // Reset error state whenever avatar changes
+  // Reset image load stage whenever avatar value or explicit reloadKey changes
   React.useEffect(() => {
-    setImgFailed(false);
-  }, [safeAvatar]);
+    setImgStage(0);
+  }, [safeAvatar, reloadKey]);
 
   const fallbackColor = isBoss ? '#f43f5e' : hashColor(name);
 
@@ -400,12 +403,18 @@ export const PlayerAvatar: React.FC<PlayerAvatarProps> = ({
     </svg>
   ) : preset ? (
     preset.renderSvg()
-  ) : isImageSrc && !imgFailed ? (
+  ) : isImageSrc && imgStage < 2 ? (
     <img
+      key={`${safeAvatar}-${reloadKey}-${imgStage}`}
       src={safeAvatar}
       alt={`Аватар ${name}`}
-      referrerPolicy="no-referrer"
-      onError={() => setImgFailed(true)}
+      referrerPolicy={imgStage === 0 ? 'no-referrer' : undefined}
+      onError={() => {
+        setImgStage((prev) => {
+          if (prev === 0 && safeAvatar.startsWith('https://')) return 1;
+          return 2;
+        });
+      }}
       className="w-full h-full object-cover object-center block"
     />
   ) : (

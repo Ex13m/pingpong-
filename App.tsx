@@ -123,6 +123,7 @@ const LOCAL_LEDGER_KEY = 'atari_arcade_token_ledger_v1';
 const LOCAL_IGOR_OWNED_FX_KEY = 'atari_arcade_igor_owned_fx_v1';
 const LOCAL_IGOR_ACTIVE_FX_KEY = 'atari_arcade_igor_active_fx_v1';
 const LOCAL_AVATAR_KEY = 'atari_arcade_player_avatar_v1';
+const LOCAL_GOOGLE_PHOTO_KEY = 'atari_arcade_google_photo_v1';
 const FREE_GAMES_LIMIT = 20;
 const MARQUEE_IMAGE_PATH = marqueeImageUrl;
 
@@ -473,6 +474,34 @@ const App: React.FC = () => {
 
   const isAdmin = isAdminUser(user);
 
+  const resolvedGooglePhotoUrl = useMemo(() => {
+    if (!user) return '';
+    const candidates = [
+      user.photoURL,
+      ...(user.providerData || []).map((p) => p?.photoURL),
+    ];
+    for (const candidate of candidates) {
+      const clean = sanitizeAvatarValue(candidate || '');
+      if (clean) return clean;
+    }
+    try {
+      const cached = localStorage.getItem(`${LOCAL_GOOGLE_PHOTO_KEY}_${user.uid}`);
+      if (cached) return sanitizeAvatarValue(cached);
+    } catch {
+      // Ignore storage error
+    }
+    return '';
+  }, [user]);
+
+  useEffect(() => {
+    if (!user?.uid || !resolvedGooglePhotoUrl) return;
+    try {
+      localStorage.setItem(`${LOCAL_GOOGLE_PHOTO_KEY}_${user.uid}`, resolvedGooglePhotoUrl);
+    } catch {
+      // Ignore storage error
+    }
+  }, [user?.uid, resolvedGooglePhotoUrl]);
+
   // Record 1 site visit per browser session (write-only in Firestore; readable only by admin)
   useEffect(() => {
     if (!authReady) return;
@@ -534,17 +563,25 @@ const App: React.FC = () => {
           setCallsign((prev) => (prev === 'PONG72' ? profile.callsign : prev));
         }
         if (profile.avatar) {
-          setPlayerAvatar((prev) => {
-            if (!prev || prev === 'preset:tron_rider') {
-              try {
-                localStorage.setItem(LOCAL_AVATAR_KEY, profile.avatar);
-              } catch {
-                // Ignore storage error
+          let hasExplicitLocalChoice = false;
+          try {
+            hasExplicitLocalChoice = localStorage.getItem(LOCAL_AVATAR_KEY) !== null;
+          } catch {
+            hasExplicitLocalChoice = false;
+          }
+          if (!hasExplicitLocalChoice) {
+            setPlayerAvatar((prev) => {
+              if (!prev || prev === 'preset:tron_rider') {
+                try {
+                  localStorage.setItem(LOCAL_AVATAR_KEY, profile.avatar);
+                } catch {
+                  // Ignore storage error
+                }
+                return profile.avatar;
               }
-              return profile.avatar;
-            }
-            return prev;
-          });
+              return prev;
+            });
+          }
         }
       }
     });
@@ -1063,6 +1100,7 @@ const App: React.FC = () => {
   const handleSaveAvatar = useCallback(
     async (nextAvatar: string) => {
       const clean = sanitizeAvatarValue(nextAvatar);
+      playerAvatarRef.current = clean;
       setPlayerAvatar(clean);
       try {
         localStorage.setItem(LOCAL_AVATAR_KEY, clean);
@@ -2296,7 +2334,9 @@ const App: React.FC = () => {
         theme={theme}
         playerName={user ? callsign : 'Игрок 1'}
         currentAvatar={playerAvatar}
-        googlePhotoUrl={user?.photoURL}
+        googlePhotoUrl={resolvedGooglePhotoUrl}
+        isSignedIn={Boolean(user)}
+        onRequestSignIn={handleSignIn}
         onSaveAvatar={handleSaveAvatar}
         onClose={() => setAvatarPickerOpen(false)}
       />
