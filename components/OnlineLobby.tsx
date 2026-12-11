@@ -34,9 +34,17 @@ export const GAME_LABELS: Record<ArcadeGameId, string> = {
   squash3d: 'Гипер-Сквош 3D',
   tron: 'Трон-Байки',
   pinball: 'Глитч-Пинбол',
-  tempest: 'Туннель-Темпест 3D',
   orbit: 'Грави-Рогатка',
   qix: 'Свет-Крой 81',
+  airhockey: 'Кибер-Аэрохоккей',
+  laserduel: 'Лазер-Рикошет 84',
+  tetrisduel: 'Тетрис-Дуэль 84',
+  mechasumo: 'Меха-Сумо',
+  cybervolley: 'Кибер-Волейбол',
+  glitchrally: 'Глитч-Ралли',
+  magnetsoccer: 'Магнит-Футбол',
+  cybertowers: 'Кибер-Башни',
+  circuitduel: 'Гонка Хакер-Сетка',
   pong: 'Пинг-Понг 72',
   tanks: 'Танчики',
   bomberman: 'Бомбермен',
@@ -52,9 +60,17 @@ const GAME_OPTIONS: ArcadeGameId[] = [
   'squash3d',
   'tron',
   'pinball',
-  'tempest',
   'orbit',
   'qix',
+  'airhockey',
+  'laserduel',
+  'tetrisduel',
+  'mechasumo',
+  'cybervolley',
+  'glitchrally',
+  'magnetsoccer',
+  'cybertowers',
+  'circuitduel',
   'tanks',
   'bomberman',
   'pacman',
@@ -86,6 +102,7 @@ interface OnlineLobbyProps {
   myDesiredGame: ArcadeGameId;
   onUpdateMyLobbyPrefs: (stake: number, gameId: ArcadeGameId) => Promise<void>;
   onOpenTokenShop: () => void;
+  onClaimFreeTokens?: () => void;
   onStartLossSim: (stake?: number) => void;
   onlinePlayers: PlayerProfile[];
   publicRooms: MatchRoom[];
@@ -128,6 +145,7 @@ export const OnlineLobby: React.FC<OnlineLobbyProps> = ({
   myDesiredGame,
   onUpdateMyLobbyPrefs,
   onOpenTokenShop,
+  onClaimFreeTokens,
   onStartLossSim,
   onlinePlayers,
   publicRooms,
@@ -835,6 +853,16 @@ export const OnlineLobby: React.FC<OnlineLobbyProps> = ({
             <Camera className="w-4 h-4 text-amber-300" />
             Аватарка
           </button>
+          {myTokens < 500 && onClaimFreeTokens && (
+            <button
+              type="button"
+              onClick={onClaimFreeTokens}
+              className="min-h-[42px] px-3.5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            >
+              <Coins className="w-4 h-4" />
+              +1 000 🪙 бесплатно
+            </button>
+          )}
           <button
             type="button"
             onClick={onOpenTokenShop}
@@ -1122,18 +1150,56 @@ export const OnlineLobby: React.FC<OnlineLobbyProps> = ({
             })}
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 text-xs">
-            <select
-              value={winScore}
-              onChange={(e) => setWinScore(Number(e.target.value))}
-              className="px-2.5 py-1 rounded-md border border-white/15 bg-black/35 text-slate-200 font-mono-tabular"
-            >
-              {[5, 7, 11].map((pts) => (
-                <option key={pts} value={pts}>
-                  До {pts} очков
-                </option>
+          <div className="flex flex-wrap items-center gap-2.5 text-xs">
+            <span className="text-slate-400 font-medium">До побед:</span>
+            <div className="inline-flex flex-wrap items-center gap-1">
+              {[3, 5, 7, 11, 21].map((pts) => (
+                <button
+                  key={pts}
+                  type="button"
+                  onClick={() => setWinScore(pts)}
+                  className={`px-2 py-1 rounded-md border font-mono-tabular font-semibold transition-colors cursor-pointer ${
+                    winScore === pts
+                      ? 'bg-amber-500 border-amber-400 text-[#14100b]'
+                      : 'border-white/15 bg-black/35 text-slate-300 hover:border-amber-400'
+                  }`}
+                >
+                  {pts}
+                </button>
               ))}
-            </select>
+              <div className="inline-flex items-center rounded-md border border-white/15 bg-black/40 overflow-hidden ml-1">
+                <button
+                  type="button"
+                  aria-label="Уменьшить количество побед"
+                  onClick={() => setWinScore((v) => Math.max(1, v - 1))}
+                  className="px-2 py-1 text-slate-300 hover:bg-white/10 font-bold cursor-pointer"
+                >
+                  −
+                </button>
+                <input
+                  type="number"
+                  min={1}
+                  max={99}
+                  value={winScore}
+                  aria-label="Любое количество побед от 1 до 99"
+                  onChange={(e) => {
+                    const parsed = parseInt(e.target.value, 10);
+                    if (!Number.isNaN(parsed)) {
+                      setWinScore(Math.max(1, Math.min(99, parsed)));
+                    }
+                  }}
+                  className="w-11 py-1 bg-transparent text-center font-mono-tabular font-bold text-amber-300 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                />
+                <button
+                  type="button"
+                  aria-label="Увеличить количество побед"
+                  onClick={() => setWinScore((v) => Math.min(99, v + 1))}
+                  className="px-2 py-1 text-slate-300 hover:bg-white/10 font-bold cursor-pointer"
+                >
+                  +
+                </button>
+              </div>
+            </div>
             <label className="inline-flex items-center gap-1.5 text-slate-300 cursor-pointer select-none">
               <input
                 type="checkbox"
@@ -1175,7 +1241,7 @@ export const OnlineLobby: React.FC<OnlineLobbyProps> = ({
             >
               Все игры ({onlinePlayers.length})
             </button>
-            {(['pong', 'squash3d', 'tron', 'tempest', 'orbit', 'qix'] as ArcadeGameId[]).map((gid) => (
+            {(['pong', 'squash3d', 'tetrisduel', 'mechasumo', 'cybervolley', 'glitchrally', 'magnetsoccer', 'cybertowers', 'circuitduel', 'airhockey', 'laserduel', 'tron', 'orbit', 'qix'] as ArcadeGameId[]).map((gid) => (
               <button
                 key={gid}
                 type="button"

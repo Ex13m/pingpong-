@@ -1,8 +1,8 @@
 import { ArcadeGameId } from './types';
 
-export const APP_VERSION = '2.6.0';
-export const APP_RELEASE_DATE = '2026-12-10';
-export const APP_CODENAME = 'И-И-горь Originals · Рейтинг, Аватарки и Документация';
+export const APP_VERSION = '2.8.0';
+export const APP_RELEASE_DATE = '2026-12-11';
+export const APP_CODENAME = 'И-И-горь Originals · 7 новых игр (всего 22 игры)';
 
 export interface ReleaseEntry {
   version: string;
@@ -46,14 +46,6 @@ export const IGOR_WIN_RULES: Record<ArcadeGameId, IgorWinRuleDoc> = {
     shortGoal: () => 'Цель: 12 000 очков (4 шара)',
     controls: 'A / D или ← / → или клик по половинам поля · Пробел — толчок · Финты 1–4',
   },
-  tempest: {
-    game: 'tempest',
-    title: 'Туннель-Темпест 3D',
-    category: 'originals',
-    winCondition: () => 'Отрази 4 волны вирусов (уничтожь 56 врагов) за 4 жизни',
-    shortGoal: () => 'Цель: 4 волны / 56 врагов (4 жизни)',
-    controls: 'Мышь / A-D — скольжение 360° · W — прыжок 180° · Пробел — Заппер · Финты 1–4',
-  },
   orbit: {
     game: 'orbit',
     title: 'Грави-Рогатка',
@@ -70,6 +62,78 @@ export const IGOR_WIN_RULES: Record<ArcadeGameId, IgorWinRuleDoc> = {
     shortGoal: () => 'Цель: 75% на 2 уровнях (4 жизни)',
     controls: 'WASD / Стрелки или свайп — раскрой поля · Финты 1–4',
   },
+  airhockey: {
+    game: 'airhockey',
+    title: 'Кибер-Аэрохоккей',
+    category: 'originals',
+    winCondition: (w) => `Забей И-И-горю ${w} шайб раньше него`,
+    shortGoal: (w) => `Цель: ${w} голов шайбой`,
+    controls: 'Мышь / Палец или WASD · ЛКМ / Пробел — плазма-бросок · Финты 1–4',
+  },
+  laserduel: {
+    game: 'laserduel',
+    title: 'Лазер-Рикошет 84',
+    category: 'originals',
+    winCondition: (w) => `Порази дрон И-И-горя ${w} раз лазером или рикошетом`,
+    shortGoal: (w) => `Цель: ${w} попаданий лазером`,
+    controls: 'WASD — дрон · Мышь — прицел · ЛКМ / Пробел — лазер · Shift — рывок · Финты 1–4',
+  },
+  tetrisduel: {
+    game: 'tetrisduel',
+    title: 'Тетрис-Дуэль 84',
+    category: 'originals',
+    winCondition: (w) => `Завали стакан И-И-горя ${w} раз мусорными линиями`,
+    shortGoal: (w) => `Цель: ${w} побед в стаканах`,
+    controls: 'WASD / Стрелки — фигуры · Пробел — сброс · C — запас · Финты 1–4',
+  },
+  mechasumo: {
+    game: 'mechasumo',
+    title: 'Меха-Сумо',
+    category: 'originals',
+    winCondition: (w) => `Сбрось мех И-И-горя с тающего ринга ${w} раз`,
+    shortGoal: (w) => `Цель: ${w} сбросов с ринга`,
+    controls: 'WASD / Стрелки — тяга · Пробел — таран · Shift — волна · Финты 1–4',
+  },
+  cybervolley: {
+    game: 'cybervolley',
+    title: 'Кибер-Волейбол',
+    category: 'originals',
+    winCondition: (w) => `Забей И-И-горю ${w} очков через лазерную сетку`,
+    shortGoal: (w) => `Цель: ${w} очков на корте`,
+    controls: 'A/D — шаг · W — прыжок · Пробел — огненный гвоздь · Финты 1–4',
+  },
+  glitchrally: {
+    game: 'glitchrally',
+    title: 'Глитч-Ралли',
+    category: 'originals',
+    winCondition: (w) => `Обгони болид И-И-горя на ${w} кругах подряд`,
+    shortGoal: (w) => `Цель: ${w} выигранных кругов`,
+    controls: 'WASD / Стрелки — дрифт · Пробел — нитро · Shift — масло · Финты 1–4',
+  },
+  magnetsoccer: {
+    game: 'magnetsoccer',
+    title: 'Магнит-Футбол',
+    category: 'originals',
+    winCondition: (w) => `Забей И-И-горю ${w} голов в магнитном футболе`,
+    shortGoal: (w) => `Цель: ${w} голов в футболе`,
+    controls: 'WASD — бег · Пробел — пушечный удар · Shift — магнит · Финты 1–4',
+  },
+  cybertowers: {
+    game: 'cybertowers',
+    title: 'Кибер-Башни',
+    category: 'originals',
+    winCondition: (w) => `Разрушь цитадель И-И-горя ${w} раз с учётом ветра`,
+    shortGoal: (w) => `Цель: ${w} разрушенных башен`,
+    controls: 'W/S — угол · A/D — сила · Пробел — залп · Shift — рикошет · Финты 1–4',
+  },
+  circuitduel: {
+    game: 'circuitduel',
+    title: 'Гонка Хакер-Сетка',
+    category: 'originals',
+    winCondition: (w) => `Замкни энергоцепь ${w} раз быстрее И-И-горя`,
+    shortGoal: (w) => `Цель: ${w} взломанных цепей`,
+    controls: 'Клик / WASD + Пробел — поворот узла · Shift — вирус · Финты 1–4',
+  },
   pong: {
     game: 'pong',
     title: 'Пинг-Понг 72',
@@ -80,7 +144,7 @@ export const IGOR_WIN_RULES: Record<ArcadeGameId, IgorWinRuleDoc> = {
   },
   tanks: {
     game: 'tanks',
-    title: 'Танки 77',
+    title: 'Танчики 77',
     category: 'classic',
     winCondition: (w) => `Уничтожь танки И-И-горя ${w} раз`,
     shortGoal: (w) => `Цель: ${w} побед`,
@@ -137,6 +201,28 @@ export const IGOR_WIN_RULES: Record<ArcadeGameId, IgorWinRuleDoc> = {
 };
 
 export const RELEASE_NOTES: ReleaseEntry[] = [
+  {
+    version: '2.8.0',
+    date: '2026-12-11',
+    tag: 'major',
+    title: '7 новых авторских игр И-И-горя (всего 22 игры) во всех 3 стилях',
+    highlights: [
+      'Добавлены «Тетрис-Дуэль 84» (два соседних стакана с мусорными атаками) и «Гонка Хакер-Сетка» (два поля 6×6 с вирус-импульсами).',
+      'Добавлены «Меха-Сумо», «Кибер-Волейбол», «Глитч-Ралли», «Магнит-Футбол» и «Кибер-Башни» с разрушаемым рельефом.',
+      'Все 7 новинок поддерживают 3 стиля (Atari 1972 по умолчанию, Супер Модерн, Nano Banana 3), PvP 1 на 1, Босса И-И-горя и выбор побед 1–99.',
+    ],
+  },
+  {
+    version: '2.7.0',
+    date: '2026-12-11',
+    title: 'Два новых хита И-И-горя (всего 15 игр), 3 стиля и выбор любого числа побед (1–99)',
+    tag: 'major',
+    highlights: [
+      'Две новые авторские игры И-И-горя во всех 3 стилях (Atari 1972, Супер Модерн, Nano Banana 3): «Кибер-Аэрохоккей» и «Лазер-Рикошет 84». «Туннель-Темпест 3D» убран.',
+      'Свободный выбор числа побед (1–99) в дуэлях и онлайн-лобби + универсальная игра на токены 🪙 для всех игроков.',
+      'В «Свет-Крой 81» у каждого игрока свой прокачиваемый помощник (Ур. 1–5), мешающий сопернику; в «Гипер-Сквош 3D» полёт выключен по умолчанию; все 15 игр переведены в честный PvP 1 на 1.',
+    ],
+  },
   {
     version: '2.6.0',
     date: '2026-12-10',

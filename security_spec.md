@@ -38,4 +38,7 @@
 18. Unverified token spoofing admin email `ex333m@gmail.com` with `email_verified: false` (Email spoofing test).
 19. Non-admin attempting to read, update, or delete `/analytics_visits/{visitId}`.
 20. Authenticated user attempting to spoof another user's `email` in `/registered_users/{uid}` or inflate `visitCount` by > +1.
+21. Premature disconnect auto-win claim (`finishReason: 'disconnect'`) while opponent heartbeat is < 15 seconds old (including immediately after joining a waiting room).
+22. Opponent heartbeat backdating forgery (`hostHeartbeatAt` / `guestHeartbeatAt` set to client-forged timestamp).
+
 

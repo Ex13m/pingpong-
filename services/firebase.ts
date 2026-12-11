@@ -113,9 +113,17 @@ export const VALID_ARCADE_GAMES: ArcadeGameId[] = [
   'squash3d',
   'tron',
   'pinball',
-  'tempest',
   'orbit',
   'qix',
+  'airhockey',
+  'laserduel',
+  'tetrisduel',
+  'mechasumo',
+  'cybervolley',
+  'glitchrally',
+  'magnetsoccer',
+  'cybertowers',
+  'circuitduel',
   'pong',
   'tanks',
   'bomberman',
@@ -492,44 +500,52 @@ export async function deleteMyOnlineData(uid: string): Promise<void> {
   }
 }
 
+export const ONLINE_PRESENCE_TTL_MS = 45 * 1000;
+
 export function subscribeOnlinePlayers(
   onData: (players: PlayerProfile[]) => void,
   onError?: (err: unknown) => void
 ): () => void {
   const path = 'players';
   const q = query(collection(db, path), where('isPublic', '==', true), limit(50));
-  return onSnapshot(
+  let latestRawPlayers: PlayerProfile[] = [];
+
+  const emitFreshPlayers = () => {
+    const now = Date.now();
+    const fresh = latestRawPlayers
+      .filter((p) => {
+        const ts = p.lastSeenAt?.toMillis?.() ?? now;
+        return now - ts < ONLINE_PRESENCE_TTL_MS;
+      })
+      .sort((a, b) => (b.lastSeenAt?.toMillis?.() ?? 0) - (a.lastSeenAt?.toMillis?.() ?? 0));
+    onData(fresh);
+  };
+
+  const unsubSnapshot = onSnapshot(
     q,
     (snapshot) => {
-      const now = Date.now();
-      const players: PlayerProfile[] = snapshot.docs
-        .map((d) => {
-          const raw = d.data() as Partial<PlayerProfile>;
-          return {
-            uid: raw.uid || d.id,
-            callsign: raw.callsign || 'PLAYER72',
-            avatar: sanitizeAvatar(raw.avatar || ''),
-            isPublic: raw.isPublic ?? true,
-            status: (raw.status === 'in_match' ? 'in_match' : 'lobby') as 'lobby' | 'in_match',
-            roomId: raw.roomId || '',
-            wins: raw.wins || 0,
-            losses: raw.losses || 0,
-            bestRally: raw.bestRally || 0,
-            tokens: typeof raw.tokens === 'number' ? raw.tokens : DEFAULT_STARTING_TOKENS,
-            desiredStake: typeof raw.desiredStake === 'number' ? raw.desiredStake : DEFAULT_DESIRED_STAKE,
-            desiredGame: sanitizeGameId(raw.desiredGame, DEFAULT_DESIRED_GAME),
-            gdprAccepted: Boolean(raw.gdprAccepted ?? true),
-            lastSeenAt: raw.lastSeenAt ?? null,
-            createdAt: raw.createdAt ?? null,
-            updatedAt: raw.updatedAt ?? null,
-          };
-        })
-        .filter((p) => {
-          const ts = p.lastSeenAt?.toMillis?.() ?? now;
-          return now - ts < 5 * 60 * 1000;
-        })
-        .sort((a, b) => (b.lastSeenAt?.toMillis?.() ?? 0) - (a.lastSeenAt?.toMillis?.() ?? 0));
-      onData(players);
+      latestRawPlayers = snapshot.docs.map((d) => {
+        const raw = d.data() as Partial<PlayerProfile>;
+        return {
+          uid: raw.uid || d.id,
+          callsign: raw.callsign || 'PLAYER72',
+          avatar: sanitizeAvatar(raw.avatar || ''),
+          isPublic: raw.isPublic ?? true,
+          status: (raw.status === 'in_match' ? 'in_match' : 'lobby') as 'lobby' | 'in_match',
+          roomId: raw.roomId || '',
+          wins: raw.wins || 0,
+          losses: raw.losses || 0,
+          bestRally: raw.bestRally || 0,
+          tokens: typeof raw.tokens === 'number' ? raw.tokens : DEFAULT_STARTING_TOKENS,
+          desiredStake: typeof raw.desiredStake === 'number' ? raw.desiredStake : DEFAULT_DESIRED_STAKE,
+          desiredGame: sanitizeGameId(raw.desiredGame, DEFAULT_DESIRED_GAME),
+          gdprAccepted: Boolean(raw.gdprAccepted ?? true),
+          lastSeenAt: raw.lastSeenAt ?? null,
+          createdAt: raw.createdAt ?? null,
+          updatedAt: raw.updatedAt ?? null,
+        };
+      });
+      emitFreshPlayers();
     },
     (error) => {
       if (onError) onError(error);
@@ -540,6 +556,17 @@ export function subscribeOnlinePlayers(
       }
     }
   );
+
+  // Periodically prune players whose heartbeats expired without requiring new Firestore writes/reads
+  const pruneTimerId =
+    typeof window !== 'undefined' ? window.setInterval(emitFreshPlayers, 10000) : null;
+
+  return () => {
+    unsubSnapshot();
+    if (pruneTimerId !== null && typeof window !== 'undefined') {
+      window.clearInterval(pruneTimerId);
+    }
+  };
 }
 
 // --- Online 1v1 Rooms (/rooms/{roomId}) ---
@@ -647,7 +674,7 @@ export async function createPongRoom(
   const roomId = `pong_${roomCode}_${Date.now().toString(36)}`;
   const path = `rooms/${roomId}`;
   const safeHost = sanitizeCallsign(hostName || user.displayName, 'HOST72');
-  const safeTarget = clampInt(winScore, 5, 15);
+  const safeTarget = clampInt(winScore, 1, 99);
   const safeStake = clampInt(stake, 0, 100000);
   const safeGame = sanitizeGameId(gameId, 'pong');
   const rawTargetUid = targetUid.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128);
@@ -668,6 +695,7 @@ export async function createPongRoom(
     crazyMode: Boolean(crazyMode),
     stake: safeStake,
     winnerUid: '',
+    finishReason: '' as const,
     hostY: 500,
     guestY: 500,
     ballX: 500,
@@ -678,13 +706,21 @@ export async function createPongRoom(
     guestScore: 0,
     rally: 0,
     ballEffect: 'normal' as BallEffect,
+    hostHeartbeatAt: serverTimestamp(),
+    guestHeartbeatAt: serverTimestamp(),
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
 
   try {
     await setDoc(doc(db, 'rooms', roomId), payload);
-    return { ...payload, createdAt: null, updatedAt: null };
+    return {
+      ...payload,
+      hostHeartbeatAt: null,
+      guestHeartbeatAt: null,
+      createdAt: null,
+      updatedAt: null,
+    };
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
   }
@@ -702,10 +738,30 @@ export async function joinPongRoom(
       guestUid: user.uid,
       guestName: safeGuest,
       status: 'playing',
+      hostHeartbeatAt: serverTimestamp(),
+      guestHeartbeatAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function fetchRoomById(roomId: string): Promise<MatchRoom | null> {
+  const safeId = roomId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+  if (!safeId) return null;
+  try {
+    const snap = await getDoc(doc(db, 'rooms', safeId));
+    if (!snap.exists()) return null;
+    const raw = snap.data() as Partial<MatchRoom>;
+    return {
+      ...(raw as MatchRoom),
+      gameId: sanitizeGameId(raw.gameId, 'pong'),
+      targetUid: raw.targetUid || '',
+      stake: typeof raw.stake === 'number' ? raw.stake : 0,
+    };
+  } catch {
+    return null;
   }
 }
 
@@ -741,6 +797,7 @@ export async function pushHostPongState(
     rally: number;
     ballEffect: BallEffect;
     winnerUid?: string;
+    finishReason?: 'score' | 'forfeit';
   }
 ): Promise<void> {
   const path = `rooms/${roomId}`;
@@ -754,11 +811,17 @@ export async function pushHostPongState(
     guestScore: clampInt(state.guestScore, 0, 99),
     rally: clampInt(state.rally, 0, 999),
     ballEffect: state.ballEffect,
+    hostHeartbeatAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
 
   const payload = state.winnerUid
-    ? { ...baseFields, status: 'finished', winnerUid: state.winnerUid }
+    ? {
+        ...baseFields,
+        status: 'finished',
+        winnerUid: state.winnerUid,
+        finishReason: state.finishReason || 'score',
+      }
     : baseFields;
 
   try {
@@ -777,6 +840,41 @@ export async function pushGuestPaddleY(roomId: string, guestY: number): Promise<
   try {
     await updateDoc(doc(db, 'rooms', roomId), {
       guestY: clampInt(guestY, 0, 1000),
+      guestHeartbeatAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    if (msg.includes('permission-denied') || msg.includes('PERMISSION_DENIED')) {
+      return;
+    }
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function forfeitHostPongRoom(
+  roomId: string,
+  guestUid: string,
+  hostY: number,
+  hostScore: number,
+  guestScore: number
+): Promise<void> {
+  const path = `rooms/${roomId}`;
+  try {
+    await updateDoc(doc(db, 'rooms', roomId), {
+      hostY: clampInt(hostY, 0, 1000),
+      ballX: 500,
+      ballY: 500,
+      ballVx: 0,
+      ballVy: 0,
+      hostScore: clampInt(hostScore, 0, 99),
+      guestScore: clampInt(guestScore, 0, 99),
+      rally: 0,
+      ballEffect: 'normal' as BallEffect,
+      status: 'finished',
+      winnerUid: guestUid,
+      finishReason: 'forfeit',
+      hostHeartbeatAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
@@ -799,6 +897,8 @@ export async function forfeitGuestPongRoom(
       guestY: clampInt(guestY, 0, 1000),
       status: 'finished',
       winnerUid: hostUid,
+      finishReason: 'forfeit',
+      guestHeartbeatAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
@@ -807,6 +907,40 @@ export async function forfeitGuestPongRoom(
       return;
     }
     handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+/**
+ * Claims an automatic technical victory when the opponent has disconnected or stalled for >= 15s.
+ * Enforced server-side in firestore.rules via request.time > opponentHeartbeatAt + duration(15s).
+ */
+export async function claimDisconnectVictory(
+  roomId: string,
+  myRole: 'host' | 'guest',
+  winnerUid: string
+): Promise<boolean> {
+  try {
+    if (myRole === 'host') {
+      await updateDoc(doc(db, 'rooms', roomId), {
+        status: 'finished',
+        winnerUid,
+        finishReason: 'disconnect',
+        hostHeartbeatAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(doc(db, 'rooms', roomId), {
+        status: 'finished',
+        winnerUid,
+        finishReason: 'disconnect',
+        guestHeartbeatAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return true;
+  } catch {
+    // Rejected by Firestore if opponent just reconnected (< 15s) or room already finished
+    return false;
   }
 }
 
@@ -931,7 +1065,7 @@ export async function fetchRichLeaderboard(): Promise<RichListEntry[]> {
         losses: raw.losses || 0,
         igorWins: 0,
         bestRally: raw.bestRally || 0,
-        isOnline: lastMs > 0 && now - lastMs < 5 * 60 * 1000,
+        isOnline: lastMs > 0 && now - lastMs < ONLINE_PRESENCE_TTL_MS,
         desiredGame: sanitizeGameId(raw.desiredGame, DEFAULT_DESIRED_GAME),
       });
     }

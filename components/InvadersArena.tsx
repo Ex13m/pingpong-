@@ -74,6 +74,7 @@ interface Laser {
   vx: number;
   vy: number;
   fromPlayer: boolean;
+  owner?: 1 | 2;
   color: string;
 }
 
@@ -159,8 +160,10 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
 
   const [playState, setPlayState] = useState<PlayState>('idle');
   const [score, setScore] = useState(0);
+  const [p2Score, setP2Score] = useState(0);
   const [wave, setWave] = useState(1);
   const [lives, setLives] = useState(3);
+  const [p2Lives, setP2Lives] = useState(3);
   const [marchSpeedPct, setMarchSpeedPct] = useState(100);
   const marchSpeedPctRef = useRef(100);
   const [callout, setCallout] = useState<string | null>(null);
@@ -186,8 +189,10 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
   const enemyFireTimerRef = useRef(0.8);
   const ufoTimerRef = useRef(9);
   const scoreRef = useRef(0);
+  const p2ScoreRef = useRef(0);
   const waveRef = useRef(1);
   const livesRef = useRef(3);
+  const p2LivesRef = useRef(3);
   const trickEnergyRef = useRef(100);
   const shieldUntilRef = useRef(0);
   const rapidFireUntilRef = useRef(0);
@@ -246,7 +251,7 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
         mode, cpuDifficulty, won,
         maxRally: Math.floor(scoreRef.current / 40),
         playerScore: scoreRef.current,
-        opponentScore: 0,
+        opponentScore: mode === 'local2p' ? p2ScoreRef.current : 0,
       });
     }
   }, [mode, cpuDifficulty, isIgorMode, onRecordResult]);
@@ -254,8 +259,10 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
   const startGame = useCallback(() => {
     soundEngine.unlock();
     scoreRef.current = 0;
+    p2ScoreRef.current = 0;
     waveRef.current = 1;
     livesRef.current = isIgorMode ? 4 : 3;
+    p2LivesRef.current = 3;
     trickEnergyRef.current = 100;
     shieldUntilRef.current = 0;
     rapidFireUntilRef.current = 0;
@@ -273,8 +280,10 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
     ufoTimerRef.current = 7;
 
     setScore(0);
+    setP2Score(0);
     setWave(1);
     setLives(livesRef.current);
+    setP2Lives(3);
     setMarchSpeedPct(100);
     setTrickEnergy(100);
     setCallout(null);
@@ -517,12 +526,12 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
           p1CdRef.current = rapid ? 0.14 : 0.28;
           lasersRef.current.push({
             x: p1XRef.current, y: H - 56, vx: 0, vy: -680,
-            fromPlayer: true, color: theme === 'atari' && !isIgorMode ? '#FEF08A' : activeDesign.leftPaddleColor,
+            fromPlayer: true, owner: 1, color: theme === 'atari' && !isIgorMode ? '#FEF08A' : activeDesign.leftPaddleColor,
           });
           soundEngine.playShoot(theme !== 'atari');
         }
 
-        // Player 2 Co-op ship
+        // Player 2 Rival ship
         if (mode === 'local2p') {
           if (keys.has('ArrowLeft')) p2XRef.current -= shipSpd * dt;
           if (keys.has('ArrowRight')) p2XRef.current += shipSpd * dt;
@@ -532,7 +541,7 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
             p2CdRef.current = 0.28;
             lasersRef.current.push({
               x: p2XRef.current, y: H - 56, vx: 0, vy: -680,
-              fromPlayer: true, color: theme === 'atari' ? '#38BDF8' : activeDesign.rightPaddleColor,
+              fromPlayer: true, owner: 2, color: theme === 'atari' ? '#38BDF8' : activeDesign.rightPaddleColor,
             });
             soundEngine.playShoot(theme !== 'atari');
           }
@@ -562,7 +571,7 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
             for (const inv of alive) {
               inv.y += 22;
               if (inv.y >= H - 96) {
-                concludeMatch(false);
+                concludeMatch(mode === 'local2p' ? scoreRef.current >= p2ScoreRef.current : false);
                 break;
               }
             }
@@ -617,8 +626,13 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
             // Check Bonus UFO hit
             if (ufoRef.current.active && Math.abs(l.x - ufoRef.current.x) < 30 && Math.abs(l.y - ufoRef.current.y) < 16) {
               ufoRef.current.active = false;
-              scoreRef.current += 250;
-              setScore(scoreRef.current);
+              if (mode === 'local2p' && l.owner === 2) {
+                p2ScoreRef.current += 250;
+                setP2Score(p2ScoreRef.current);
+              } else {
+                scoreRef.current += 250;
+                setScore(scoreRef.current);
+              }
               rapidFireUntilRef.current = nowMs + 5500;
               soundEngine.playPowerup();
               spawnBurst(l.x, l.y, '#F43F5E', 24);
@@ -634,8 +648,14 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
                 inv.hp -= 1;
                 if (inv.hp <= 0) {
                   inv.alive = false;
-                  scoreRef.current += (4 - inv.row) * 20;
-                  setScore(scoreRef.current);
+                  const pts = (4 - inv.row) * 20;
+                  if (mode === 'local2p' && l.owner === 2) {
+                    p2ScoreRef.current += pts;
+                    setP2Score(p2ScoreRef.current);
+                  } else {
+                    scoreRef.current += pts;
+                    setScore(scoreRef.current);
+                  }
                   soundEngine.playExplosion(false);
                   spawnBurst(inv.x, inv.y, inv.row === 0 ? '#F43F5E' : '#38BDF8', 14);
                   if (isIgorMode) {
@@ -658,6 +678,14 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
               if (nowMs < shieldUntilRef.current) {
                 soundEngine.playWallBounce();
                 spawnBurst(l.x, l.y, '#10B981', 10);
+              } else if (hitP2 && !hitP1) {
+                p2LivesRef.current -= 1;
+                setP2Lives(p2LivesRef.current);
+                soundEngine.playExplosion(true);
+                triggerShake();
+                spawnBurst(l.x, H - 40, '#38BDF8', 22);
+                if (p2LivesRef.current <= 0) concludeMatch(true);
+                else flashCallout(`ПРОБИТИЕ P2! ЖИЗНЕЙ P2: ${p2LivesRef.current}`);
               } else {
                 livesRef.current -= 1;
                 setLives(livesRef.current);
@@ -665,7 +693,12 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
                 triggerShake();
                 spawnBurst(l.x, H - 40, '#F43F5E', 22);
                 if (livesRef.current <= 0) concludeMatch(false);
-                else flashCallout(`ПРОБИТИЕ! ОСТАЛОСЬ ЖИЗНЕЙ: ${livesRef.current}`);
+                else
+                  flashCallout(
+                    mode === 'local2p'
+                      ? `ПРОБИТИЕ P1! ЖИЗНЕЙ P1: ${livesRef.current}`
+                      : `ПРОБИТИЕ! ОСТАЛОСЬ ЖИЗНЕЙ: ${livesRef.current}`
+                  );
               }
             }
           }
@@ -674,9 +707,11 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
         }
         lasersRef.current = nextLasers;
 
-        // Wave cleared -> Next faster wave!
+        // Wave cleared -> Next faster wave (or PvP winner in local2p!)
         if (invadersRef.current.every((i) => !i.alive)) {
-          if (isIgorMode && waveRef.current >= 2) {
+          if (mode === 'local2p') {
+            concludeMatch(scoreRef.current >= p2ScoreRef.current);
+          } else if (isIgorMode && waveRef.current >= 2) {
             concludeMatch(true);
           } else {
             waveRef.current += 1;
@@ -898,12 +933,30 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
                   name={playerName}
                   ringColor={isAtari ? '#4ADE80' : modernDesign.leftPaddleColor}
                 />
-                {mode === 'local2p' ? 'Кооп 2 звездолёта' : playerName}
+                {mode === 'local2p' ? '2P Дуэль охотников' : playerName}
               </span>
-              <span>Очки: <strong className="text-white">{score}</strong></span>
+              <span>
+                {mode === 'local2p' ? 'P1:' : 'Очки:'} <strong className="text-white">{score}</strong>
+              </span>
+              {mode === 'local2p' && (
+                <span>
+                  P2: <strong className="text-cyan-300">{p2Score}</strong>
+                </span>
+              )}
               <span>Волна: <strong>{wave}{isIgorMode ? '/2' : ''}</strong></span>
               <span>Темп флота: <strong className="text-amber-300">{marchSpeedPct}%</strong></span>
-              <span>Жизни: <strong className="text-rose-300">{lives}</strong></span>
+              <span>
+                {mode === 'local2p' ? (
+                  <>
+                    Жизни P1: <strong className="text-rose-300">{lives}</strong> · P2:{' '}
+                    <strong className="text-cyan-300">{p2Lives}</strong>
+                  </>
+                ) : (
+                  <>
+                    Жизни: <strong className="text-rose-300">{lives}</strong>
+                  </>
+                )}
+              </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -973,7 +1026,7 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
                   </div>
                   <p className="text-xs sm:text-sm text-[#d6cdc1] max-w-md leading-relaxed">
                     {mode === 'local2p'
-                      ? 'Игрок 1: A / D + Пробел · Игрок 2: ← / → + Enter. Отразите вторжение вместе! Чем меньше пришельцев, тем быстрее они ускоряются!'
+                      ? 'Дуэль 1 на 1! P1 (A/D + Пробел) против P2 (←/→ + Enter): кто набьёт больше очков по флоту и НЛО или выживет последним!'
                       : isIgorMode
                         ? 'Цель победы над И-И-горем: полностью уничтожь 2 волны флота (Волна 1/2 и 2/2) и не дай пришельцам опуститься к бункерам! Используй финты 1–4!'
                         : 'Классика 1978 года: чем меньше пришельцев остаётся, тем быстрее их марш и музыка! Сбивайте красное НЛО сверху ради турбо-огня!'}
@@ -1004,11 +1057,29 @@ export const InvadersArena: React.FC<InvadersArenaProps> = ({
               {playState === 'gameover' && (
                 <div className="absolute inset-0 z-20 bg-black/82 flex flex-col items-center justify-center p-6 text-center space-y-4">
                   <Trophy className="w-10 h-10 text-amber-400" />
-                  <div className={`text-lg sm:text-2xl font-bold ${matchWon ? 'text-amber-300' : 'text-rose-300'}`}>
-                    {matchWon ? 'ФЛОТ И-И-ГОРЯ УНИЧТОЖЕН!' : 'ЗЕМЛЯ ЗАХВАЧЕНА'}
+                  <div
+                    className={`text-lg sm:text-2xl font-bold ${
+                      mode === 'local2p'
+                        ? matchWon
+                          ? 'text-amber-300'
+                          : 'text-cyan-300'
+                        : matchWon
+                          ? 'text-amber-300'
+                          : 'text-rose-300'
+                    }`}
+                  >
+                    {mode === 'local2p'
+                      ? matchWon
+                        ? 'ПОБЕДИЛ ИГРОК 1!'
+                        : 'ПОБЕДИЛ ИГРОК 2!'
+                      : matchWon
+                        ? 'ФЛОТ И-И-ГОРЯ УНИЧТОЖЕН!'
+                        : 'ЗЕМЛЯ ЗАХВАЧЕНА'}
                   </div>
                   <div className="text-sm font-mono-tabular text-[#e0d6c9]">
-                    Счёт: {score} · Волна: {wave}{isIgorMode ? '/2' : ''}
+                    Счёт: {score}
+                    {mode === 'local2p' ? ` · P2: ${p2Score}` : ''} · Волна: {wave}
+                    {isIgorMode ? '/2' : ''}
                   </div>
                   <button
                     type="button"

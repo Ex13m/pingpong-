@@ -84,6 +84,7 @@ interface Ball {
   vx: number;
   vy: number;
   fireUntil: number;
+  owner?: 1 | 2;
 }
 
 interface Capsule {
@@ -153,6 +154,7 @@ export const BreakoutArena: React.FC<BreakoutArenaProps> = ({
 
   const [playState, setPlayState] = useState<PlayState>('idle');
   const [score, setScore] = useState(0);
+  const [p2Score, setP2Score] = useState(0);
   const [lives, setLives] = useState(3);
   const [stage, setStage] = useState(1);
   const [combo, setCombo] = useState(0);
@@ -175,6 +177,7 @@ export const BreakoutArena: React.FC<BreakoutArenaProps> = ({
   const sparksRef = useRef<Spark[]>([]);
 
   const scoreRef = useRef(0);
+  const p2ScoreRef = useRef(0);
   const livesRef = useRef(3);
   const stageRef = useRef(1);
   const comboRef = useRef(0);
@@ -228,15 +231,16 @@ export const BreakoutArena: React.FC<BreakoutArenaProps> = ({
     const spd = baseBallSpeed();
     const angle = -Math.PI / 2 + (Math.random() - 0.5) * 0.7;
     ballsRef.current = [{
-      x: p1XRef.current,
+      x: mode === 'local2p' ? W * 0.5 : p1XRef.current,
       y: H - 64,
       vx: Math.cos(angle) * spd,
       vy: Math.sin(angle) * spd,
       fireUntil: 0,
+      owner: 1,
     }];
     speedScaleRef.current = 1.0;
     setSpeedMult(1.0);
-  }, [baseBallSpeed]);
+  }, [baseBallSpeed, mode]);
 
   const concludeMatch = useCallback((won: boolean) => {
     if (playStateRef.current === 'gameover') return;
@@ -257,7 +261,7 @@ export const BreakoutArena: React.FC<BreakoutArenaProps> = ({
         mode, cpuDifficulty, won,
         maxRally: Math.max(maxComboRef.current, Math.floor(scoreRef.current / 50)),
         playerScore: scoreRef.current,
-        opponentScore: 0,
+        opponentScore: mode === 'local2p' ? p2ScoreRef.current : 0,
       });
     }
   }, [mode, cpuDifficulty, isIgorMode, onRecordResult]);
@@ -265,6 +269,7 @@ export const BreakoutArena: React.FC<BreakoutArenaProps> = ({
   const startGame = useCallback(() => {
     soundEngine.unlock();
     scoreRef.current = 0;
+    p2ScoreRef.current = 0;
     livesRef.current = isIgorMode ? 4 : 3;
     stageRef.current = 1;
     comboRef.current = 0;
@@ -282,6 +287,7 @@ export const BreakoutArena: React.FC<BreakoutArenaProps> = ({
     sparksRef.current = [];
 
     setScore(0);
+    setP2Score(0);
     setLives(livesRef.current);
     setStage(1);
     setCombo(0);
@@ -618,7 +624,7 @@ export const BreakoutArena: React.FC<BreakoutArenaProps> = ({
           }
 
           // Paddle bounce (P1 or P2)
-          const checkPaddle = (px: number, pw: number) => {
+          const checkPaddle = (px: number, pw: number, ownerId: 1 | 2) => {
             if (
               ball.vy > 0 &&
               ball.y + 9 >= paddleY - paddleH / 2 &&
@@ -626,6 +632,7 @@ export const BreakoutArena: React.FC<BreakoutArenaProps> = ({
               ball.x + 9 >= px - pw / 2 &&
               ball.x - 9 <= px + pw / 2
             ) {
+              ball.owner = ownerId;
               ball.y = paddleY - paddleH / 2 - 9;
               const rel = Math.max(-1, Math.min(1, (ball.x - px) / (pw / 2)));
               // Progressive speed boost up to 1.65x for exciting rallies!
@@ -639,14 +646,19 @@ export const BreakoutArena: React.FC<BreakoutArenaProps> = ({
               comboRef.current = 0;
               setCombo(0);
               soundEngine.playPaddleHit(stageRef.current, nowMs < ball.fireUntil);
-              spawnSparks(ball.x, paddleY - 8, activeDesign.leftPaddleColor, 10);
+              spawnSparks(
+                ball.x,
+                paddleY - 8,
+                ownerId === 2 ? '#38BDF8' : activeDesign.leftPaddleColor,
+                10
+              );
               return true;
             }
             return false;
           };
 
-          if (!checkPaddle(p1XRef.current, p1W) && mode === 'local2p') {
-            checkPaddle(p2XRef.current, basePaddleW);
+          if (!checkPaddle(p1XRef.current, p1W, 1) && mode === 'local2p') {
+            checkPaddle(p2XRef.current, basePaddleW, 2);
           }
 
           // Brick Collisions
@@ -677,8 +689,14 @@ export const BreakoutArena: React.FC<BreakoutArenaProps> = ({
               soundEngine.playBrickBreak(comboRef.current);
 
               if (br.hp <= 0) {
-                scoreRef.current += br.points + comboRef.current * 5;
-                setScore(scoreRef.current);
+                const pts = br.points + comboRef.current * 5;
+                if (mode === 'local2p' && ball.owner === 2) {
+                  p2ScoreRef.current += pts;
+                  setP2Score(p2ScoreRef.current);
+                } else {
+                  scoreRef.current += pts;
+                  setScore(scoreRef.current);
+                }
                 spawnSparks(br.x + BRICK_W / 2, br.y + BRICK_H / 2, br.color, 14);
                 // Hitting top red/orange rows speeds ball up like authentic 1976 Atari Breakout!
                 if (br.row <= 1) {
@@ -720,7 +738,9 @@ export const BreakoutArena: React.FC<BreakoutArenaProps> = ({
 
         // Check Stage Clear
         if (bricksRef.current.length === 0) {
-          if (isIgorMode && stageRef.current >= 2) {
+          if (mode === 'local2p') {
+            concludeMatch(scoreRef.current >= p2ScoreRef.current);
+          } else if (isIgorMode && stageRef.current >= 2) {
             concludeMatch(true);
           } else {
             stageRef.current += 1;
@@ -741,7 +761,7 @@ export const BreakoutArena: React.FC<BreakoutArenaProps> = ({
           soundEngine.playScore(false);
           triggerShake();
           if (livesRef.current <= 0) {
-            concludeMatch(false);
+            concludeMatch(mode === 'local2p' ? scoreRef.current >= p2ScoreRef.current : false);
           } else {
             spawnServeBall();
             flashCallout(`ОСТАЛОСЬ ЖИЗНЕЙ: ${livesRef.current}`);
@@ -840,7 +860,7 @@ export const BreakoutArena: React.FC<BreakoutArenaProps> = ({
           ctx.globalCompositeOperation = 'screen';
           ctx.drawImage(orbImg, -15, -15, 30, 30);
         } else if (theme === 'atari' && !isIgorMode && !isFire) {
-          ctx.fillStyle = '#FFF9EC';
+          ctx.fillStyle = mode === 'local2p' ? (ball.owner === 2 ? '#38BDF8' : '#FACC15') : '#FFF9EC';
           ctx.fillRect(ball.x - 8, ball.y - 8, 16, 16);
         } else {
           ctx.fillStyle = isFire ? '#FB923C' : activeDesign.ballCoreColor;
@@ -927,9 +947,16 @@ export const BreakoutArena: React.FC<BreakoutArenaProps> = ({
                   name={playerName}
                   ringColor={isAtari ? '#FCD34D' : modernDesign.leftPaddleColor}
                 />
-                {mode === 'local2p' ? 'Кооп 2 игрока' : playerName}
+                {mode === 'local2p' ? '2P Дуэль кирпичей' : playerName}
               </span>
-              <span>Очки: <strong className="text-white">{score}</strong></span>
+              <span>
+                {mode === 'local2p' ? 'P1:' : 'Очки:'} <strong className="text-white">{score}</strong>
+              </span>
+              {mode === 'local2p' && (
+                <span>
+                  P2: <strong className="text-cyan-300">{p2Score}</strong>
+                </span>
+              )}
               <span>
                 Ур. <strong>{stage}{isIgorMode ? '/2' : ''}</strong>
               </span>
@@ -1014,7 +1041,7 @@ export const BreakoutArena: React.FC<BreakoutArenaProps> = ({
                   </div>
                   <p className="text-xs sm:text-sm text-[#d6cdc1] max-w-md leading-relaxed">
                     {mode === 'local2p'
-                      ? 'Игрок 1: A / D · Игрок 2: ← / →. Разбейте стену вместе и ловите капсулы бонусов (x3, W, F, S)!'
+                      ? 'Дуэль 1 на 1! P1 (A / D) против P2 (← / →): чей отскок разбил кирпич — тому очки! Кто наберёт больше до конца стены, тот победил!'
                       : isIgorMode
                         ? 'Цель победы над И-И-горем: разрушь все кирпичи на 2 уровнях подряд (Ур. 1/2 и Ур. 2/2) за 4 жизни! Лови капсулы бонусов и жми финты 1–4!'
                         : 'Двигайте ракетку мышью, пальцем или A/D и Стрелками. Верхние ряды разгоняют мяч, из кирпичей выпадают бонусы x3, Огненный шар, Широкая ракетка и Слоу-мо!'}
@@ -1045,11 +1072,29 @@ export const BreakoutArena: React.FC<BreakoutArenaProps> = ({
               {playState === 'gameover' && (
                 <div className="absolute inset-0 z-20 bg-black/82 flex flex-col items-center justify-center p-6 text-center space-y-4">
                   <Trophy className="w-10 h-10 text-amber-400" />
-                  <div className={`text-lg sm:text-2xl font-bold ${matchWon ? 'text-amber-300' : 'text-rose-300'}`}>
-                    {matchWon ? 'КРЕПОСТЬ И-И-ГОРЯ РАЗРУШЕНА!' : 'ИГРА ОКОНЧЕНА'}
+                  <div
+                    className={`text-lg sm:text-2xl font-bold ${
+                      mode === 'local2p'
+                        ? score >= p2Score
+                          ? 'text-amber-300'
+                          : 'text-cyan-300'
+                        : matchWon
+                          ? 'text-amber-300'
+                          : 'text-rose-300'
+                    }`}
+                  >
+                    {mode === 'local2p'
+                      ? score >= p2Score
+                        ? 'ПОБЕДИЛ ИГРОК 1!'
+                        : 'ПОБЕДИЛ ИГРОК 2!'
+                      : matchWon
+                        ? 'КРЕПОСТЬ И-И-ГОРЯ РАЗРУШЕНА!'
+                        : 'ИГРА ОКОНЧЕНА'}
                   </div>
                   <div className="text-sm font-mono-tabular text-[#e0d6c9]">
-                    Счёт: {score} · Уровень: {stage}{isIgorMode ? '/2' : ''}
+                    Счёт: {score}
+                    {mode === 'local2p' ? ` · P2: ${p2Score}` : ''} · Уровень: {stage}
+                    {isIgorMode ? '/2' : ''}
                   </div>
                   <button
                     type="button"

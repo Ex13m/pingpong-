@@ -957,13 +957,15 @@ export const PinballArena: React.FC<PinballArenaProps> = ({
         typeof window !== 'undefined' &&
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-      if (theme === 'atari' && !isIgorMode) {
-        ctx.fillStyle = '#080706';
+      if (theme === 'atari') {
+        ctx.fillStyle = isIgorMode ? '#14090b' : '#080706';
         ctx.fillRect(0, 0, W, H);
       } else {
         drawModernCourtBackground(ctx, W, H, activeDesign, isIgorMode, nowPerf, reducedMotion);
-        ctx.fillStyle = 'rgba(4, 7, 15, 0.56)';
-        ctx.fillRect(0, 0, W, H);
+        if (theme !== 'nano') {
+          ctx.fillStyle = 'rgba(4, 7, 15, 0.24)';
+          ctx.fillRect(0, 0, W, H);
+        }
       }
 
       const accent = isIgorMode
@@ -974,7 +976,12 @@ export const PinballArena: React.FC<PinballArenaProps> = ({
 
       // Playfield inner deck
       ctx.save();
-      ctx.fillStyle = isIgorMode ? 'rgba(20, 8, 16, 0.85)' : 'rgba(10, 12, 18, 0.86)';
+      ctx.fillStyle =
+        theme === 'nano'
+          ? 'rgba(8, 10, 18, 0.42)'
+          : isIgorMode
+            ? 'rgba(20, 8, 16, 0.78)'
+            : 'rgba(10, 12, 18, 0.8)';
       ctx.fillRect(TBL_L, TBL_T, TBL_R - TBL_L, TBL_B - TBL_T);
       ctx.strokeStyle = accent;
       ctx.lineWidth = 2.5;

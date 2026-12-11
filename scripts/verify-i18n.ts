@@ -125,6 +125,8 @@ assertEnglish('PongArena pot header', ' · НА КОНУ: 2 000 🪙 (по 1 000
 assertEnglish('AvatarPicker Google card', 'Аватар Google');
 assertEnglish('AvatarPicker Google button', 'Фото из Google');
 assertEnglish('AvatarPicker Google sign-in', 'Войти для фото Google');
+assertEnglish('Disconnect countdown banner', 'Слабая связь у соперника — автопобеда через 8с');
+assertEnglish('Disconnect timeout indicator', 'Таймаут связи: 7/15с');
 
 // 6. Full codebase scan across all `.ts` / `.tsx` files for any untranslated string literals
 const SKIP_FILES = new Set([

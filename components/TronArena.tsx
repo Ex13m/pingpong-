@@ -810,13 +810,15 @@ export const TronArena: React.FC<TronArenaProps> = ({
         typeof window !== 'undefined' &&
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-      if (theme === 'atari' && !isIgorMode) {
-        ctx.fillStyle = '#090807';
+      if (theme === 'atari') {
+        ctx.fillStyle = isIgorMode ? '#14090b' : '#090807';
         ctx.fillRect(0, 0, W, H);
       } else {
         drawModernCourtBackground(ctx, W, H, activeDesign, isIgorMode, nowPerf, reducedMotion);
-        ctx.fillStyle = 'rgba(4, 7, 15, 0.56)';
-        ctx.fillRect(0, 0, W, H);
+        if (theme !== 'nano') {
+          ctx.fillStyle = 'rgba(4, 7, 15, 0.24)';
+          ctx.fillRect(0, 0, W, H);
+        }
       }
 
       // Crisp Atari Vector Grid

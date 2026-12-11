@@ -144,7 +144,9 @@ export const PacManArena: React.FC<PacManArenaProps> = ({
 
   const [playState, setPlayState] = useState<PlayState>('idle');
   const [score, setScore] = useState(0);
+  const [p2Score, setP2Score] = useState(0);
   const [lives, setLives] = useState(3);
+  const [p2Lives, setP2Lives] = useState(3);
   const [stage, setStage] = useState(1);
   const [speedPct, setSpeedPct] = useState(100);
   const [callout, setCallout] = useState<string | null>(null);
@@ -158,9 +160,12 @@ export const PacManArena: React.FC<PacManArenaProps> = ({
   const playersRef = useRef<PacPlayer[]>([]);
   const ghostsRef = useRef<Ghost[]>([]);
   const scoreRef = useRef(0);
+  const p2ScoreRef = useRef(0);
   const livesRef = useRef(3);
+  const p2LivesRef = useRef(3);
   const stageRef = useRef(1);
   const frightenedUntilRef = useRef(0);
+  const frightenedByRef = useRef<'p1' | 'p2' | null>(null);
   const ghostComboRef = useRef(0);
   const ghostsFrozenUntilRef = useRef(0);
   const blackoutUntilRef = useRef(0);
@@ -291,7 +296,7 @@ export const PacManArena: React.FC<PacManArenaProps> = ({
           won,
           maxRally: Math.floor(scoreRef.current / 40),
           playerScore: scoreRef.current,
-          opponentScore: stageRef.current,
+          opponentScore: mode === 'local2p' ? p2ScoreRef.current : stageRef.current,
         });
       }
     },
@@ -301,13 +306,18 @@ export const PacManArena: React.FC<PacManArenaProps> = ({
   const startGame = useCallback(() => {
     soundEngine.unlock();
     scoreRef.current = 0;
+    p2ScoreRef.current = 0;
     livesRef.current = 3;
+    p2LivesRef.current = 3;
+    frightenedByRef.current = null;
     trickEnergyRef.current = 100;
     ghostsFrozenUntilRef.current = 0;
     blackoutUntilRef.current = 0;
     resultRecordedRef.current = false;
     setScore(0);
+    setP2Score(0);
     setLives(3);
+    setP2Lives(3);
     setTrickEnergy(100);
     setCallout(null);
     setIgorBanner(null);
@@ -579,6 +589,16 @@ export const PacManArena: React.FC<PacManArenaProps> = ({
           cherryRef.current.active = false;
         }
 
+        const addPlayerPoints = (pid: 'p1' | 'p2', pts: number) => {
+          if (mode === 'local2p' && pid === 'p2') {
+            p2ScoreRef.current += pts;
+            setP2Score(p2ScoreRef.current);
+          } else {
+            scoreRef.current += pts;
+            setScore(scoreRef.current);
+          }
+        };
+
         // Move Pac players & eat dots/pellets/cherry
         for (const p of playersRef.current) {
           if (!p.alive) continue;
@@ -590,53 +610,88 @@ export const PacManArena: React.FC<PacManArenaProps> = ({
           const cell = maze[pr][pc];
           if (cell === 2) {
             maze[pr][pc] = 0;
-            scoreRef.current += 10;
-            setScore(scoreRef.current);
+            addPlayerPoints(p.id, 10);
             soundEngine.playWallBounce();
           } else if (cell === 3) {
             maze[pr][pc] = 0;
-            scoreRef.current += 50;
-            setScore(scoreRef.current);
+            addPlayerPoints(p.id, 50);
             frightenedUntilRef.current = nowMs + Math.max(3600, 6800 - stageRef.current * 450);
+            frightenedByRef.current = p.id;
             ghostComboRef.current = 0;
             soundEngine.playPowerup();
-            flashCallout('СУПЕР-ПИЛЮЛЯ! ОХОТА НА ПРИЗРАКОВ!', true);
+            flashCallout(
+              mode === 'local2p'
+                ? `${p.id === 'p1' ? 'P1' : 'P2'} ВЗЯЛ СУПЕР-ПИЛЮЛЮ! ОХОТА!`
+                : 'СУПЕР-ПИЛЮЛЯ! ОХОТА НА ПРИЗРАКОВ!',
+              true
+            );
           }
 
           if (cherryRef.current.active && pc === cherryRef.current.col && pr === cherryRef.current.row) {
             cherryRef.current.active = false;
-            scoreRef.current += 300;
-            setScore(scoreRef.current);
+            addPlayerPoints(p.id, 300);
             soundEngine.playPowerup();
             flashCallout('БОНУС ВИШНЯ +300!');
           }
         }
 
-        // Check stage clear
-        if (dotsLeft === 0) {
-          scoreRef.current += 500;
-          setScore(scoreRef.current);
-          if (isIgorMode && stageRef.current >= 2) {
-            finishGame(true);
-          } else {
-            const nextSt = stageRef.current + 1;
-            soundEngine.playVictory();
-            flashCallout(
-              isIgorMode
-                ? `ЛАБИРИНТ ${nextSt} / 2! ПРИЗРАКИ БЫСТРЕЕ!`
-                : `ЛАБИРИНТ ${nextSt}! СКОРОСТЬ ВЫШЕ!`,
-              true
-            );
-            initStage(nextSt);
+        // PvP Pac-vs-Pac Power Steal during frightened mode
+        if (mode === 'local2p' && frightened && frightenedByRef.current && playersRef.current.length === 2) {
+          const [p1, p2] = playersRef.current;
+          if (p1.alive && p2.alive && Math.hypot(p1.x - p2.x, p1.y - p2.y) < TILE * 0.72) {
+            const hunter = frightenedByRef.current === 'p1' ? p1 : p2;
+            const prey = frightenedByRef.current === 'p1' ? p2 : p1;
+            if (nowMs >= prey.shieldUntil) {
+              addPlayerPoints(hunter.id, 200);
+              prey.x = 9.5 * TILE;
+              prey.y = (prey.id === 'p1' ? 9.5 : 11.5) * TILE;
+              prey.shieldUntil = nowMs + 2200;
+              soundEngine.playExplosion(false);
+              flashCallout(
+                hunter.id === 'p1' ? 'P1 ПЕРЕХВАТИЛ P2! +200' : 'P2 ПЕРЕХВАТИЛ P1! +200',
+                true
+              );
+            }
           }
         }
 
-        // Move Ghosts with distinct classic AI personalities
+        // Check stage clear
+        if (dotsLeft === 0) {
+          if (mode === 'local2p') {
+            finishGame(scoreRef.current >= p2ScoreRef.current);
+          } else {
+            scoreRef.current += 500;
+            setScore(scoreRef.current);
+            if (isIgorMode && stageRef.current >= 2) {
+              finishGame(true);
+            } else {
+              const nextSt = stageRef.current + 1;
+              soundEngine.playVictory();
+              flashCallout(
+                isIgorMode
+                  ? `ЛАБИРИНТ ${nextSt} / 2! ПРИЗРАКИ БЫСТРЕЕ!`
+                  : `ЛАБИРИНТ ${nextSt}! СКОРОСТЬ ВЫШЕ!`,
+                true
+              );
+              initStage(nextSt);
+            }
+          }
+        }
+
+        // Move Ghosts with distinct classic AI personalities (target nearest alive player in 2P)
         const frozenGhosts = nowMs < ghostsFrozenUntilRef.current;
         if (!frozenGhosts) {
-          const p1 = playersRef.current[0];
           for (const g of ghostsRef.current) {
             if (nowMs < g.eatenRespawnUntil) continue;
+            const alivePlayers = playersRef.current.filter((pl) => pl.alive);
+            const targetPlayer =
+              alivePlayers.length <= 1
+                ? alivePlayers[0]
+                : alivePlayers.reduce((best, cur) =>
+                    Math.hypot(cur.x - g.x, cur.y - g.y) < Math.hypot(best.x - g.x, best.y - g.y)
+                      ? cur
+                      : best
+                  );
             const col = Math.max(0, Math.min(COLS - 1, Math.floor(g.x / TILE)));
             const row = Math.max(0, Math.min(ROWS - 1, Math.floor(g.y / TILE)));
             const cx = (col + 0.5) * TILE;
@@ -656,15 +711,13 @@ export const PacManArena: React.FC<PacManArenaProps> = ({
                   !isWall(col + d.dx, row + d.dy)
               );
               const choices = options.length > 0 ? options : allDirs.filter((d) => !isWall(col + d.dx, row + d.dy));
-              if (choices.length > 0 && p1) {
-                let targetX = p1.x;
-                let targetY = p1.y;
+              if (choices.length > 0 && targetPlayer) {
+                let targetX = targetPlayer.x;
+                let targetY = targetPlayer.y;
                 if (g.id === 1) {
-                  // Pinky targets 3 tiles ahead
-                  targetX += p1.dir.dx * TILE * 3;
-                  targetY += p1.dir.dy * TILE * 3;
-                } else if (g.id === 3 && Math.hypot(g.x - p1.x, g.y - p1.y) < TILE * 4) {
-                  // Clyde scatters when close
+                  targetX += targetPlayer.dir.dx * TILE * 3;
+                  targetY += targetPlayer.dir.dy * TILE * 3;
+                } else if (g.id === 3 && Math.hypot(g.x - targetPlayer.x, g.y - targetPlayer.y) < TILE * 4) {
                   targetX = TILE;
                   targetY = H - TILE;
                 }
@@ -701,23 +754,40 @@ export const PacManArena: React.FC<PacManArenaProps> = ({
               if (frightened) {
                 ghostComboRef.current += 1;
                 const bonus = 200 * Math.pow(2, Math.min(3, ghostComboRef.current - 1));
-                scoreRef.current += bonus;
-                setScore(scoreRef.current);
+                addPlayerPoints(p.id, bonus);
                 g.x = (g.homeCol + 0.5) * TILE;
                 g.y = (g.homeRow + 0.5) * TILE;
                 g.eatenRespawnUntil = nowMs + 2400;
                 soundEngine.playExplosion(false);
                 flashCallout(`ПРИЗРАК СЪЕДЕН! +${bonus}`, true);
               } else if (nowMs >= p.shieldUntil) {
-                livesRef.current -= 1;
-                setLives(livesRef.current);
                 soundEngine.playExplosion(true);
                 triggerShake();
-                if (livesRef.current <= 0) {
-                  finishGame(false);
+                if (mode === 'local2p' && p.id === 'p2') {
+                  p2LivesRef.current -= 1;
+                  setP2Lives(p2LivesRef.current);
+                  if (p2LivesRef.current <= 0) {
+                    finishGame(true);
+                  } else {
+                    p.x = 9.5 * TILE;
+                    p.y = 11.5 * TILE;
+                    p.shieldUntil = nowMs + 2400;
+                    flashCallout(`P2 ПОЙМАН! ЖИЗНЕЙ P2: ${p2LivesRef.current}`, true);
+                  }
                 } else {
-                  flashCallout(`ПОЙМАН! ОСТАЛОСЬ ЖИЗНЕЙ: ${livesRef.current}`, true);
-                  spawnActors(stageRef.current);
+                  livesRef.current -= 1;
+                  setLives(livesRef.current);
+                  if (livesRef.current <= 0) {
+                    finishGame(false);
+                  } else if (mode === 'local2p') {
+                    p.x = 9.5 * TILE;
+                    p.y = 9.5 * TILE;
+                    p.shieldUntil = nowMs + 2400;
+                    flashCallout(`P1 ПОЙМАН! ЖИЗНЕЙ P1: ${livesRef.current}`, true);
+                  } else {
+                    flashCallout(`ПОЙМАН! ОСТАЛОСЬ ЖИЗНЕЙ: ${livesRef.current}`, true);
+                    spawnActors(stageRef.current);
+                  }
                 }
                 break;
               }
@@ -940,13 +1010,25 @@ export const PacManArena: React.FC<PacManArenaProps> = ({
                   name={playerName}
                   ringColor={isAtari ? '#FCD34D' : modernDesign.leftPaddleColor}
                 />
-                {mode === 'local2p' ? 'Кооп 2P' : playerName}
+                {mode === 'local2p' ? '2P Дуэль в лабиринте' : playerName}
               </span>
-              <span className="font-bold text-amber-300">Счёт: {score}</span>
+              <span className="font-bold text-amber-300">
+                {mode === 'local2p' ? `P1: ${score}` : `Счёт: ${score}`}
+              </span>
+              {mode === 'local2p' && <span className="font-bold text-cyan-300">P2: {p2Score}</span>}
               <span className={mutedText}>
                 Ур. {stage}{isIgorMode ? '/2' : ''}
               </span>
-              <span className="text-rose-300">Жизни: {'●'.repeat(Math.max(0, lives))}</span>
+              <span className="text-rose-300">
+                {mode === 'local2p' ? (
+                  <>
+                    P1: {'●'.repeat(Math.max(0, lives))} ·{' '}
+                    <span className="text-cyan-300">P2: {'●'.repeat(Math.max(0, p2Lives))}</span>
+                  </>
+                ) : (
+                  <>Жизни: {'●'.repeat(Math.max(0, lives))}</>
+                )}
+              </span>
               <span className="text-cyan-300">Скорость: {speedPct}%</span>
             </div>
 
@@ -1018,7 +1100,7 @@ export const PacManArena: React.FC<PacManArenaProps> = ({
                   </div>
                   <p className="text-xs sm:text-sm text-[#d6cdc1] max-w-md leading-relaxed">
                     {mode === 'local2p'
-                      ? 'Кооп на двоих: Игрок 1 (WASD) + Игрок 2 (Стрелки). Собирайте точки, ешьте супер-пилюли и охотьтесь на призраков!'
+                      ? 'Дуэль 1 на 1: P1 (WASD) против P2 (Стрелки)! Глотайте точки, вишни и супер-пилюли — под пилюлей можно съесть самого соперника (+200)!'
                       : isIgorMode
                         ? 'Цель победы над И-И-горем: съешь все точки и пройди 2 лабиринта (Ур. 1/2 и Ур. 2/2) за 3 жизни! Глотай угловые супер-пилюли и жми финты 1–4!'
                         : 'Собирайте все точки и вишни, глотайте угловые супер-пилюли, чтобы съедать призраков за x2–x8 комбо. Скорость растёт с каждым уровнем!'}
@@ -1049,11 +1131,29 @@ export const PacManArena: React.FC<PacManArenaProps> = ({
               {playState === 'gameover' && (
                 <div className="absolute inset-0 z-20 bg-black/82 flex flex-col items-center justify-center p-6 text-center space-y-4">
                   <Trophy className="w-10 h-10 text-amber-400" />
-                  <div className={`text-lg sm:text-2xl font-bold ${matchWon ? 'text-amber-300' : 'text-rose-300'}`}>
-                    {matchWon ? 'ЛАБИРИНТ И-И-ГОРЯ ПРОЙДЕН!' : 'ИГРА ОКОНЧЕНА'}
+                  <div
+                    className={`text-lg sm:text-2xl font-bold ${
+                      mode === 'local2p'
+                        ? matchWon
+                          ? 'text-amber-300'
+                          : 'text-cyan-300'
+                        : matchWon
+                          ? 'text-amber-300'
+                          : 'text-rose-300'
+                    }`}
+                  >
+                    {mode === 'local2p'
+                      ? matchWon
+                        ? 'ПОБЕДИЛ ИГРОК 1!'
+                        : 'ПОБЕДИЛ ИГРОК 2!'
+                      : matchWon
+                        ? 'ЛАБИРИНТ И-И-ГОРЯ ПРОЙДЕН!'
+                        : 'ИГРА ОКОНЧЕНА'}
                   </div>
                   <div className="text-sm font-mono-tabular text-[#e0d6c9]">
-                    Очки: {score} · Уровень: {stage}{isIgorMode ? '/2' : ''}
+                    Очки: {score}
+                    {mode === 'local2p' ? ` · P2: ${p2Score}` : ''} · Уровень: {stage}
+                    {isIgorMode ? '/2' : ''}
                   </div>
                   <button
                     type="button"

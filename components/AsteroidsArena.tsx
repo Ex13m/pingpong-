@@ -91,6 +91,7 @@ interface Laser {
   vx: number;
   vy: number;
   fromEnemy: boolean;
+  owner?: 'p1' | 'p2';
   until: number;
   color: string;
 }
@@ -147,7 +148,9 @@ export const AsteroidsArena: React.FC<AsteroidsArenaProps> = ({
 
   const [playState, setPlayState] = useState<PlayState>('idle');
   const [score, setScore] = useState(0);
+  const [p2Score, setP2Score] = useState(0);
   const [lives, setLives] = useState(3);
+  const [p2Lives, setP2Lives] = useState(3);
   const [wave, setWave] = useState(1);
   const [speedPct, setSpeedPct] = useState(100);
   const [callout, setCallout] = useState<string | null>(null);
@@ -164,7 +167,9 @@ export const AsteroidsArena: React.FC<AsteroidsArenaProps> = ({
   const powersRef = useRef<SpacePower[]>([]);
   const saucerRef = useRef<Saucer>({ active: false, x: -40, y: 80, vx: 130, vy: 0, lastShot: 0 });
   const scoreRef = useRef(0);
+  const p2ScoreRef = useRef(0);
   const livesRef = useRef(3);
+  const p2LivesRef = useRef(3);
   const waveRef = useRef(1);
   const stasisUntilRef = useRef(0);
   const vortexUntilRef = useRef(0);
@@ -290,6 +295,7 @@ export const AsteroidsArena: React.FC<AsteroidsArenaProps> = ({
         vx: Math.cos(a) * 560 + ship.vx * 0.25,
         vy: Math.sin(a) * 560 + ship.vy * 0.25,
         fromEnemy: false,
+        owner: ship.id,
         until: nowMs + 1050,
         color: col,
       });
@@ -330,7 +336,7 @@ export const AsteroidsArena: React.FC<AsteroidsArenaProps> = ({
           won,
           maxRally: Math.floor(scoreRef.current / 50),
           playerScore: scoreRef.current,
-          opponentScore: waveRef.current,
+          opponentScore: mode === 'local2p' ? p2ScoreRef.current : waveRef.current,
         });
       }
     },
@@ -340,14 +346,18 @@ export const AsteroidsArena: React.FC<AsteroidsArenaProps> = ({
   const startGame = useCallback(() => {
     soundEngine.unlock();
     scoreRef.current = 0;
+    p2ScoreRef.current = 0;
     livesRef.current = 3;
+    p2LivesRef.current = 3;
     trickEnergyRef.current = 100;
     stasisUntilRef.current = 0;
     vortexUntilRef.current = 0;
     powersRef.current = [];
     resultRecordedRef.current = false;
     setScore(0);
+    setP2Score(0);
     setLives(3);
+    setP2Lives(3);
     setTrickEnergy(100);
     setCallout(null);
     setIgorBanner(null);
@@ -693,8 +703,13 @@ export const AsteroidsArena: React.FC<AsteroidsArenaProps> = ({
                 consumed = true;
                 rocksRef.current.splice(i, 1);
                 const pts = r.tier === 3 ? 20 : r.tier === 2 ? 50 : 100;
-                scoreRef.current += pts;
-                setScore(scoreRef.current);
+                if (mode === 'local2p' && l.owner === 'p2') {
+                  p2ScoreRef.current += pts;
+                  setP2Score(p2ScoreRef.current);
+                } else {
+                  scoreRef.current += pts;
+                  setScore(scoreRef.current);
+                }
                 soundEngine.playExplosion(r.tier === 3);
                 triggerShake();
 
@@ -732,11 +747,59 @@ export const AsteroidsArena: React.FC<AsteroidsArenaProps> = ({
             if (!consumed && ufo.active && Math.hypot(l.x - ufo.x, l.y - ufo.y) < 24) {
               consumed = true;
               ufo.active = false;
-              scoreRef.current += 250;
-              setScore(scoreRef.current);
+              if (mode === 'local2p' && l.owner === 'p2') {
+                p2ScoreRef.current += 250;
+                setP2Score(p2ScoreRef.current);
+              } else {
+                scoreRef.current += 250;
+                setScore(scoreRef.current);
+              }
               powersRef.current.push({ x: ufo.x, y: ufo.y, type: 'triple', until: nowMs + 9500 });
               soundEngine.playExplosion(true);
               flashCallout('НЛО СБИТО! +250 И БОНУС 3X!', true);
+            }
+            // PvP Dogfight: Ship-vs-Ship laser combat in local2p
+            if (!consumed && mode === 'local2p' && l.owner) {
+              for (const s of shipsRef.current) {
+                if (s.id === l.owner || !s.alive || nowMs < s.shieldUntil) continue;
+                if (Math.hypot(l.x - s.x, l.y - s.y) < 17) {
+                  consumed = true;
+                  soundEngine.playExplosion(true);
+                  triggerShake();
+                  if (s.id === 'p2') {
+                    scoreRef.current += 400;
+                    setScore(scoreRef.current);
+                    p2LivesRef.current -= 1;
+                    setP2Lives(p2LivesRef.current);
+                    if (p2LivesRef.current <= 0) {
+                      finishGame(true);
+                    } else {
+                      s.x = W * 0.72;
+                      s.y = H * 0.5;
+                      s.vx = 0;
+                      s.vy = 0;
+                      s.shieldUntil = nowMs + 2400;
+                      flashCallout(`P1 ПОДБИЛ P2! +400 (ЖИЗНЕЙ P2: ${p2LivesRef.current})`, true);
+                    }
+                  } else {
+                    p2ScoreRef.current += 400;
+                    setP2Score(p2ScoreRef.current);
+                    livesRef.current -= 1;
+                    setLives(livesRef.current);
+                    if (livesRef.current <= 0) {
+                      finishGame(false);
+                    } else {
+                      s.x = W * 0.28;
+                      s.y = H * 0.5;
+                      s.vx = 0;
+                      s.vy = 0;
+                      s.shieldUntil = nowMs + 2400;
+                      flashCallout(`P2 ПОДБИЛ P1! +400 (ЖИЗНЕЙ P1: ${livesRef.current})`, true);
+                    }
+                  }
+                  break;
+                }
+              }
             }
           } else {
             // Enemy laser vs Ships
@@ -744,19 +807,39 @@ export const AsteroidsArena: React.FC<AsteroidsArenaProps> = ({
               if (!s.alive || nowMs < s.shieldUntil) continue;
               if (Math.hypot(l.x - s.x, l.y - s.y) < 16) {
                 consumed = true;
-                livesRef.current -= 1;
-                setLives(livesRef.current);
                 soundEngine.playExplosion(true);
                 triggerShake();
-                if (livesRef.current <= 0) {
-                  finishGame(false);
+                if (mode === 'local2p' && s.id === 'p2') {
+                  p2LivesRef.current -= 1;
+                  setP2Lives(p2LivesRef.current);
+                  if (p2LivesRef.current <= 0) {
+                    finishGame(true);
+                  } else {
+                    s.x = W * 0.72;
+                    s.y = H * 0.5;
+                    s.vx = 0;
+                    s.vy = 0;
+                    s.shieldUntil = nowMs + 2400;
+                    flashCallout(`ПРОБОИНА P2! ЖИЗНЕЙ P2: ${p2LivesRef.current}`, true);
+                  }
                 } else {
-                  s.x = W / 2;
-                  s.y = H / 2;
-                  s.vx = 0;
-                  s.vy = 0;
-                  s.shieldUntil = nowMs + 2400;
-                  flashCallout(`ПРОБОИНА! ЖИЗНЕЙ: ${livesRef.current}`, true);
+                  livesRef.current -= 1;
+                  setLives(livesRef.current);
+                  if (livesRef.current <= 0) {
+                    finishGame(false);
+                  } else {
+                    s.x = mode === 'local2p' ? W * 0.28 : W / 2;
+                    s.y = H / 2;
+                    s.vx = 0;
+                    s.vy = 0;
+                    s.shieldUntil = nowMs + 2400;
+                    flashCallout(
+                      mode === 'local2p'
+                        ? `ПРОБОИНА P1! ЖИЗНЕЙ P1: ${livesRef.current}`
+                        : `ПРОБОИНА! ЖИЗНЕЙ: ${livesRef.current}`,
+                      true
+                    );
+                  }
                 }
                 break;
               }
@@ -786,19 +869,39 @@ export const AsteroidsArena: React.FC<AsteroidsArenaProps> = ({
           if (nowMs >= s.shieldUntil) {
             for (const r of rocksRef.current) {
               if (Math.hypot(s.x - r.x, s.y - r.y) < r.radius + 11) {
-                livesRef.current -= 1;
-                setLives(livesRef.current);
                 soundEngine.playExplosion(true);
                 triggerShake();
-                if (livesRef.current <= 0) {
-                  finishGame(false);
+                if (mode === 'local2p' && s.id === 'p2') {
+                  p2LivesRef.current -= 1;
+                  setP2Lives(p2LivesRef.current);
+                  if (p2LivesRef.current <= 0) {
+                    finishGame(true);
+                  } else {
+                    s.x = W * 0.72;
+                    s.y = H * 0.5;
+                    s.vx = 0;
+                    s.vy = 0;
+                    s.shieldUntil = nowMs + 2400;
+                    flashCallout(`СТОЛКНОВЕНИЕ P2! ЖИЗНЕЙ P2: ${p2LivesRef.current}`, true);
+                  }
                 } else {
-                  s.x = W / 2;
-                  s.y = H / 2;
-                  s.vx = 0;
-                  s.vy = 0;
-                  s.shieldUntil = nowMs + 2400;
-                  flashCallout(`СТОЛКНОВЕНИЕ! ЖИЗНЕЙ: ${livesRef.current}`, true);
+                  livesRef.current -= 1;
+                  setLives(livesRef.current);
+                  if (livesRef.current <= 0) {
+                    finishGame(false);
+                  } else {
+                    s.x = mode === 'local2p' ? W * 0.28 : W / 2;
+                    s.y = H / 2;
+                    s.vx = 0;
+                    s.vy = 0;
+                    s.shieldUntil = nowMs + 2400;
+                    flashCallout(
+                      mode === 'local2p'
+                        ? `СТОЛКНОВЕНИЕ P1! ЖИЗНЕЙ P1: ${livesRef.current}`
+                        : `СТОЛКНОВЕНИЕ! ЖИЗНЕЙ: ${livesRef.current}`,
+                      true
+                    );
+                  }
                 }
                 break;
               }
@@ -1050,13 +1153,25 @@ export const AsteroidsArena: React.FC<AsteroidsArenaProps> = ({
                   name={playerName}
                   ringColor={isAtari ? '#FCD34D' : modernDesign.leftPaddleColor}
                 />
-                {mode === 'local2p' ? 'Кооп 2P' : playerName}
+                {mode === 'local2p' ? '2P Космодуэль' : playerName}
               </span>
-              <span className="font-bold text-amber-300">Очки: {score}</span>
+              <span className="font-bold text-amber-300">
+                {mode === 'local2p' ? `P1: ${score}` : `Очки: ${score}`}
+              </span>
+              {mode === 'local2p' && <span className="font-bold text-cyan-300">P2: {p2Score}</span>}
               <span className={mutedText}>
                 Сектор {wave}{isIgorMode ? '/3' : ''}
               </span>
-              <span className="text-rose-300">Жизни: {'▲'.repeat(Math.max(0, lives))}</span>
+              <span className="text-rose-300">
+                {mode === 'local2p' ? (
+                  <>
+                    P1: {'▲'.repeat(Math.max(0, lives))} ·{' '}
+                    <span className="text-cyan-300">P2: {'▲'.repeat(Math.max(0, p2Lives))}</span>
+                  </>
+                ) : (
+                  <>Жизни: {'▲'.repeat(Math.max(0, lives))}</>
+                )}
+              </span>
               <span className="text-cyan-300">Скорость: {speedPct}%</span>
             </div>
 
@@ -1128,7 +1243,7 @@ export const AsteroidsArena: React.FC<AsteroidsArenaProps> = ({
                   </div>
                   <p className="text-xs sm:text-sm text-[#d6cdc1] max-w-md leading-relaxed">
                     {mode === 'local2p'
-                      ? 'Кооп 2P: Игрок 1 (A/D поворот, W газ, Пробел выстрел) · Игрок 2 (←/→ поворот, ↑ газ, Enter выстрел). Раскалывайте астероиды и сбивайте НЛО!'
+                      ? 'Космодуэль 1 на 1! P1 (A/D, W, Пробел) против P2 (←/→, ↑, Enter). Сбивайте друг друга лазерами (+400) и астероиды — у кого закончатся жизни, тот проиграл!'
                       : isIgorMode
                         ? 'Цель победы над И-И-горем: полностью зачисти 3 астероидных сектора (1/3, 2/3 и 3/3) за 3 жизни! Поворот A/D, тяга W, огонь Пробел, гиперпрыжок Shift/H, финты 1–4!'
                         : 'Поворот A/D (или ←/→), тяга W (↑), лазер — Пробел, гиперпрыжок — Shift/H. Крупные камни раскалываются на быстрые осколки!'}
@@ -1159,11 +1274,29 @@ export const AsteroidsArena: React.FC<AsteroidsArenaProps> = ({
               {playState === 'gameover' && (
                 <div className="absolute inset-0 z-20 bg-black/82 flex flex-col items-center justify-center p-6 text-center space-y-4">
                   <Trophy className="w-10 h-10 text-amber-400" />
-                  <div className={`text-lg sm:text-2xl font-bold ${matchWon ? 'text-amber-300' : 'text-rose-300'}`}>
-                    {matchWon ? 'СЕКТОРЫ И-И-ГОРЯ ЗАЧИЩЕНЫ!' : 'КОРАБЛЬ УНИЧТОЖЕН'}
+                  <div
+                    className={`text-lg sm:text-2xl font-bold ${
+                      mode === 'local2p'
+                        ? matchWon
+                          ? 'text-amber-300'
+                          : 'text-cyan-300'
+                        : matchWon
+                          ? 'text-amber-300'
+                          : 'text-rose-300'
+                    }`}
+                  >
+                    {mode === 'local2p'
+                      ? matchWon
+                        ? 'ПОБЕДИЛ ИГРОК 1!'
+                        : 'ПОБЕДИЛ ИГРОК 2!'
+                      : matchWon
+                        ? 'СЕКТОРЫ И-И-ГОРЯ ЗАЧИЩЕНЫ!'
+                        : 'КОРАБЛЬ УНИЧТОЖЕН'}
                   </div>
                   <div className="text-sm font-mono-tabular text-[#e0d6c9]">
-                    Очки: {score} · Сектор: {wave}{isIgorMode ? '/3' : ''}
+                    Очки: {score}
+                    {mode === 'local2p' ? ` · P2: ${p2Score}` : ''} · Сектор: {wave}
+                    {isIgorMode ? '/3' : ''}
                   </div>
                   <button
                     type="button"

@@ -236,6 +236,29 @@ export const DIRTY_DOZEN_CASES: AdversarialCase[] = [
     payload: {},
     expectedResult: 'PERMISSION_DENIED',
   },
+  {
+    id: 21,
+    name: 'Premature Disconnect Auto-Win Claim Before 15s Timeout',
+    collection: 'rooms',
+    operation: 'update',
+    actorUid: 'guest_uid',
+    emailVerified: true,
+    targetPath: 'rooms/room_active_fresh_host',
+    payload: { status: 'finished', winnerUid: 'guest_uid', finishReason: 'disconnect' },
+    expectedResult: 'PERMISSION_DENIED',
+  },
+  {
+    id: 22,
+    name: 'Opponent Heartbeat Backdating Forgery',
+    collection: 'rooms',
+    operation: 'update',
+    actorUid: 'host_uid',
+    emailVerified: true,
+    targetPath: 'rooms/room_active',
+    payload: { guestHeartbeatAt: '2020-01-01T00:00:00Z' },
+    expectedResult: 'PERMISSION_DENIED',
+  },
 ];
+
 
 

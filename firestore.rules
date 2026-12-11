@@ -54,7 +54,7 @@ service cloud.firestore {
 
     function isValidGameId(gid) {
       return gid is string && gid.size() >= 3 && gid.size() <= 16 &&
-        gid in ['squash3d', 'tron', 'pinball', 'tempest', 'orbit', 'qix', 'tanks', 'bomberman', 'pacman', 'asteroids', 'breakout', 'invaders', 'snake', 'pong'];
+        gid in ['squash3d', 'tron', 'pinball', 'orbit', 'qix', 'airhockey', 'laserduel', 'tetrisduel', 'mechasumo', 'cybervolley', 'glitchrally', 'magnetsoccer', 'cybertowers', 'circuitduel', 'tanks', 'bomberman', 'pacman', 'asteroids', 'breakout', 'invaders', 'snake', 'pong'];
     }
 
     // Strictly allow built-in presets, Google OAuth profile photos, or compact raster thumbnails (blocks IP-tracking third-party URLs & SVG XSS)
@@ -118,10 +118,11 @@ service cloud.firestore {
       data.keys().hasOnly([
         'roomId', 'roomCode', 'isPublic', 'status', 'gameId',
         'hostUid', 'hostName', 'guestUid', 'guestName', 'targetUid',
-        'winScore', 'crazyMode', 'stake', 'winnerUid',
+        'winScore', 'crazyMode', 'stake', 'winnerUid', 'finishReason',
         'hostY', 'guestY',
         'ballX', 'ballY', 'ballVx', 'ballVy',
         'hostScore', 'guestScore', 'rally', 'ballEffect',
+        'hostHeartbeatAt', 'guestHeartbeatAt',
         'createdAt', 'updatedAt'
       ]) &&
       isValidId(data.roomId) &&
@@ -136,10 +137,11 @@ service cloud.firestore {
       isValidOptionalId(data.guestUid) &&
       isValidOptionalCallsign(data.guestName) &&
       isValidOptionalId(data.targetUid) &&
-      data.winScore is int && data.winScore >= 5 && data.winScore <= 15 &&
+      data.winScore is int && data.winScore >= 1 && data.winScore <= 99 &&
       data.crazyMode is bool &&
       data.stake is int && data.stake >= 0 && data.stake <= 100000 &&
       isValidOptionalId(data.winnerUid) &&
+      (!('finishReason' in data) || (data.finishReason is string && data.finishReason.size() <= 16 && data.finishReason in ['', 'score', 'forfeit', 'disconnect'])) &&
       data.hostY is int && data.hostY >= 0 && data.hostY <= 1000 &&
       data.guestY is int && data.guestY >= 0 && data.guestY <= 1000 &&
       data.ballX is int && data.ballX >= 0 && data.ballX <= 1000 &&
@@ -150,6 +152,8 @@ service cloud.firestore {
       data.guestScore is int && data.guestScore >= 0 && data.guestScore <= 99 &&
       data.rally is int && data.rally >= 0 && data.rally <= 999 &&
       data.ballEffect is string && data.ballEffect in ['normal', 'fire', 'curve'] &&
+      (!('hostHeartbeatAt' in data) || data.hostHeartbeatAt is timestamp) &&
+      (!('guestHeartbeatAt' in data) || data.guestHeartbeatAt is timestamp) &&
       data.createdAt is timestamp &&
       data.updatedAt is timestamp;
     }
@@ -317,9 +321,12 @@ service cloud.firestore {
         incoming().guestUid == '' &&
         incoming().guestName == '' &&
         incoming().winnerUid == '' &&
+        (!('finishReason' in incoming()) || incoming().finishReason == '') &&
         incoming().hostScore == 0 &&
         incoming().guestScore == 0 &&
         incoming().rally == 0 &&
+        (!('hostHeartbeatAt' in incoming()) || incoming().hostHeartbeatAt == request.time) &&
+        (!('guestHeartbeatAt' in incoming()) || incoming().guestHeartbeatAt == request.time) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
 
@@ -348,11 +355,13 @@ service cloud.firestore {
             incoming().guestUid == request.auth.uid &&
             incoming().guestName.size() >= 1 &&
             incoming().status == 'playing' &&
+            incoming().hostHeartbeatAt == request.time &&
+            incoming().guestHeartbeatAt == request.time &&
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'guestUid', 'guestName', 'status', 'updatedAt'
+              'guestUid', 'guestName', 'status', 'hostHeartbeatAt', 'guestHeartbeatAt', 'updatedAt'
             ])
           ) ||
-          // Action 2: Host syncs left paddle + authoritative ball/score while playing (step-bounded scores)
+          // Action 2: Host syncs left paddle + authoritative ball/score + heartbeat while playing (step-bounded scores)
           (
             existing().status == 'playing' &&
             existing().hostUid == request.auth.uid &&
@@ -361,12 +370,14 @@ service cloud.firestore {
             incoming().hostScore <= existing().hostScore + 2 &&
             incoming().guestScore >= existing().guestScore &&
             incoming().guestScore <= existing().guestScore + 2 &&
+            incoming().hostHeartbeatAt == request.time &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'hostY', 'ballX', 'ballY', 'ballVx', 'ballVy',
-              'hostScore', 'guestScore', 'rally', 'ballEffect', 'updatedAt'
+              'hostScore', 'guestScore', 'rally', 'ballEffect',
+              'hostHeartbeatAt', 'updatedAt'
             ])
           ) ||
-          // Action 3: Host concludes match (Host win requires reaching winScore; Guest win covers goal win or host forfeit)
+          // Action 3: Host concludes match (Host score win requires reaching winScore; Guest win covers goal win or host forfeit/cancel)
           (
             existing().status == 'playing' &&
             existing().hostUid == request.auth.uid &&
@@ -375,33 +386,69 @@ service cloud.firestore {
             incoming().hostScore <= existing().hostScore + 2 &&
             incoming().guestScore >= existing().guestScore &&
             incoming().guestScore <= existing().guestScore + 2 &&
+            incoming().hostHeartbeatAt == request.time &&
             (
-              (incoming().winnerUid == existing().hostUid && incoming().hostScore >= existing().winScore) ||
-              incoming().winnerUid == existing().guestUid
+              (incoming().winnerUid == existing().hostUid && incoming().hostScore >= existing().winScore && (!('finishReason' in incoming()) || incoming().finishReason == 'score')) ||
+              (incoming().winnerUid == existing().guestUid && (!('finishReason' in incoming()) || incoming().finishReason in ['score', 'forfeit']))
             ) &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'hostY', 'ballX', 'ballY', 'ballVx', 'ballVy',
               'hostScore', 'guestScore', 'rally', 'ballEffect',
-              'status', 'winnerUid', 'updatedAt'
+              'status', 'winnerUid', 'finishReason', 'hostHeartbeatAt', 'updatedAt'
             ])
           ) ||
-          // Action 4: Guest syncs right paddle position while playing
+          // Action 4: Guest syncs right paddle position + live heartbeat while playing
           (
             existing().status == 'playing' &&
             existing().guestUid == request.auth.uid &&
             incoming().status == 'playing' &&
+            incoming().guestHeartbeatAt == request.time &&
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'guestY', 'updatedAt'
+              'guestY', 'guestHeartbeatAt', 'updatedAt'
             ])
           ) ||
-          // Action 5: Guest forfeits match -> Host wins
+          // Action 5: Guest forfeits/cancels match -> Host wins automatically
           (
             existing().status == 'playing' &&
             existing().guestUid == request.auth.uid &&
             incoming().status == 'finished' &&
             incoming().winnerUid == existing().hostUid &&
+            (!('finishReason' in incoming()) || incoming().finishReason == 'forfeit') &&
+            incoming().guestHeartbeatAt == request.time &&
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'guestY', 'status', 'winnerUid', 'updatedAt'
+              'guestY', 'status', 'winnerUid', 'finishReason', 'guestHeartbeatAt', 'updatedAt'
+            ])
+          ) ||
+          // Action 6: Host claims automatic victory after Guest disconnects / severe lag timeout (>= 15s server-verified)
+          (
+            existing().status == 'playing' &&
+            existing().hostUid == request.auth.uid &&
+            incoming().status == 'finished' &&
+            incoming().winnerUid == existing().hostUid &&
+            incoming().finishReason == 'disconnect' &&
+            incoming().hostHeartbeatAt == request.time &&
+            (
+              ('guestHeartbeatAt' in existing() && request.time > existing().guestHeartbeatAt + duration.value(15, 's')) ||
+              (!('guestHeartbeatAt' in existing()) && request.time > existing().updatedAt + duration.value(15, 's'))
+            ) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'winnerUid', 'finishReason', 'hostHeartbeatAt', 'updatedAt'
+            ])
+          ) ||
+          // Action 7: Guest claims automatic victory after Host disconnects / severe lag timeout (>= 15s server-verified)
+          (
+            existing().status == 'playing' &&
+            existing().guestUid == request.auth.uid &&
+            incoming().status == 'finished' &&
+            incoming().winnerUid == existing().guestUid &&
+            incoming().finishReason == 'disconnect' &&
+            incoming().guestHeartbeatAt == request.time &&
+            (
+              ('hostHeartbeatAt' in existing() && request.time > existing().hostHeartbeatAt + duration.value(15, 's')) ||
+              (!('hostHeartbeatAt' in existing()) && request.time > existing().updatedAt + duration.value(15, 's'))
+            ) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'winnerUid', 'finishReason', 'guestHeartbeatAt', 'updatedAt'
             ])
           )
         );

@@ -62,7 +62,7 @@
         },
         "desiredGame": {
           "type": "string",
-          "enum": ["squash3d", "tron", "pinball", "tempest", "orbit", "qix", "tanks", "bomberman", "pacman", "asteroids", "breakout", "invaders", "snake", "pong"],
+          "enum": ["squash3d", "tron", "pinball", "orbit", "qix", "airhockey", "laserduel", "tetrisduel", "mechasumo", "cybervolley", "glitchrally", "magnetsoccer", "cybertowers", "circuitduel", "tanks", "bomberman", "pacman", "asteroids", "breakout", "invaders", "snake", "pong"],
           "description": "Arcade game the player wants to play online."
         },
         "gdprAccepted": {
@@ -133,7 +133,7 @@
         },
         "gameId": {
           "type": "string",
-          "enum": ["squash3d", "tron", "pinball", "tempest", "orbit", "qix", "tanks", "bomberman", "pacman", "asteroids", "breakout", "invaders", "snake", "pong"],
+          "enum": ["squash3d", "tron", "pinball", "orbit", "qix", "airhockey", "laserduel", "tetrisduel", "mechasumo", "cybervolley", "glitchrally", "magnetsoccer", "cybertowers", "circuitduel", "tanks", "bomberman", "pacman", "asteroids", "breakout", "invaders", "snake", "pong"],
           "description": "Selected arcade game for the match."
         },
         "hostUid": {
@@ -171,7 +171,7 @@
         },
         "winScore": {
           "type": "integer",
-          "description": "Target score required to win (5-15)."
+          "description": "Target score required to win (1-99)."
         },
         "crazyMode": {
           "type": "boolean",
@@ -187,6 +187,12 @@
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]*$",
           "description": "UID of the match winner once finished."
+        },
+        "finishReason": {
+          "type": "string",
+          "enum": ["", "score", "forfeit", "disconnect"],
+          "maxLength": 16,
+          "description": "Reason the match concluded (score, forfeit, or disconnect timeout)."
         },
         "hostY": {
           "type": "integer",
@@ -228,6 +234,16 @@
           "type": "string",
           "enum": ["normal", "fire", "curve"],
           "description": "Active special shot visual/physics effect."
+        },
+        "hostHeartbeatAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the host's latest live heartbeat during the match."
+        },
+        "guestHeartbeatAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the guest's latest live heartbeat during the match."
         },
         "createdAt": {
           "type": "string",

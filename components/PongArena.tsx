@@ -16,6 +16,7 @@ import {
   Snowflake,
   Square,
   Trophy,
+  WifiOff,
   Zap,
 } from 'lucide-react';
 import {
@@ -64,9 +65,11 @@ interface PongArenaProps {
     rally: number;
     ballEffect: BallEffect;
     winnerUid?: string;
+    finishReason?: 'score' | 'forfeit';
   }) => void;
   onSyncGuestPaddle?: (guestY: number) => void;
   onForfeitOnline?: (guestY: number) => void;
+  onClaimDisconnectWin?: () => Promise<boolean> | void;
   onRecordResult?: (result: {
     mode: GameMode;
     cpuDifficulty: CpuDifficulty;
@@ -135,6 +138,7 @@ export const PongArena: React.FC<PongArenaProps> = ({
   onSyncHostState,
   onSyncGuestPaddle,
   onForfeitOnline,
+  onClaimDisconnectWin,
   onRecordResult,
   onExitOnlineMatch,
   onOpenTokenShop,
@@ -219,6 +223,16 @@ export const PongArena: React.FC<PongArenaProps> = ({
   const [calloutText, setCalloutText] = useState<string | null>(null);
   const [igorBanner, setIgorBanner] = useState<string | null>(null);
   const [shaking, setShaking] = useState(false);
+
+  // Online connection watchdog (handles slow lag / disconnects -> 15s server-verified auto-win)
+  const [opponentStaleSec, setOpponentStaleSec] = useState(0);
+  const [isLocalOffline, setIsLocalOffline] = useState(() =>
+    typeof navigator !== 'undefined' ? !navigator.onLine : false
+  );
+  const lastOppHbServerMsRef = useRef<number>(0);
+  const lastOppHbLocalSeenRef = useRef<number>(Date.now());
+  const disconnectRoomIdRef = useRef<string | null>(null);
+  const lastDisconnectClaimMsRef = useRef<number>(0);
 
   // Режим «И-И-горь» player tricks energy & timers
   const [trickEnergy, setTrickEnergy] = useState(100);
@@ -494,10 +508,108 @@ export const PongArena: React.FC<PongArenaProps> = ({
       rightScoreRef.current = onlineRoom.guestScore;
       setLeftScore(onlineRoom.hostScore);
       setRightScore(onlineRoom.guestScore);
+      setOpponentStaleSec(0);
       const winSide = onlineRoom.winnerUid === onlineRoom.hostUid ? 'left' : 'right';
       concludeMatch(winSide);
     }
   }, [mode, onlineRoom, isOnlineHost, isOnlineGuest, startGame, concludeMatch]);
+
+  // Track local browser online/offline state so we don't blame opponent if OUR Wi-Fi dropped
+  useEffect(() => {
+    const handleOnline = () => setIsLocalOffline(false);
+    const handleOffline = () => setIsLocalOffline(true);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  // Clock-skew-immune tracker for opponent's latest server heartbeat timestamp
+  useEffect(() => {
+    if (mode !== 'online' || !onlineRoom || onlineRoom.status !== 'playing') {
+      disconnectRoomIdRef.current = null;
+      setOpponentStaleSec(0);
+      return;
+    }
+
+    const oppHb = isOnlineHost ? onlineRoom.guestHeartbeatAt : onlineRoom.hostHeartbeatAt;
+    const oppMs = oppHb?.toMillis?.() ?? 0;
+
+    if (disconnectRoomIdRef.current !== onlineRoom.roomId) {
+      disconnectRoomIdRef.current = onlineRoom.roomId;
+      lastOppHbServerMsRef.current = oppMs;
+      lastOppHbLocalSeenRef.current = Date.now();
+      lastDisconnectClaimMsRef.current = 0;
+      setOpponentStaleSec(0);
+      return;
+    }
+
+    if (oppMs > lastOppHbServerMsRef.current) {
+      lastOppHbServerMsRef.current = oppMs;
+      lastOppHbLocalSeenRef.current = Date.now();
+      setOpponentStaleSec(0);
+    }
+  }, [
+    mode,
+    onlineRoom?.roomId,
+    onlineRoom?.status,
+    onlineRoom?.hostHeartbeatAt,
+    onlineRoom?.guestHeartbeatAt,
+    isOnlineHost,
+  ]);
+
+  // Keepalive heartbeat (every 2.5s) + disconnect timeout auto-win watchdog (warns at 5s, claims auto-win at 16s)
+  useEffect(() => {
+    if (mode !== 'online' || !onlineRoom || onlineRoom.status !== 'playing') return;
+
+    const keepaliveId = window.setInterval(() => {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      if (isOnlineHost) {
+        onSyncHostState?.({
+          hostY: Math.round((leftYRef.current / COURT_H) * 1000),
+          ballX: Math.round((ballXRef.current / COURT_W) * 1000),
+          ballY: Math.round((ballYRef.current / COURT_H) * 1000),
+          ballVx: Math.round(ballVxRef.current),
+          ballVy: Math.round(ballVyRef.current),
+          hostScore: leftScoreRef.current,
+          guestScore: rightScoreRef.current,
+          rally: rallyRef.current,
+          ballEffect: ballEffectRef.current,
+        });
+      } else if (isOnlineGuest) {
+        onSyncGuestPaddle?.(Math.round((rightYRef.current / COURT_H) * 1000));
+      }
+    }, 2500);
+
+    const watchdogId = window.setInterval(() => {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        setIsLocalOffline(true);
+        return;
+      }
+      const stale = Math.max(0, Math.floor((Date.now() - lastOppHbLocalSeenRef.current) / 1000));
+      setOpponentStaleSec(stale);
+      if (stale >= 16 && Date.now() - lastDisconnectClaimMsRef.current >= 2000) {
+        lastDisconnectClaimMsRef.current = Date.now();
+        void onClaimDisconnectWin?.();
+      }
+    }, 1000);
+
+    return () => {
+      window.clearInterval(keepaliveId);
+      window.clearInterval(watchdogId);
+    };
+  }, [
+    mode,
+    onlineRoom?.roomId,
+    onlineRoom?.status,
+    isOnlineHost,
+    isOnlineGuest,
+    onSyncHostState,
+    onSyncGuestPaddle,
+    onClaimDisconnectWin,
+  ]);
 
   // Reset to idle when switching local modes/difficulty
   useEffect(() => {
@@ -1471,6 +1583,7 @@ export const PongArena: React.FC<PongArenaProps> = ({
         rally: 0,
         ballEffect: 'normal',
         winnerUid: onlineRoom.guestUid,
+        finishReason: 'forfeit',
       });
       concludeMatch('right');
     } else if (isOnlineGuest) {
@@ -1627,10 +1740,11 @@ export const PongArena: React.FC<PongArenaProps> = ({
                   </button>
                 </>
               )}
-              {mode === 'online' && playState === 'playing' && (
+              {mode === 'online' && (playState === 'playing' || playState === 'countdown') && (
                 <button
                   type="button"
                   onClick={handleForfeit}
+                  title="Отменить игру и сдаться — сопернику засчитается автопобеда"
                   className="px-3 py-1.5 rounded-lg border border-rose-500/50 text-rose-200 hover:bg-rose-950/60 flex items-center gap-1.5 font-sans font-semibold whitespace-nowrap cursor-pointer"
                 >
                   <Flag className="w-3.5 h-3.5" />
@@ -1661,6 +1775,31 @@ export const PongArena: React.FC<PongArenaProps> = ({
               </button>
             </div>
           </div>
+
+          {/* Online connection warning & automatic disconnect-win countdown */}
+          {mode === 'online' && onlineRoom?.status === 'playing' && (isLocalOffline || opponentStaleSec >= 5) && (
+            <div
+              className={`px-3.5 py-2 rounded-xl border text-xs font-semibold flex flex-wrap items-center justify-between gap-2 shrink-0 ${
+                isLocalOffline
+                  ? 'bg-rose-950/80 border-rose-500/70 text-rose-200'
+                  : 'bg-amber-950/75 border-amber-400/70 text-amber-200 animate-pulse'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                <WifiOff className="w-4 h-4 shrink-0" />
+                {isLocalOffline
+                  ? 'Потеряна связь с сервером — переподключение...'
+                  : opponentStaleSec >= 15
+                    ? 'Соперник вылетел — засчитываем автопобеду...'
+                    : `Слабая связь у соперника — автопобеда через ${Math.max(1, 15 - opponentStaleSec)}с`}
+              </span>
+              {!isLocalOffline && (
+                <span className="font-mono-tabular text-[11px] opacity-90">
+                  Таймаут связи: {Math.min(15, opponentStaleSec)}/15с
+                </span>
+              )}
+            </div>
+          )}
 
           {/* Compact II-Gor alert inside fullscreen */}
           {isFullscreen && isIgorMode && (igorBanner || shrinkSecLeft > 0 || megaSecLeft > 0 || frozenSecLeft > 0 || wallSecLeft > 0) && (
@@ -1866,6 +2005,23 @@ export const PongArena: React.FC<PongArenaProps> = ({
                 <div className="text-sm font-mono-tabular text-[#e0d6c9]">
                   Итоговый счёт: {leftScore} : {rightScore} · Макс. серия ударов: {maxRally}
                 </div>
+                {mode === 'online' && onlineRoom && (onlineRoom.finishReason === 'disconnect' || onlineRoom.finishReason === 'forfeit') && (
+                  <div
+                    className={`px-3.5 py-1.5 rounded-lg border text-xs font-semibold ${
+                      (isOnlineHost && winnerSide === 'left') || (isOnlineGuest && winnerSide === 'right')
+                        ? 'bg-emerald-500/15 border-emerald-400/50 text-emerald-200'
+                        : 'bg-rose-500/15 border-rose-400/50 text-rose-200'
+                    }`}
+                  >
+                    {(isOnlineHost && winnerSide === 'left') || (isOnlineGuest && winnerSide === 'right')
+                      ? onlineRoom.finishReason === 'disconnect'
+                        ? 'Автопобеда: соперник вылетел или потерял связь'
+                        : 'Автопобеда: соперник отменил игру и сдался'
+                      : onlineRoom.finishReason === 'disconnect'
+                        ? 'Техническое поражение: обрыв связи или таймаут'
+                        : 'Вы отменили игру — автопобеда присуждена сопернику'}
+                  </div>
+                )}
                 {mode === 'online' && onlineRoom && (onlineRoom.stake || 0) > 0 && (
                   <div
                     className={`px-4 py-2 rounded-xl border text-xs sm:text-sm font-bold font-mono-tabular ${

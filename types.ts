@@ -2,9 +2,17 @@ export type ArcadeGameId =
   | 'squash3d'
   | 'tron'
   | 'pinball'
-  | 'tempest'
   | 'orbit'
   | 'qix'
+  | 'airhockey'
+  | 'laserduel'
+  | 'tetrisduel'
+  | 'mechasumo'
+  | 'cybervolley'
+  | 'glitchrally'
+  | 'magnetsoccer'
+  | 'cybertowers'
+  | 'circuitduel'
   | 'tanks'
   | 'bomberman'
   | 'pacman'
@@ -87,6 +95,8 @@ export interface PlayerProfile {
   updatedAt?: { toMillis: () => number } | null;
 }
 
+export type RoomFinishReason = '' | 'score' | 'forfeit' | 'disconnect';
+
 export interface MatchRoom {
   roomId: string;
   roomCode: string;
@@ -102,6 +112,7 @@ export interface MatchRoom {
   crazyMode: boolean;
   stake: number;
   winnerUid: string;
+  finishReason?: RoomFinishReason;
   hostY: number;
   guestY: number;
   ballX: number;
@@ -112,6 +123,8 @@ export interface MatchRoom {
   guestScore: number;
   rally: number;
   ballEffect: BallEffect;
+  hostHeartbeatAt?: { toMillis: () => number } | null;
+  guestHeartbeatAt?: { toMillis: () => number } | null;
   createdAt?: { toMillis: () => number } | null;
   updatedAt?: { toMillis: () => number } | null;
 }

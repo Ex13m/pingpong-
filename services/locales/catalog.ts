@@ -6208,6 +6208,66 @@ export const LANGUAGE_CATALOG: readonly BilingualEntry[] = [
     "en": "Sign in for Google Photo"
   },
   {
+    "id": "modals_alerts_026",
+    "category": "modals_alerts",
+    "ru": "Автопобеда засчитана — соперник вышел или потерял связь!",
+    "en": "Auto-win awarded — your opponent left or lost connection!"
+  },
+  {
+    "id": "modals_alerts_027",
+    "category": "modals_alerts",
+    "ru": "Матч завершён техническим поражением из-за разрыва связи или выхода.",
+    "en": "Match ended in a technical defeat due to disconnect or leaving."
+  },
+  {
+    "id": "modals_alerts_028",
+    "category": "modals_alerts",
+    "ru": "Вы вышли из онлайн-матча — автоматическая победа присуждена сопернику.",
+    "en": "You left the online match — automatic victory awarded to your opponent."
+  },
+  {
+    "id": "modals_alerts_029",
+    "category": "modals_alerts",
+    "ru": "Отменить игру и сдаться — сопернику засчитается автопобеда",
+    "en": "Cancel match and forfeit — your opponent gets an automatic win"
+  },
+  {
+    "id": "modals_alerts_030",
+    "category": "modals_alerts",
+    "ru": "Потеряна связь с сервером — переподключение...",
+    "en": "Connection to server lost — reconnecting..."
+  },
+  {
+    "id": "modals_alerts_031",
+    "category": "modals_alerts",
+    "ru": "Соперник вылетел — засчитываем автопобеду...",
+    "en": "Opponent disconnected — awarding automatic victory..."
+  },
+  {
+    "id": "modals_alerts_032",
+    "category": "modals_alerts",
+    "ru": "Автопобеда: соперник вылетел или потерял связь",
+    "en": "Auto-Win: opponent disconnected or lost signal"
+  },
+  {
+    "id": "modals_alerts_033",
+    "category": "modals_alerts",
+    "ru": "Автопобеда: соперник отменил игру и сдался",
+    "en": "Auto-Win: opponent canceled and forfeited the match"
+  },
+  {
+    "id": "modals_alerts_034",
+    "category": "modals_alerts",
+    "ru": "Техническое поражение: обрыв связи или таймаут",
+    "en": "Technical Defeat: connection lost or timeout"
+  },
+  {
+    "id": "modals_alerts_035",
+    "category": "modals_alerts",
+    "ru": "Вы отменили игру — автопобеда присуждена сопернику",
+    "en": "Match canceled — automatic victory awarded to your opponent"
+  },
+  {
     "id": "dynamic_fragments_001",
     "category": "dynamic_fragments",
     "ru": ": зачислено +",
@@ -7304,6 +7364,1746 @@ export const LANGUAGE_CATALOG: readonly BilingualEntry[] = [
     "category": "dynamic_fragments",
     "ru": "D / → : ПРАВЫЙ",
     "en": "D / → : RIGHT"
+  },
+  {
+    "id": "voice_v270_01",
+    "category": "voice",
+    "ru": "Невероятно! Ты пробил мой кибер-лёд!",
+    "en": "Unbelievable! You broke through my cyber ice!"
+  },
+  {
+    "id": "voice_v270_02",
+    "category": "voice",
+    "ru": "Шайба в сетке! Лёд принадлежит И-И-горю!",
+    "en": "Puck in the net! The ice belongs to Ee-Ee-gor!"
+  },
+  {
+    "id": "voice_v270_03",
+    "category": "voice",
+    "ru": "Выходи на кибер-лёд! Проверим твою реакцию!",
+    "en": "Step onto the cyber ice! Let's test your reflexes!"
+  },
+  {
+    "id": "voice_v270_04",
+    "category": "voice",
+    "ru": "Твои рикошеты разбили все мои призмы!",
+    "en": "Your ricochets shattered all my prisms!"
+  },
+  {
+    "id": "voice_v270_05",
+    "category": "voice",
+    "ru": "Лазерная сетка И-И-горя не промахивается!",
+    "en": "Ee-Ee-gor's laser grid never misses!"
+  },
+  {
+    "id": "voice_v270_06",
+    "category": "voice",
+    "ru": "Зеркальная камера активна! Лови мой рикошет!",
+    "en": "Mirror chamber active! Catch my ricochet!"
+  },
+  {
+    "id": "version_docs_v270_01",
+    "category": "version_docs",
+    "ru": "И-И-горь Originals · Кибер-Аэрохоккей, Лазер-Рикошет 84 и Любое число побед",
+    "en": "I-I-Gor Originals · Cyber Air Hockey, Laser Ricochet 84 & Custom Win Count"
+  },
+  {
+    "id": "version_docs_v270_02",
+    "category": "version_docs",
+    "ru": "Два новых хита И-И-горя (всего 15 игр), 3 стиля и выбор любого числа побед (1–99)",
+    "en": "Two new I-I-Gor Originals (15 games total), 3 visual styles & custom win count (1–99)"
+  },
+  {
+    "id": "version_docs_v270_03",
+    "category": "version_docs",
+    "ru": "Две новые авторские игры И-И-горя во всех 3 стилях (Atari 1972, Супер Модерн, Nano Banana 3): «Кибер-Аэрохоккей» и «Лазер-Рикошет 84». «Туннель-Темпест 3D» убран.",
+    "en": "Two new I-I-Gor Originals across all 3 visual themes (Atari 1972, Super Modern, Nano Banana 3): \"Cyber Air Hockey\" and \"Laser Ricochet 84\". \"Tunnel Tempest 3D\" removed."
+  },
+  {
+    "id": "version_docs_v270_04",
+    "category": "version_docs",
+    "ru": "Свободный выбор числа побед (1–99) в дуэлях и онлайн-лобби + универсальная игра на токены 🪙 для всех игроков.",
+    "en": "Custom win count (1–99) in duels and online lobby + universal token wagering 🪙 for all players."
+  },
+  {
+    "id": "version_docs_v270_05",
+    "category": "version_docs",
+    "ru": "В «Свет-Крой 81» у каждого игрока свой прокачиваемый помощник (Ур. 1–5), мешающий сопернику; в «Гипер-Сквош 3D» полёт выключен по умолчанию; все 15 игр переведены в честный PvP 1 на 1.",
+    "en": "In \"Light Cut 81\", each player has an upgradeable helper drone (Lv. 1–5) that disrupts the rival; Flight Mode in \"Hyper-Squash 3D\" is OFF by default; all 15 games upgraded to true 1v1 PvP."
+  },
+  {
+    "id": "version_docs_v270_06",
+    "category": "version_docs",
+    "ru": "Мышь / Палец или WASD · ЛКМ / Пробел — плазма-бросок · Финты 1–4",
+    "en": "Mouse / Touch or WASD · LMB / Space — plasma shot · Tricks 1–4"
+  },
+  {
+    "id": "version_docs_v270_07",
+    "category": "version_docs",
+    "ru": "WASD — дрон · Мышь — прицел · ЛКМ / Пробел — лазер · Shift — рывок · Финты 1–4",
+    "en": "WASD — drone · Mouse — aim · LMB / Space — laser · Shift — dash · Tricks 1–4"
+  },
+  {
+    "id": "games_selector_v270_01",
+    "category": "games_selector",
+    "ru": "Плазма-шайба 1 на 1",
+    "en": "Plasma Puck 1v1"
+  },
+  {
+    "id": "games_selector_v270_02",
+    "category": "games_selector",
+    "ru": "Зеркала и 4 рикошета",
+    "en": "Mirrors & 4 Ricochets"
+  },
+  {
+    "id": "navigation_header_v270_01",
+    "category": "navigation_header",
+    "ru": "Бесплатный аркадный бонус (+1 000 🪙)",
+    "en": "Free arcade bonus (+1,000 🪙)"
+  },
+  {
+    "id": "navigation_header_v270_02",
+    "category": "navigation_header",
+    "ru": "Начислен бесплатный бонус +1 000 🪙 — можно снова играть на токены!",
+    "en": "Free bonus +1,000 🪙 credited — you can wager tokens again!"
+  },
+  {
+    "id": "navigation_header_v270_03",
+    "category": "navigation_header",
+    "ru": "Аватарка обновлена — теперь она видна во всех 15 играх и рейтинге!",
+    "en": "Avatar updated — now visible across all 15 games and the leaderboard!"
+  },
+  {
+    "id": "navigation_header_v270_04",
+    "category": "navigation_header",
+    "ru": "РЕЖИМ И-И-ГОРЬ: ПЕРЕХВАТЫ, ЧИТЫ И 7 АВТОРСКИХ ИГР",
+    "en": "I-I-GOR MODE: HIJACKS, CHEATS & 7 ORIGINAL GAMES"
+  },
+  {
+    "id": "navigation_header_v270_05",
+    "category": "navigation_header",
+    "ru": "ATARI ARCADE — 15 ЛЕГЕНДАРНЫХ ИГР",
+    "en": "ATARI ARCADE — 15 LEGENDARY GAMES"
+  },
+  {
+    "id": "navigation_header_v270_06",
+    "category": "navigation_header",
+    "ru": "7 хитов И-И-горя (Гипер-Сквош 3D, Трон-Байки, Глитч-Пинбол, Грави-Рогатка, Свет-Крой 81, Кибер-Аэрохоккей, Лазер-Рикошет 84) + 8 классик Atari",
+    "en": "7 I-I-Gor Originals (Hyper-Squash 3D, Tron Bikes, Glitch Pinball, Gravity Slingshot, Light Cut 81, Cyber Air Hockey, Laser Ricochet 84) + 8 Atari Classics"
+  },
+  {
+    "id": "navigation_header_v270_07",
+    "category": "navigation_header",
+    "ru": "Уменьшить количество побед",
+    "en": "Decrease win target"
+  },
+  {
+    "id": "navigation_header_v270_08",
+    "category": "navigation_header",
+    "ru": "Любое количество побед от 1 до 99",
+    "en": "Any win count from 1 to 99"
+  },
+  {
+    "id": "navigation_header_v270_09",
+    "category": "navigation_header",
+    "ru": "Увеличить количество побед",
+    "en": "Increase win target"
+  },
+  {
+    "id": "navigation_header_v270_10",
+    "category": "navigation_header",
+    "ru": "Своя ставка в токенах",
+    "en": "Custom token stake"
+  },
+  {
+    "id": "navigation_header_v270_11",
+    "category": "navigation_header",
+    "ru": "Закрыть уведомление",
+    "en": "Dismiss notification"
+  },
+  {
+    "id": "arenas_hud_v270_01",
+    "category": "arenas_hud",
+    "ru": "🔥 МЕГА-БРОСОК x2! (5.5с)",
+    "en": "🔥 MEGA SHOT x2! (5.5s)"
+  },
+  {
+    "id": "arenas_hud_v270_02",
+    "category": "arenas_hud",
+    "ru": "🛡 ЭНЕРГО-СТЕНА ВОРОТ! (6с)",
+    "en": "🛡 GOAL ENERGY WALL! (6s)"
+  },
+  {
+    "id": "arenas_hud_v270_03",
+    "category": "arenas_hud",
+    "ru": "❄ И-И-ГОРЬ ЗАМОРОЖЕН! (4с)",
+    "en": "❄ I-I-GOR FROZEN! (4s)"
+  },
+  {
+    "id": "arenas_hud_v270_04",
+    "category": "arenas_hud",
+    "ru": "🧲 МАГНИТ В ВОРОТА БОССА! (4.5с)",
+    "en": "🧲 MAGNET TO BOSS GOAL! (4.5s)"
+  },
+  {
+    "id": "arenas_hud_v270_05",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ: ФАНТОМНАЯ ШАЙБА-ДВОЙНИК!",
+    "en": "I-I-GOR: PHANTOM DECOY PUCK!"
+  },
+  {
+    "id": "arenas_hud_v270_06",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ: СУЖЕНИЕ СВОИХ ВОРОТ!",
+    "en": "I-I-GOR: SHRINKING OWN GOAL!"
+  },
+  {
+    "id": "arenas_hud_v270_07",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ: ОТТАЛКИВАЮЩИЙ МАГНИТ!",
+    "en": "I-I-GOR: REPULSOR MAGNET!"
+  },
+  {
+    "id": "arenas_hud_v270_08",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ: КРИО-ТОРМОЗ ТВОЕЙ БИТЫ!",
+    "en": "I-I-GOR: CRYO BRAKE ON YOUR STRIKER!"
+  },
+  {
+    "id": "arenas_hud_v270_09",
+    "category": "arenas_hud",
+    "ru": "⚡ ТУРБО-ШАЙБА!",
+    "en": "⚡ TURBO PUCK!"
+  },
+  {
+    "id": "arenas_hud_v270_10",
+    "category": "arenas_hud",
+    "ru": "🛡 ЩИТ ВОРОТ НА 5с!",
+    "en": "🛡 GOAL SHIELD FOR 5s!"
+  },
+  {
+    "id": "arenas_hud_v270_11",
+    "category": "arenas_hud",
+    "ru": "🔥 СЛЕДУЮЩИЙ ГОЛ = x2!",
+    "en": "🔥 NEXT GOAL = x2!"
+  },
+  {
+    "id": "arenas_hud_v270_12",
+    "category": "arenas_hud",
+    "ru": "🔥 ДВОЙНОЙ ГОЛ! +2",
+    "en": "🔥 DOUBLE GOAL! +2"
+  },
+  {
+    "id": "arenas_hud_v270_13",
+    "category": "arenas_hud",
+    "ru": "ГОООЛ! +1",
+    "en": "GOOOAL! +1"
+  },
+  {
+    "id": "arenas_hud_v270_14",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ ЗАБИЛ!",
+    "en": "I-I-GOR SCORED!"
+  },
+  {
+    "id": "arenas_hud_v270_15",
+    "category": "arenas_hud",
+    "ru": "КИБЕР-АЭРОХОККЕЙ · БОСС И-И-ГОРЬ",
+    "en": "CYBER AIR HOCKEY · BOSS I-I-GOR"
+  },
+  {
+    "id": "arenas_hud_v270_16",
+    "category": "arenas_hud",
+    "ru": "ТЫ ОБЫГРАЛ И-И-ГОРЯ НА ЛЬДУ!",
+    "en": "YOU BEAT I-I-GOR ON THE ICE!"
+  },
+  {
+    "id": "arenas_hud_v270_17",
+    "category": "arenas_hud",
+    "ru": "ПОБЕДА В АЭРОХОККЕЕ!",
+    "en": "AIR HOCKEY VICTORY!"
+  },
+  {
+    "id": "arenas_hud_v270_18",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ ЗАБРАЛ МАТЧ!",
+    "en": "I-I-GOR TOOK THE MATCH!"
+  },
+  {
+    "id": "arenas_hud_v270_19",
+    "category": "arenas_hud",
+    "ru": "2P Космодуэль",
+    "en": "2P Space Duel"
+  },
+  {
+    "id": "arenas_hud_v270_20",
+    "category": "arenas_hud",
+    "ru": "Космодуэль 1 на 1! P1 (A/D, W, Пробел) против P2 (←/→, ↑, Enter). Сбивайте друг друга лазерами (+400) и астероиды — у кого закончатся жизни, тот проиграл!",
+    "en": "1v1 Space Duel! P1 (A/D, W, Space) vs P2 (←/→, ↑, Enter). Blast each other with lasers (+400) and asteroids — first to lose all lives loses!"
+  },
+  {
+    "id": "arenas_hud_v270_21",
+    "category": "arenas_hud",
+    "ru": "Дуэль 1 на 1! P1 (A / D) против P2 (← / →): чей отскок разбил кирпич — тому очки! Кто наберёт больше до конца стены, тот победил!",
+    "en": "1v1 Duel! P1 (A / D) vs P2 (← / →): whoever's bounce breaks a brick gets the points! Highest score when the wall clears wins!"
+  },
+  {
+    "id": "arenas_hud_v270_22",
+    "category": "arenas_hud",
+    "ru": "2P Дуэль охотников",
+    "en": "2P Hunter Duel"
+  },
+  {
+    "id": "arenas_hud_v270_23",
+    "category": "arenas_hud",
+    "ru": "Дуэль 1 на 1! P1 (A/D + Пробел) против P2 (←/→ + Enter): кто набьёт больше очков по флоту и НЛО или выживет последним!",
+    "en": "1v1 Duel! P1 (A/D + Space) vs P2 (←/→ + Enter): score higher on the alien fleet and UFOs, or be the last ship standing!"
+  },
+  {
+    "id": "arenas_hud_v270_24",
+    "category": "arenas_hud",
+    "ru": "🔥 ПЛАЗМА-ЛУЧ! (5.5с)",
+    "en": "🔥 PLASMA BEAM! (5.5s)"
+  },
+  {
+    "id": "arenas_hud_v270_25",
+    "category": "arenas_hud",
+    "ru": "🛡 ЗЕРКАЛО-ЩИТ 360°! (5.5с)",
+    "en": "🛡 360° MIRROR SHIELD! (5.5s)"
+  },
+  {
+    "id": "arenas_hud_v270_26",
+    "category": "arenas_hud",
+    "ru": "❄ ДРОН И-И-ГОРЯ ЗАМОРОЖЕН! (4с)",
+    "en": "❄ I-I-GOR'S DRONE FROZEN! (4s)"
+  },
+  {
+    "id": "arenas_hud_v270_27",
+    "category": "arenas_hud",
+    "ru": "✨ ТРОЙНОЙ РИКОШЕТ x3! (5с)",
+    "en": "✨ TRIPLE RICOCHET x3! (5s)"
+  },
+  {
+    "id": "arenas_hud_v270_28",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ: ПЕРЕВОРОТ ВСЕХ ЗЕРКАЛ!",
+    "en": "I-I-GOR: FLIPPING ALL MIRRORS!"
+  },
+  {
+    "id": "arenas_hud_v270_29",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ: ТРОЙНОЙ ПРИЗМА-ЗАЛП!",
+    "en": "I-I-GOR: TRIPLE PRISM VOLLEY!"
+  },
+  {
+    "id": "arenas_hud_v270_30",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ: ФАЗОВЫЙ ТЕЛЕПОРТ!",
+    "en": "I-I-GOR: PHASE TELEPORT!"
+  },
+  {
+    "id": "arenas_hud_v270_31",
+    "category": "arenas_hud",
+    "ru": "⚡ ПОПАДАНИЕ ЛАЗЕРОМ!",
+    "en": "⚡ LASER HIT!"
+  },
+  {
+    "id": "arenas_hud_v270_32",
+    "category": "arenas_hud",
+    "ru": "🛡 ЛУЧ ОТРАЖЁН ЩИТОМ!",
+    "en": "🛡 BEAM REFLECTED BY SHIELD!"
+  },
+  {
+    "id": "arenas_hud_v270_33",
+    "category": "arenas_hud",
+    "ru": "ПОПАДАНИЕ ИГРОКА 2!",
+    "en": "PLAYER 2 HIT!"
+  },
+  {
+    "id": "arenas_hud_v270_34",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ ПОДБИЛ ДРОН!",
+    "en": "I-I-GOR HIT YOUR DRONE!"
+  },
+  {
+    "id": "arenas_hud_v270_35",
+    "category": "arenas_hud",
+    "ru": "ЛАЗЕР-РИКОШЕТ · БОСС И-И-ГОРЬ",
+    "en": "LASER RICOCHET · BOSS I-I-GOR"
+  },
+  {
+    "id": "arenas_hud_v270_36",
+    "category": "arenas_hud",
+    "ru": "ПРИЗМЫ И-И-ГОРЯ РАЗБИТЫ!",
+    "en": "I-I-GOR'S PRISMS SHATTERED!"
+  },
+  {
+    "id": "arenas_hud_v270_37",
+    "category": "arenas_hud",
+    "ru": "ПОБЕДА В ЛАЗЕРНОЙ ДУЭЛИ!",
+    "en": "LASER DUEL VICTORY!"
+  },
+  {
+    "id": "arenas_hud_v270_38",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ ПОБЕДИЛ В КАМЕРЕ!",
+    "en": "I-I-GOR WON THE CHAMBER!"
+  },
+  {
+    "id": "arenas_hud_v270_39",
+    "category": "arenas_hud",
+    "ru": "P1 ПЕРЕХВАТИЛ P2! +200",
+    "en": "P1 INTERCEPTED P2! +200"
+  },
+  {
+    "id": "arenas_hud_v270_40",
+    "category": "arenas_hud",
+    "ru": "P2 ПЕРЕХВАТИЛ P1! +200",
+    "en": "P2 INTERCEPTED P1! +200"
+  },
+  {
+    "id": "arenas_hud_v270_41",
+    "category": "arenas_hud",
+    "ru": "2P Дуэль в лабиринте",
+    "en": "2P Maze Duel"
+  },
+  {
+    "id": "arenas_hud_v270_42",
+    "category": "arenas_hud",
+    "ru": "Дуэль 1 на 1: P1 (WASD) против P2 (Стрелки)! Глотайте точки, вишни и супер-пилюли — под пилюлей можно съесть самого соперника (+200)!",
+    "en": "1v1 Duel: P1 (WASD) vs P2 (Arrows)! Gobble dots, cherries & power pellets — under a power pellet you can eat your rival (+200)!"
+  },
+  {
+    "id": "arenas_hud_v270_43",
+    "category": "arenas_hud",
+    "ru": "ПОМОЩНИК P1 СБИЛ ЛУЧ P2! +150",
+    "en": "P1 HELPER SEVERED P2'S BEAM! +150"
+  },
+  {
+    "id": "arenas_hud_v270_44",
+    "category": "arenas_hud",
+    "ru": "ПОМОЩНИК P2 СБИЛ ЛУЧ P1! +150",
+    "en": "P2 HELPER SEVERED P1'S BEAM! +150"
+  },
+  {
+    "id": "arenas_hud_v270_45",
+    "category": "arenas_hud",
+    "ru": "ДРОН И-И-ГОРЯ СБИЛ ТВОЙ ЛУЧ!",
+    "en": "I-I-GOR'S DRONE SEVERED YOUR BEAM!"
+  },
+  {
+    "id": "arenas_hud_v270_46",
+    "category": "arenas_hud",
+    "ru": "ДРОН СОПЕРНИКА СБИЛ ЛУЧ!",
+    "en": "RIVAL DRONE SEVERED YOUR BEAM!"
+  },
+  {
+    "id": "arenas_hud_v270_47",
+    "category": "arenas_hud",
+    "ru": "P1 ДРОН",
+    "en": "P1 DRONE"
+  },
+  {
+    "id": "arenas_hud_v270_48",
+    "category": "arenas_hud",
+    "ru": "P2 ДРОН",
+    "en": "P2 DRONE"
+  },
+  {
+    "id": "arenas_hud_v270_49",
+    "category": "arenas_hud",
+    "ru": "ДРОН И-И-ГОРЯ",
+    "en": "I-I-GOR DRONE"
+  },
+  {
+    "id": "arenas_hud_v270_50",
+    "category": "arenas_hud",
+    "ru": "ДРОН CPU",
+    "en": "CPU DRONE"
+  },
+  {
+    "id": "arenas_hud_v270_51",
+    "category": "arenas_hud",
+    "ru": "Помощник P2:",
+    "en": "P2 Helper:"
+  },
+  {
+    "id": "arenas_hud_v270_52",
+    "category": "arenas_hud",
+    "ru": "Дрон И-И-горя:",
+    "en": "I-I-Gor Drone:"
+  },
+  {
+    "id": "arenas_hud_v270_53",
+    "category": "arenas_hud",
+    "ru": "Дрон соперника:",
+    "en": "Rival Drone:"
+  },
+  {
+    "id": "voice_v280_01",
+    "category": "voice",
+    "ru": "Два стакана, одна дуэль! Лови мои глитч-блоки!",
+    "en": "Two wells, one duel! Catch my glitch blocks!"
+  },
+  {
+    "id": "voice_v280_02",
+    "category": "voice",
+    "ru": "Невозможно! Мои глитч-блоки не сработали!",
+    "en": "Impossible! My glitch blocks failed!"
+  },
+  {
+    "id": "voice_v280_03",
+    "category": "voice",
+    "ru": "Твой стакан переполнен! Тетрис за И-И-горем!",
+    "en": "Your well overflowed! Tetris belongs to Ee-Ee-gor!"
+  },
+  {
+    "id": "voice_v280_04",
+    "category": "voice",
+    "ru": "Ринг тает! Попробуй сдвинуть мех И-И-горя!",
+    "en": "The ring is shrinking! Try moving Ee-Ee-gor's mech!"
+  },
+  {
+    "id": "voice_v280_05",
+    "category": "voice",
+    "ru": "Мой титановый мех улетел с арены!",
+    "en": "My titanium mech flew off the arena!"
+  },
+  {
+    "id": "voice_v280_06",
+    "category": "voice",
+    "ru": "Арена Меха-Сумо принадлежит И-И-горю!",
+    "en": "The Mecha Sumo arena belongs to Ee-Ee-gor!"
+  },
+  {
+    "id": "voice_v280_07",
+    "category": "voice",
+    "ru": "Лазерная сетка поднята! Принимай подачу И-И-горя!",
+    "en": "Laser net is up! Receive Ee-Ee-gor's serve!"
+  },
+  {
+    "id": "voice_v280_08",
+    "category": "voice",
+    "ru": "Твои гашения прожгли мой кибер-корт!",
+    "en": "Your spikes scorched my cyber court!"
+  },
+  {
+    "id": "voice_v280_09",
+    "category": "voice",
+    "ru": "Мяч на твоей половине! Подача за И-И-горем!",
+    "en": "Ball on your side! Point to Ee-Ee-gor!"
+  },
+  {
+    "id": "voice_v280_10",
+    "category": "voice",
+    "ru": "Двигатели на старт! Глитч-Ралли И-И-горя!",
+    "en": "Engines to the grid! Ee-Ee-gor's Glitch Rally!"
+  },
+  {
+    "id": "voice_v280_11",
+    "category": "voice",
+    "ru": "Невозможно! Ты обогнал мой турбо-болид!",
+    "en": "Impossible! You outran my turbo racer!"
+  },
+  {
+    "id": "voice_v280_12",
+    "category": "voice",
+    "ru": "Клетчатый флаг за И-И-горем!",
+    "en": "Checkered flag goes to Ee-Ee-gor!"
+  },
+  {
+    "id": "voice_v280_13",
+    "category": "voice",
+    "ru": "Магнитное поле включено! Попробуй забить И-И-горю!",
+    "en": "Magnetic field online! Try scoring on Ee-Ee-gor!"
+  },
+  {
+    "id": "voice_v280_14",
+    "category": "voice",
+    "ru": "Ты пробил мои магнитные ворота!",
+    "en": "You breached my magnetic goal!"
+  },
+  {
+    "id": "voice_v280_15",
+    "category": "voice",
+    "ru": "Гол в девятку! Кубок за И-И-горем!",
+    "en": "Top-corner goal! The trophy goes to Ee-Ee-gor!"
+  },
+  {
+    "id": "voice_v280_16",
+    "category": "voice",
+    "ru": "Орудия к бою! Снеси цитадель И-И-горя!",
+    "en": "Cannons ready! Level Ee-Ee-gor's citadel!"
+  },
+  {
+    "id": "voice_v280_17",
+    "category": "voice",
+    "ru": "Моя неприступная башня в руинах!",
+    "en": "My impenetrable tower is in ruins!"
+  },
+  {
+    "id": "voice_v280_18",
+    "category": "voice",
+    "ru": "Прямое попадание! Артиллерия за И-И-горем!",
+    "en": "Direct hit! Artillery belongs to Ee-Ee-gor!"
+  },
+  {
+    "id": "voice_v280_19",
+    "category": "voice",
+    "ru": "Соедини узлы быстрее И-И-горя! Вирус на взводе!",
+    "en": "Connect the nodes faster than Ee-Ee-gor! Virus armed!"
+  },
+  {
+    "id": "voice_v280_20",
+    "category": "voice",
+    "ru": "Мой фаервол пал! Ты хакер высшего ранга!",
+    "en": "My firewall fell! You are an elite hacker!"
+  },
+  {
+    "id": "voice_v280_21",
+    "category": "voice",
+    "ru": "Цепь замкнута! Сеть принадлежит И-И-горю!",
+    "en": "Circuit closed! The grid belongs to Ee-Ee-gor!"
+  },
+  {
+    "id": "games_selector_v280_01",
+    "category": "games_selector",
+    "ru": "Тетрис-Дуэль 84",
+    "en": "Tetris Duel 84"
+  },
+  {
+    "id": "games_selector_v280_02",
+    "category": "games_selector",
+    "ru": "Меха-Сумо",
+    "en": "Mecha Sumo"
+  },
+  {
+    "id": "games_selector_v280_03",
+    "category": "games_selector",
+    "ru": "Кибер-Волейбол",
+    "en": "Cyber Volley"
+  },
+  {
+    "id": "games_selector_v280_04",
+    "category": "games_selector",
+    "ru": "Глитч-Ралли",
+    "en": "Glitch Rally"
+  },
+  {
+    "id": "games_selector_v280_05",
+    "category": "games_selector",
+    "ru": "Магнит-Футбол",
+    "en": "Magnet Soccer"
+  },
+  {
+    "id": "games_selector_v280_06",
+    "category": "games_selector",
+    "ru": "Кибер-Башни",
+    "en": "Cyber Towers"
+  },
+  {
+    "id": "games_selector_v280_07",
+    "category": "games_selector",
+    "ru": "Гонка Хакер-Сетка",
+    "en": "Circuit Duel"
+  },
+  {
+    "id": "games_selector_v280_08",
+    "category": "games_selector",
+    "ru": "2 стакана и мусор-линии",
+    "en": "Twin wells & garbage lines"
+  },
+  {
+    "id": "games_selector_v280_09",
+    "category": "games_selector",
+    "ru": "Ринг сжимается 1 на 1",
+    "en": "Shrinking ring 1v1"
+  },
+  {
+    "id": "games_selector_v280_10",
+    "category": "games_selector",
+    "ru": "Смэши и кольцо x2",
+    "en": "Spikes & x2 bonus ring"
+  },
+  {
+    "id": "games_selector_v280_11",
+    "category": "games_selector",
+    "ru": "Дрифт, нитро и масло",
+    "en": "Drift, nitro & oil traps"
+  },
+  {
+    "id": "games_selector_v280_12",
+    "category": "games_selector",
+    "ru": "Притяжение и порталы",
+    "en": "Magnet pull & portals"
+  },
+  {
+    "id": "games_selector_v280_13",
+    "category": "games_selector",
+    "ru": "Артиллерия и кратеры",
+    "en": "Artillery & crater terrain"
+  },
+  {
+    "id": "games_selector_v280_14",
+    "category": "games_selector",
+    "ru": "Собери ток и вирус",
+    "en": "Route power & virus pulse"
+  },
+  {
+    "id": "version_docs_v280_01",
+    "category": "version_docs",
+    "ru": "И-И-горь Originals · 7 новых игр (всего 22 игры)",
+    "en": "I-I-Gor Originals · 7 New Games (22 Total)"
+  },
+  {
+    "id": "version_docs_v280_02",
+    "category": "version_docs",
+    "ru": "7 новых авторских игр И-И-горя (всего 22 игры) во всех 3 стилях",
+    "en": "7 new I-I-Gor Originals (22 games total) across all 3 visual themes"
+  },
+  {
+    "id": "version_docs_v280_03",
+    "category": "version_docs",
+    "ru": "Добавлены «Тетрис-Дуэль 84» (два соседних стакана с мусорными атаками) и «Гонка Хакер-Сетка» (два поля 6×6 с вирус-импульсами).",
+    "en": "Added Tetris Duel 84 (twin side-by-side wells with garbage attacks) and Circuit Duel (twin 6×6 boards with virus pulses)."
+  },
+  {
+    "id": "version_docs_v280_04",
+    "category": "version_docs",
+    "ru": "Добавлены «Меха-Сумо», «Кибер-Волейбол», «Глитч-Ралли», «Магнит-Футбол» и «Кибер-Башни» с разрушаемым рельефом.",
+    "en": "Added Mecha Sumo, Cyber Volley, Glitch Rally, Magnet Soccer, and Cyber Towers with destructible terrain."
+  },
+  {
+    "id": "version_docs_v280_05",
+    "category": "version_docs",
+    "ru": "Все 7 новинок поддерживают 3 стиля (Atari 1972 по умолчанию, Супер Модерн, Nano Banana 3), PvP 1 на 1, Босса И-И-горя и выбор побед 1–99.",
+    "en": "All 7 new titles support all 3 styles (Atari 1972 default, Super Modern, Nano Banana 3), 1v1 PvP, Boss I-I-Gor, and custom win targets 1–99."
+  },
+  {
+    "id": "version_docs_v280_06",
+    "category": "version_docs",
+    "ru": "22 игры в зале",
+    "en": "22 Games in Hall"
+  },
+  {
+    "id": "version_docs_v280_07",
+    "category": "version_docs",
+    "ru": "14 авторских хитов И-И-горя + 8 классических хитов Atari с поддержкой 1P, И-И-горь, 2P и Онлайн 1 на 1.",
+    "en": "14 I-I-Gor Originals + 8 Atari Classics supporting 1P, Boss I-I-Gor, 2P Local, and Online 1v1."
+  },
+  {
+    "id": "version_docs_v280_08",
+    "category": "version_docs",
+    "ru": "Точные условия победы над боссом «И-И-горь» (все 22 игры)",
+    "en": "Exact Victory Conditions vs Boss I-I-Gor (All 22 Games)"
+  },
+  {
+    "id": "version_docs_v280_09",
+    "category": "version_docs",
+    "ru": "Все 22 правила и финты",
+    "en": "All 22 Rules & Tricks"
+  },
+  {
+    "id": "version_docs_v280_10",
+    "category": "version_docs",
+    "ru": "WASD / Стрелки — фигуры · Пробел — сброс · C — запас · Финты 1–4",
+    "en": "WASD / Arrows — pieces · Space — drop · C — hold · Tricks 1–4"
+  },
+  {
+    "id": "version_docs_v280_11",
+    "category": "version_docs",
+    "ru": "WASD / Стрелки — тяга · Пробел — таран · Shift — волна · Финты 1–4",
+    "en": "WASD / Arrows — thrust · Space — ram · Shift — shockwave · Tricks 1–4"
+  },
+  {
+    "id": "version_docs_v280_12",
+    "category": "version_docs",
+    "ru": "A/D — шаг · W — прыжок · Пробел — огненный гвоздь · Финты 1–4",
+    "en": "A/D — move · W — jump · Space — flame spike · Tricks 1–4"
+  },
+  {
+    "id": "version_docs_v280_13",
+    "category": "version_docs",
+    "ru": "WASD / Стрелки — дрифт · Пробел — нитро · Shift — масло · Финты 1–4",
+    "en": "WASD / Arrows — drift · Space — nitro · Shift — oil · Tricks 1–4"
+  },
+  {
+    "id": "version_docs_v280_14",
+    "category": "version_docs",
+    "ru": "WASD — бег · Пробел — пушечный удар · Shift — магнит · Финты 1–4",
+    "en": "WASD — run · Space — cannon kick · Shift — magnet · Tricks 1–4"
+  },
+  {
+    "id": "version_docs_v280_15",
+    "category": "version_docs",
+    "ru": "W/S — угол · A/D — сила · Пробел — залп · Shift — рикошет · Финты 1–4",
+    "en": "W/S — angle · A/D — power · Space — fire · Shift — ricochet · Tricks 1–4"
+  },
+  {
+    "id": "version_docs_v280_16",
+    "category": "version_docs",
+    "ru": "Клик / WASD + Пробел — поворот узла · Shift — вирус · Финты 1–4",
+    "en": "Click / WASD + Space — rotate node · Shift — virus · Tricks 1–4"
+  },
+  {
+    "id": "navigation_header_v280_01",
+    "category": "navigation_header",
+    "ru": "РЕЖИМ И-И-ГОРЬ: ПЕРЕХВАТЫ, ЧИТЫ И 14 АВТОРСКИХ ИГР",
+    "en": "I-I-GOR MODE: INTERCEPTS, CHEATS & 14 ORIGINAL GAMES"
+  },
+  {
+    "id": "navigation_header_v280_02",
+    "category": "navigation_header",
+    "ru": "ATARI ARCADE — 22 ЛЕГЕНДАРНЫЕ ИГРЫ",
+    "en": "ATARI ARCADE — 22 LEGENDARY GAMES"
+  },
+  {
+    "id": "navigation_header_v280_03",
+    "category": "navigation_header",
+    "ru": "14 хитов И-И-горя (Сквош 3D, Трон, Пинбол, Рогатка, Свет-Крой, Хоккей, Лазер, Тетрис-Дуэль, Сумо, Волейбол, Ралли, Магнит-Футбол, Башни, Хакер-Сетка) + 8 классик Atari",
+    "en": "14 I-I-Gor Originals (Squash 3D, Tron, Pinball, Slingshot, Light Cut, Air Hockey, Laser, Tetris Duel, Sumo, Volley, Rally, Magnet Soccer, Towers, Circuit Duel) + 8 Atari Classics"
+  },
+  {
+    "id": "navigation_header_v280_04",
+    "category": "navigation_header",
+    "ru": "· 22 игры (14 авторских хитов И-И-горя + 8 классик) · Atari 1972 / Супер Модерн / Nano Banana 3",
+    "en": "· 22 Games (14 I-I-Gor Originals + 8 Classics) · Atari 1972 / Super Modern / Nano Banana 3"
+  },
+  {
+    "id": "navigation_header_v280_05",
+    "category": "navigation_header",
+    "ru": "Аватарка обновлена — теперь она видна во всех 22 играх и рейтинге!",
+    "en": "Avatar updated — now visible across all 22 games and the leaderboard!"
+  },
+  {
+    "id": "navigation_header_v280_06",
+    "category": "navigation_header",
+    "ru": "Ваша миниатюра автоматически отображается в рейтинге бабла, в онлайне и во всех 22 играх!",
+    "en": "Your thumbnail automatically appears on the Token Rich List, online lobby, and all 22 games!"
+  },
+  {
+    "id": "navigation_header_v280_07",
+    "category": "navigation_header",
+    "ru": "Ставка на матч:",
+    "en": "Match Wager:"
+  },
+  {
+    "id": "navigation_header_v280_08",
+    "category": "navigation_header",
+    "ru": "До побед:",
+    "en": "First to:"
+  },
+  {
+    "id": "arenas_hud_v280_01",
+    "category": "arenas_hud",
+    "ru": "Начать",
+    "en": "Start"
+  },
+  {
+    "id": "arenas_hud_v280_02",
+    "category": "arenas_hud",
+    "ru": "Старт дуэли",
+    "en": "Start Duel"
+  },
+  {
+    "id": "arenas_hud_v280_03",
+    "category": "arenas_hud",
+    "ru": "Выйти на ринг",
+    "en": "Enter Ring"
+  },
+  {
+    "id": "arenas_hud_v280_04",
+    "category": "arenas_hud",
+    "ru": "На старт!",
+    "en": "Start Race!"
+  },
+  {
+    "id": "arenas_hud_v280_05",
+    "category": "arenas_hud",
+    "ru": "Начать взлом",
+    "en": "Start Hack"
+  },
+  {
+    "id": "arenas_hud_v280_06",
+    "category": "arenas_hud",
+    "ru": "Газ",
+    "en": "Gas"
+  },
+  {
+    "id": "arenas_hud_v280_07",
+    "category": "arenas_hud",
+    "ru": "⚡ Таран",
+    "en": "⚡ Ram"
+  },
+  {
+    "id": "arenas_hud_v280_08",
+    "category": "arenas_hud",
+    "ru": "🔥 Гвоздь",
+    "en": "🔥 Spike"
+  },
+  {
+    "id": "arenas_hud_v280_09",
+    "category": "arenas_hud",
+    "ru": "🔥 Нитро",
+    "en": "🔥 Nitro"
+  },
+  {
+    "id": "arenas_hud_v280_10",
+    "category": "arenas_hud",
+    "ru": "⚽ Удар",
+    "en": "⚽ Kick"
+  },
+  {
+    "id": "arenas_hud_v280_11",
+    "category": "arenas_hud",
+    "ru": "💥 Залп",
+    "en": "💥 Fire"
+  },
+  {
+    "id": "arenas_hud_v280_12",
+    "category": "arenas_hud",
+    "ru": "⚡ Вирус-импульс",
+    "en": "⚡ Virus Pulse"
+  },
+  {
+    "id": "arenas_hud_v280_13",
+    "category": "arenas_hud",
+    "ru": "Финты Тетриса И-И-горя (1–4)",
+    "en": "Tetris Duel Tricks (1–4)"
+  },
+  {
+    "id": "arenas_hud_v280_14",
+    "category": "arenas_hud",
+    "ru": "Финты Меха-Сумо (1–4)",
+    "en": "Mecha Sumo Tricks (1–4)"
+  },
+  {
+    "id": "arenas_hud_v280_15",
+    "category": "arenas_hud",
+    "ru": "Финты Кибер-Волейбола (1–4)",
+    "en": "Cyber Volley Tricks (1–4)"
+  },
+  {
+    "id": "arenas_hud_v280_16",
+    "category": "arenas_hud",
+    "ru": "Финты Глитч-Ралли (1–4)",
+    "en": "Glitch Rally Tricks (1–4)"
+  },
+  {
+    "id": "arenas_hud_v280_17",
+    "category": "arenas_hud",
+    "ru": "Финты Магнит-Футбола (1–4)",
+    "en": "Magnet Soccer Tricks (1–4)"
+  },
+  {
+    "id": "arenas_hud_v280_18",
+    "category": "arenas_hud",
+    "ru": "Финты Кибер-Башен (1–4)",
+    "en": "Cyber Towers Tricks (1–4)"
+  },
+  {
+    "id": "arenas_hud_v280_19",
+    "category": "arenas_hud",
+    "ru": "Финты Хакер-Сетки (1–4)",
+    "en": "Circuit Duel Tricks (1–4)"
+  },
+  {
+    "id": "arenas_hud_v280_20",
+    "category": "arenas_hud",
+    "ru": "1 · Срез −2 (35%)",
+    "en": "1 · Slice −2 (35%)"
+  },
+  {
+    "id": "arenas_hud_v280_21",
+    "category": "arenas_hud",
+    "ru": "2 · Слой-Мо (30%)",
+    "en": "2 · Slow-Mo (30%)"
+  },
+  {
+    "id": "arenas_hud_v280_22",
+    "category": "arenas_hud",
+    "ru": "3 · Мороз (45%)",
+    "en": "3 · Freeze (45%)"
+  },
+  {
+    "id": "arenas_hud_v280_23",
+    "category": "arenas_hud",
+    "ru": "4 · Бомба +3 (40%)",
+    "en": "4 · Garbage +3 (40%)"
+  },
+  {
+    "id": "arenas_hud_v280_24",
+    "category": "arenas_hud",
+    "ru": "1 · Титан x2 (35%)",
+    "en": "1 · Titan x2 (35%)"
+  },
+  {
+    "id": "arenas_hud_v280_25",
+    "category": "arenas_hud",
+    "ru": "2 · Нова (35%)",
+    "en": "2 · Nova (35%)"
+  },
+  {
+    "id": "arenas_hud_v280_26",
+    "category": "arenas_hud",
+    "ru": "4 · Якорь (30%)",
+    "en": "4 · Anchor (30%)"
+  },
+  {
+    "id": "arenas_hud_v280_27",
+    "category": "arenas_hud",
+    "ru": "1 · Метеор (30%)",
+    "en": "1 · Meteor (30%)"
+  },
+  {
+    "id": "arenas_hud_v280_28",
+    "category": "arenas_hud",
+    "ru": "2 · Купол x2 (35%)",
+    "en": "2 · Dome x2 (35%)"
+  },
+  {
+    "id": "arenas_hud_v280_29",
+    "category": "arenas_hud",
+    "ru": "4 · Грави-сброс (40%)",
+    "en": "4 · Grav-Drop (40%)"
+  },
+  {
+    "id": "arenas_hud_v280_30",
+    "category": "arenas_hud",
+    "ru": "1 · Нитро x2 (30%)",
+    "en": "1 · Nitro x2 (30%)"
+  },
+  {
+    "id": "arenas_hud_v280_31",
+    "category": "arenas_hud",
+    "ru": "2 · Масло (25%)",
+    "en": "2 · Oil Slick (25%)"
+  },
+  {
+    "id": "arenas_hud_v280_32",
+    "category": "arenas_hud",
+    "ru": "4 · Таран-Щит (35%)",
+    "en": "4 · Ram Shield (35%)"
+  },
+  {
+    "id": "arenas_hud_v280_33",
+    "category": "arenas_hud",
+    "ru": "1 · Пушка x1.5 (30%)",
+    "en": "1 · Cannon x1.5 (30%)"
+  },
+  {
+    "id": "arenas_hud_v280_34",
+    "category": "arenas_hud",
+    "ru": "2 · Щит ворот (35%)",
+    "en": "2 · Goal Shield (35%)"
+  },
+  {
+    "id": "arenas_hud_v280_35",
+    "category": "arenas_hud",
+    "ru": "4 · Вихрь (40%)",
+    "en": "4 · Vortex (40%)"
+  },
+  {
+    "id": "arenas_hud_v280_36",
+    "category": "arenas_hud",
+    "ru": "1 · Мега x2 (30%)",
+    "en": "1 · Mega x2 (30%)"
+  },
+  {
+    "id": "arenas_hud_v280_37",
+    "category": "arenas_hud",
+    "ru": "2 · Купол (35%)",
+    "en": "2 · Dome (35%)"
+  },
+  {
+    "id": "arenas_hud_v280_38",
+    "category": "arenas_hud",
+    "ru": "4 · Залп x3 (40%)",
+    "en": "4 · Salvo x3 (40%)"
+  },
+  {
+    "id": "arenas_hud_v280_39",
+    "category": "arenas_hud",
+    "ru": "1 · Авто +2 (35%)",
+    "en": "1 · Auto +2 (35%)"
+  },
+  {
+    "id": "arenas_hud_v280_40",
+    "category": "arenas_hud",
+    "ru": "2 · Фаервол (30%)",
+    "en": "2 · Firewall (30%)"
+  },
+  {
+    "id": "arenas_hud_v280_41",
+    "category": "arenas_hud",
+    "ru": "4 · Вирус x4 (40%)",
+    "en": "4 · Virus x4 (40%)"
+  },
+  {
+    "id": "arenas_hud_v280_42",
+    "category": "arenas_hud",
+    "ru": "СТАКАН И-И-ГОРЯ РАЗГРОМЛЕН!",
+    "en": "I-I-GOR'S WELL CRUSHED!"
+  },
+  {
+    "id": "arenas_hud_v280_43",
+    "category": "arenas_hud",
+    "ru": "ПОБЕДА В ТЕТРИС-ДУЭЛИ!",
+    "en": "TETRIS DUEL VICTORY!"
+  },
+  {
+    "id": "arenas_hud_v280_44",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ ЗАВАЛИЛ ТВОЙ СТАКАН!",
+    "en": "I-I-GOR TOPPED OUT YOUR WELL!"
+  },
+  {
+    "id": "arenas_hud_v280_45",
+    "category": "arenas_hud",
+    "ru": "ПОРАЖЕНИЕ В ДУЭЛИ!",
+    "en": "DUEL DEFEAT!"
+  },
+  {
+    "id": "arenas_hud_v280_46",
+    "category": "arenas_hud",
+    "ru": "ИГРОК 1 ЗАВАЛИЛ СОПЕРНИКА! +1",
+    "en": "PLAYER 1 TOPPED OUT RIVAL! +1"
+  },
+  {
+    "id": "arenas_hud_v280_47",
+    "category": "arenas_hud",
+    "ru": "РАУНД ЗА ТОБОЙ! +1",
+    "en": "ROUND WON! +1"
+  },
+  {
+    "id": "arenas_hud_v280_48",
+    "category": "arenas_hud",
+    "ru": "ИГРОК 2 ЗАВАЛИЛ СОПЕРНИКА! +1",
+    "en": "PLAYER 2 TOPPED OUT RIVAL! +1"
+  },
+  {
+    "id": "arenas_hud_v280_49",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ ЗАБРАЛ РАУНД!",
+    "en": "I-I-GOR TOOK THE ROUND!"
+  },
+  {
+    "id": "arenas_hud_v280_50",
+    "category": "arenas_hud",
+    "ru": "СОПЕРНИК ЗАБРАЛ РАУНД!",
+    "en": "RIVAL TOOK THE ROUND!"
+  },
+  {
+    "id": "arenas_hud_v280_51",
+    "category": "arenas_hud",
+    "ru": "⚡ ТЕТРИС x4! +4 МУСОРНЫХ РЯДА!",
+    "en": "⚡ TETRIS x4! +4 GARBAGE LINES!"
+  },
+  {
+    "id": "arenas_hud_v280_52",
+    "category": "arenas_hud",
+    "ru": "💥 СОПЕРНИК ПРОБИЛ ТЕТРИС x4!",
+    "en": "💥 RIVAL LANDED TETRIS x4!"
+  },
+  {
+    "id": "arenas_hud_v280_53",
+    "category": "arenas_hud",
+    "ru": "⚡ ЛАЗЕР-СРЕЗ! −2 НИЖНИХ РЯДА!",
+    "en": "⚡ LASER SLICE! −2 BOTTOM ROWS!"
+  },
+  {
+    "id": "arenas_hud_v280_54",
+    "category": "arenas_hud",
+    "ru": "🛡 ЗАМЕДЛЕНИЕ ГРАВИТАЦИИ! (5.5с)",
+    "en": "🛡 GRAVITY SLOW-MO! (5.5s)"
+  },
+  {
+    "id": "arenas_hud_v280_55",
+    "category": "arenas_hud",
+    "ru": "❄ СТАКАН И-И-ГОРЯ ЗАМОРОЖЕН! (4.2с)",
+    "en": "❄ I-I-GOR'S WELL FROZEN! (4.2s)"
+  },
+  {
+    "id": "arenas_hud_v280_56",
+    "category": "arenas_hud",
+    "ru": "💣 МУСОРНАЯ БОМБА И-И-ГОРЮ! +3 РЯДА!",
+    "en": "💣 GARBAGE BOMB ON I-I-GOR! +3 ROWS!"
+  },
+  {
+    "id": "arenas_hud_v280_57",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ: ГЛИТЧ-ФИГУРА В СЛЕДУЮЩЕМ ХОДЕ!",
+    "en": "I-I-GOR: GLITCH PIECE NEXT!"
+  },
+  {
+    "id": "arenas_hud_v280_58",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ: СБРОС МУСОРНЫХ БЛОКОВ (+2)!",
+    "en": "I-I-GOR: GARBAGE BLOCK DROP (+2)!"
+  },
+  {
+    "id": "arenas_hud_v280_59",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ: ПОМЕХИ ЭКРАНА!",
+    "en": "I-I-GOR: SCREEN INTERFERENCE!"
+  },
+  {
+    "id": "arenas_hud_v280_60",
+    "category": "arenas_hud",
+    "ru": "🔥 ТИТАН-МАССА x2! (5.2с)",
+    "en": "🔥 TITAN MASS x2! (5.2s)"
+  },
+  {
+    "id": "arenas_hud_v280_61",
+    "category": "arenas_hud",
+    "ru": "💥 МЕГА-УДАРНАЯ ВОЛНА!",
+    "en": "💥 MEGA SHOCKWAVE!"
+  },
+  {
+    "id": "arenas_hud_v280_62",
+    "category": "arenas_hud",
+    "ru": "❄ МЕХ И-И-ГОРЯ ЗАМОРОЖЕН! (4с)",
+    "en": "❄ I-I-GOR'S MECH FROZEN! (4s)"
+  },
+  {
+    "id": "arenas_hud_v280_63",
+    "category": "arenas_hud",
+    "ru": "🛡 МАГНИТНЫЙ ЯКОРЬ! НЕТ ОТБРОСА! (4.8с)",
+    "en": "🛡 MAGNETIC ANCHOR! ZERO KNOCKBACK! (4.8s)"
+  },
+  {
+    "id": "arenas_hud_v280_64",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ СБРОШЕН В ПРОПАСТЬ!",
+    "en": "I-I-GOR THROWN INTO THE ABYSS!"
+  },
+  {
+    "id": "arenas_hud_v280_65",
+    "category": "arenas_hud",
+    "ru": "ПОБЕДА В МЕХА-СУМО!",
+    "en": "MECHA SUMO VICTORY!"
+  },
+  {
+    "id": "arenas_hud_v280_66",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ ВЫТОЛКНУЛ ТЕБЯ!",
+    "en": "I-I-GOR RINGED YOU OUT!"
+  },
+  {
+    "id": "arenas_hud_v280_67",
+    "category": "arenas_hud",
+    "ru": "ПОРАЖЕНИЕ НА РИНГЕ!",
+    "en": "RING DEFEAT!"
+  },
+  {
+    "id": "arenas_hud_v280_68",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ: СУПЕР-ТЯЖЁЛАЯ БРОНЯ x2!",
+    "en": "I-I-GOR: SUPER-HEAVY ARMOR x2!"
+  },
+  {
+    "id": "arenas_hud_v280_69",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ: КОЛЬЦО МАГНИТНЫХ МИН!",
+    "en": "I-I-GOR: RING OF MAGNETIC MINES!"
+  },
+  {
+    "id": "arenas_hud_v280_70",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ: ТЯГА К КРАЮ ПРОПАСТИ!",
+    "en": "I-I-GOR: GRAVITY PULL TO THE EDGE!"
+  },
+  {
+    "id": "arenas_hud_v280_71",
+    "category": "arenas_hud",
+    "ru": "ИГРОК 1 ВЫТОЛКНУЛ P2! +1",
+    "en": "PLAYER 1 RINGED OUT P2! +1"
+  },
+  {
+    "id": "arenas_hud_v280_72",
+    "category": "arenas_hud",
+    "ru": "НОКАУТ ЗА КРАЙ! +1",
+    "en": "RING-OUT KNOCKOUT! +1"
+  },
+  {
+    "id": "arenas_hud_v280_73",
+    "category": "arenas_hud",
+    "ru": "ИГРОК 2 ВЫТОЛКНУЛ P1! +1",
+    "en": "PLAYER 2 RINGED OUT P1! +1"
+  },
+  {
+    "id": "arenas_hud_v280_74",
+    "category": "arenas_hud",
+    "ru": "ВЫЛЕТ ЗА КРАЙ РИНГА!",
+    "en": "KNOCKED OFF THE RING!"
+  },
+  {
+    "id": "arenas_hud_v280_75",
+    "category": "arenas_hud",
+    "ru": "🔥 СУПЕР-ГВОЗДЬ!",
+    "en": "🔥 SUPER SPIKE!"
+  },
+  {
+    "id": "arenas_hud_v280_76",
+    "category": "arenas_hud",
+    "ru": "⚡ МОЩНОЕ ГАШЕНИЕ!",
+    "en": "⚡ POWER SPIKE!"
+  },
+  {
+    "id": "arenas_hud_v280_77",
+    "category": "arenas_hud",
+    "ru": "🔥 МЕТЕОР-ГВОЗДЬ x2! (6с)",
+    "en": "🔥 METEOR SPIKE x2! (6s)"
+  },
+  {
+    "id": "arenas_hud_v280_78",
+    "category": "arenas_hud",
+    "ru": "🛡 ГИГАНТСКИЙ КУПОЛ! (6с)",
+    "en": "🛡 GIANT DOME! (6s)"
+  },
+  {
+    "id": "arenas_hud_v280_79",
+    "category": "arenas_hud",
+    "ru": "⚡ СБРОС ГРАВИТАЦИИ НА ПОЛЕ БОССА!",
+    "en": "⚡ GRAVITY DROP ON BOSS COURT!"
+  },
+  {
+    "id": "arenas_hud_v280_80",
+    "category": "arenas_hud",
+    "ru": "СЕТКА И-И-ГОРЯ ПРОБИТА!",
+    "en": "I-I-GOR'S COURT SMASHED!"
+  },
+  {
+    "id": "arenas_hud_v280_81",
+    "category": "arenas_hud",
+    "ru": "ПОБЕДА В КИБЕР-ВОЛЕЙБОЛЕ!",
+    "en": "CYBER VOLLEY VICTORY!"
+  },
+  {
+    "id": "arenas_hud_v280_82",
+    "category": "arenas_hud",
+    "ru": "ПОРАЖЕНИЕ НА КОРТЕ!",
+    "en": "COURT DEFEAT!"
+  },
+  {
+    "id": "arenas_hud_v280_83",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ: СДВИГ ЛАЗЕРНОЙ СЕТКИ!",
+    "en": "I-I-GOR: LASER NET SHIFT!"
+  },
+  {
+    "id": "arenas_hud_v280_84",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ: ЛУННАЯ ГРАВИТАЦИЯ!",
+    "en": "I-I-GOR: LUNAR GRAVITY!"
+  },
+  {
+    "id": "arenas_hud_v280_85",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ: КРУЧЁНАЯ ПЛАЗМА-ПОДАЧА!",
+    "en": "I-I-GOR: CURVED PLASMA SERVE!"
+  },
+  {
+    "id": "arenas_hud_v280_86",
+    "category": "arenas_hud",
+    "ru": "✨ КОЛЬЦО ЭНЕРГИИ! РОЗЫГРЫШ = x2 ОЧКА!",
+    "en": "✨ POWER RING! RALLY = x2 POINTS!"
+  },
+  {
+    "id": "arenas_hud_v280_87",
+    "category": "arenas_hud",
+    "ru": "🔥 ДВОЙНОЕ ОЧКО! +2",
+    "en": "🔥 DOUBLE POINT! +2"
+  },
+  {
+    "id": "arenas_hud_v280_88",
+    "category": "arenas_hud",
+    "ru": "ОЧКО ИГРОКУ 1! +1",
+    "en": "POINT PLAYER 1! +1"
+  },
+  {
+    "id": "arenas_hud_v280_89",
+    "category": "arenas_hud",
+    "ru": "🔥 ДВОЙНОЕ ОЧКО P2! +2",
+    "en": "🔥 DOUBLE POINT P2! +2"
+  },
+  {
+    "id": "arenas_hud_v280_90",
+    "category": "arenas_hud",
+    "ru": "ОЧКО ИГРОКУ 2! +1",
+    "en": "POINT PLAYER 2! +1"
+  },
+  {
+    "id": "arenas_hud_v280_91",
+    "category": "arenas_hud",
+    "ru": "МЯЧ НА ТВОЕЙ ПОЛОВИНЕ!",
+    "en": "BALL DOWN ON YOUR COURT!"
+  },
+  {
+    "id": "arenas_hud_v280_92",
+    "category": "arenas_hud",
+    "ru": "НЕОНОВЫЙ ОВАЛ",
+    "en": "NEON OVAL"
+  },
+  {
+    "id": "arenas_hud_v280_93",
+    "category": "arenas_hud",
+    "ru": "КИБЕР-ШПИЛЬКА",
+    "en": "CYBER HAIRPIN"
+  },
+  {
+    "id": "arenas_hud_v280_94",
+    "category": "arenas_hud",
+    "ru": "ТУРБО-СЕРПАНТИН",
+    "en": "TURBO SERPENTINE"
+  },
+  {
+    "id": "arenas_hud_v280_95",
+    "category": "arenas_hud",
+    "ru": "🔥 СУПЕР-НИТРО x2! (4.5с)",
+    "en": "🔥 SUPER NITRO x2! (4.5s)"
+  },
+  {
+    "id": "arenas_hud_v280_96",
+    "category": "arenas_hud",
+    "ru": "🛢 МАСЛЯНАЯ ЛОВУШКА НА ТРАССЕ!",
+    "en": "🛢 OIL SLICK DROPPED ON TRACK!"
+  },
+  {
+    "id": "arenas_hud_v280_97",
+    "category": "arenas_hud",
+    "ru": "❄ ЭМИ-ЗАМОРОЗКА БОЛИДА И-И-ГОРЯ! (3.8с)",
+    "en": "❄ EMP-FROZE I-I-GOR'S RACER! (3.8s)"
+  },
+  {
+    "id": "arenas_hud_v280_98",
+    "category": "arenas_hud",
+    "ru": "🛡 ТАРАН-ЩИТ + АНТИ-ЗАНОС! (5с)",
+    "en": "🛡 RAM SHIELD + ANTI-DRIFT! (5s)"
+  },
+  {
+    "id": "arenas_hud_v280_99",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ ОСТАЛСЯ В ПЫЛИ!",
+    "en": "I-I-GOR LEFT IN THE DUST!"
+  },
+  {
+    "id": "arenas_hud_v280_100",
+    "category": "arenas_hud",
+    "ru": "ЧЕМПИОН ГЛИТЧ-РАЛЛИ!",
+    "en": "GLITCH RALLY CHAMPION!"
+  },
+  {
+    "id": "arenas_hud_v280_101",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ ФИНИШИРОВАЛ ПЕРВЫМ!",
+    "en": "I-I-GOR FINISHED FIRST!"
+  },
+  {
+    "id": "arenas_hud_v280_102",
+    "category": "arenas_hud",
+    "ru": "ПОРАЖЕНИЕ НА ТРАССЕ!",
+    "en": "TRACK DEFEAT!"
+  },
+  {
+    "id": "arenas_hud_v280_103",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ: СБРОС МАСЛЯНОГО ПЯТНА!",
+    "en": "I-I-GOR: OIL SLICK DROP!"
+  },
+  {
+    "id": "arenas_hud_v280_104",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ: ЭМИ-ТОРМОЗ ТВОЕГО МОТОРА!",
+    "en": "I-I-GOR: EMP ENGINE BRAKE!"
+  },
+  {
+    "id": "arenas_hud_v280_105",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ: ТУРБО-ФОРСАЖ БОССА!",
+    "en": "I-I-GOR: BOSS TURBO OVERDRIVE!"
+  },
+  {
+    "id": "arenas_hud_v280_106",
+    "category": "arenas_hud",
+    "ru": "🏁 ИГРОК 1 ВЗЯЛ КРУГ! +1",
+    "en": "🏁 PLAYER 1 WON THE LAP! +1"
+  },
+  {
+    "id": "arenas_hud_v280_107",
+    "category": "arenas_hud",
+    "ru": "🏁 ФИНИШ! КРУГ ТВОЙ! +1",
+    "en": "🏁 FINISH! LAP WON! +1"
+  },
+  {
+    "id": "arenas_hud_v280_108",
+    "category": "arenas_hud",
+    "ru": "🏁 ИГРОК 2 ВЗЯЛ КРУГ! +1",
+    "en": "🏁 PLAYER 2 WON THE LAP! +1"
+  },
+  {
+    "id": "arenas_hud_v280_109",
+    "category": "arenas_hud",
+    "ru": "🏁 СОПЕРНИК ВЗЯЛ КРУГ!",
+    "en": "🏁 RIVAL WON THE LAP!"
+  },
+  {
+    "id": "arenas_hud_v280_110",
+    "category": "arenas_hud",
+    "ru": "🔥 ПУШЕЧНЫЙ УДАР x1.5! (5.5с)",
+    "en": "🔥 CANNON KICK x1.5! (5.5s)"
+  },
+  {
+    "id": "arenas_hud_v280_111",
+    "category": "arenas_hud",
+    "ru": "🛡 СИЛОВОЙ ЩИТ ВОРОТ! (5.5с)",
+    "en": "🛡 GOAL FORCE SHIELD! (5.5s)"
+  },
+  {
+    "id": "arenas_hud_v280_112",
+    "category": "arenas_hud",
+    "ru": "🧲 МАГНИТНЫЙ ВИХРЬ В ВОРОТА БОССА! (4.5с)",
+    "en": "🧲 MAGNET VORTEX INTO BOSS GOAL! (4.5s)"
+  },
+  {
+    "id": "arenas_hud_v280_113",
+    "category": "arenas_hud",
+    "ru": "ВОРОТА И-И-ГОРЯ РАЗГРОМЛЕНЫ!",
+    "en": "I-I-GOR'S GOAL DEMOLISHED!"
+  },
+  {
+    "id": "arenas_hud_v280_114",
+    "category": "arenas_hud",
+    "ru": "ПОБЕДА В МАГНИТ-ФУТБОЛЕ!",
+    "en": "MAGNET SOCCER VICTORY!"
+  },
+  {
+    "id": "arenas_hud_v280_115",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ ЗАБРАЛ КУБОК!",
+    "en": "I-I-GOR CLAIMED THE CUP!"
+  },
+  {
+    "id": "arenas_hud_v280_116",
+    "category": "arenas_hud",
+    "ru": "ПОРАЖЕНИЕ НА СТАДИОНЕ!",
+    "en": "STADIUM DEFEAT!"
+  },
+  {
+    "id": "arenas_hud_v280_117",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ: БЕТОННЫЙ БАРЬЕР ВОРОТ!",
+    "en": "I-I-GOR: CONCRETE GOAL BARRIER!"
+  },
+  {
+    "id": "arenas_hud_v280_118",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ: МАГНИТНЫЙ ОТБРОС МЯЧА!",
+    "en": "I-I-GOR: MAGNETIC BALL REPEL!"
+  },
+  {
+    "id": "arenas_hud_v280_119",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ: БЛОКИРОВКА ТЕЛЕПОРТОВ!",
+    "en": "I-I-GOR: WARP PORTALS LOCKED!"
+  },
+  {
+    "id": "arenas_hud_v280_120",
+    "category": "arenas_hud",
+    "ru": "⚽ ГОООЛ ИГРОКА 2! +1",
+    "en": "⚽ PLAYER 2 GOOOAL! +1"
+  },
+  {
+    "id": "arenas_hud_v280_121",
+    "category": "arenas_hud",
+    "ru": "⚽ ГОЛ В ТВОИ ВОРОТА!",
+    "en": "⚽ GOAL CONCEDED!"
+  },
+  {
+    "id": "arenas_hud_v280_122",
+    "category": "arenas_hud",
+    "ru": "⚽ ГОООЛ! +1",
+    "en": "⚽ GOOOAL! +1"
+  },
+  {
+    "id": "arenas_hud_v280_123",
+    "category": "arenas_hud",
+    "ru": "🔥 МЕГА-СНАРЯД x2 ЗАРЯЖЕН!",
+    "en": "🔥 MEGA SHELL x2 LOADED!"
+  },
+  {
+    "id": "arenas_hud_v280_124",
+    "category": "arenas_hud",
+    "ru": "🛡 ЭНЕРГОКУПОЛ БАШНИ (+2 ХИТА)!",
+    "en": "🛡 TOWER ENERGY DOME (+2 HITS)!"
+  },
+  {
+    "id": "arenas_hud_v280_125",
+    "category": "arenas_hud",
+    "ru": "❄ ПУШКА И-И-ГОРЯ ЗАМОРОЖЕНА! (4.2с)",
+    "en": "❄ I-I-GOR'S CANNON FROZEN! (4.2s)"
+  },
+  {
+    "id": "arenas_hud_v280_126",
+    "category": "arenas_hud",
+    "ru": "✨ ТРОЙНОЙ РИКОШЕТ-ЗАЛП!",
+    "en": "✨ TRIPLE RICOCHET SALVO!"
+  },
+  {
+    "id": "arenas_hud_v280_127",
+    "category": "arenas_hud",
+    "ru": "ЦИТАДЕЛЬ И-И-ГОРЯ ПОВЕРЖЕНА!",
+    "en": "I-I-GOR'S CITADEL TOPPLED!"
+  },
+  {
+    "id": "arenas_hud_v280_128",
+    "category": "arenas_hud",
+    "ru": "ПОБЕДА В КИБЕР-БАШНЯХ!",
+    "en": "CYBER TOWERS VICTORY!"
+  },
+  {
+    "id": "arenas_hud_v280_129",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ СНЁС ТВОЮ БАШНЮ!",
+    "en": "I-I-GOR LEVELLED YOUR TOWER!"
+  },
+  {
+    "id": "arenas_hud_v280_130",
+    "category": "arenas_hud",
+    "ru": "БАШНЯ РАЗРУШЕНА!",
+    "en": "TOWER DESTROYED!"
+  },
+  {
+    "id": "arenas_hud_v280_131",
+    "category": "arenas_hud",
+    "ru": "⚡ РИКОШЕТ-СНАРЯД P1 ГОТОВ!",
+    "en": "⚡ P1 RICOCHET SHELL ARMED!"
+  },
+  {
+    "id": "arenas_hud_v280_132",
+    "category": "arenas_hud",
+    "ru": "⚡ РИКОШЕТ-СНАРЯД P2 ГОТОВ!",
+    "en": "⚡ P2 RICOCHET SHELL ARMED!"
+  },
+  {
+    "id": "arenas_hud_v280_133",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ: УРАГАННЫЙ СДВИГ ВЕТРА!",
+    "en": "I-I-GOR: HURRICANE WIND SHIFT!"
+  },
+  {
+    "id": "arenas_hud_v280_134",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ: ЭНЕРГОЩИТ ЦИТАДЕЛИ!",
+    "en": "I-I-GOR: CITADEL ENERGY SHIELD!"
+  },
+  {
+    "id": "arenas_hud_v280_135",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ: КАССЕТНЫЙ ЗАЛП x3!",
+    "en": "I-I-GOR: CLUSTER SALVO x3!"
+  },
+  {
+    "id": "arenas_hud_v280_136",
+    "category": "arenas_hud",
+    "ru": "🛡 ЭНЕРГОЩИТ ПОГЛОТИЛ УДАР!",
+    "en": "🛡 ENERGY SHIELD ABSORBED HIT!"
+  },
+  {
+    "id": "arenas_hud_v280_137",
+    "category": "arenas_hud",
+    "ru": "СЕТЬ И-И-ГОРЯ ВЗЛОМАНА!",
+    "en": "I-I-GOR'S GRID HACKED!"
+  },
+  {
+    "id": "arenas_hud_v280_138",
+    "category": "arenas_hud",
+    "ru": "ПОБЕДА В ХАКЕР-СЕТКЕ!",
+    "en": "CIRCUIT DUEL VICTORY!"
+  },
+  {
+    "id": "arenas_hud_v280_139",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ ЗАМКНУЛ ЯДРО ПЕРВЫМ!",
+    "en": "I-I-GOR CLOSED THE CORE FIRST!"
+  },
+  {
+    "id": "arenas_hud_v280_140",
+    "category": "arenas_hud",
+    "ru": "СОПЕРНИК ВЗЛОМАЛ СЕТЬ!",
+    "en": "RIVAL HACKED THE GRID!"
+  },
+  {
+    "id": "arenas_hud_v280_141",
+    "category": "arenas_hud",
+    "ru": "⚡ ИГРОК 1 ЗАМКНУЛ ЦЕПЬ! +1",
+    "en": "⚡ PLAYER 1 CLOSED CIRCUIT! +1"
+  },
+  {
+    "id": "arenas_hud_v280_142",
+    "category": "arenas_hud",
+    "ru": "⚡ ЦЕПЬ ЗАМКНУТА! +1",
+    "en": "⚡ CIRCUIT COMPLETE! +1"
+  },
+  {
+    "id": "arenas_hud_v280_143",
+    "category": "arenas_hud",
+    "ru": "⚡ ИГРОК 2 ЗАМКНУЛ ЦЕПЬ! +1",
+    "en": "⚡ PLAYER 2 CLOSED CIRCUIT! +1"
+  },
+  {
+    "id": "arenas_hud_v280_144",
+    "category": "arenas_hud",
+    "ru": "⚡ СОПЕРНИК ЗАМКНУЛ ЦЕПЬ!",
+    "en": "⚡ RIVAL CLOSED THE CIRCUIT!"
+  },
+  {
+    "id": "arenas_hud_v280_145",
+    "category": "arenas_hud",
+    "ru": "ЗАРЯДИ ВИРУС-ИМПУЛЬС ДО 100%!",
+    "en": "CHARGE VIRUS PULSE TO 100%!"
+  },
+  {
+    "id": "arenas_hud_v280_146",
+    "category": "arenas_hud",
+    "ru": "🛡 ФАЕРВОЛ ЗАБЛОКИРОВАЛ ВИРУС!",
+    "en": "🛡 FIREWALL BLOCKED VIRUS!"
+  },
+  {
+    "id": "arenas_hud_v280_147",
+    "category": "arenas_hud",
+    "ru": "⚡ ВИРУС-ИМПУЛЬС СБИЛ УЗЛЫ СОПЕРНИКА!",
+    "en": "⚡ VIRUS PULSE SCRAMBLED RIVAL NODES!"
+  },
+  {
+    "id": "arenas_hud_v280_148",
+    "category": "arenas_hud",
+    "ru": "💥 ВИРУС-АТАКА ПО ТВОЕЙ СЕТИ!",
+    "en": "💥 VIRUS ATTACK HIT YOUR GRID!"
+  },
+  {
+    "id": "arenas_hud_v280_149",
+    "category": "arenas_hud",
+    "ru": "⚡ АВТО-СБОРКА +2 УЗЛА!",
+    "en": "⚡ AUTO-SOLVE +2 NODES!"
+  },
+  {
+    "id": "arenas_hud_v280_150",
+    "category": "arenas_hud",
+    "ru": "🛡 ФАЕРВОЛ ОТ ВИРУСОВ! (6с)",
+    "en": "🛡 ANTI-VIRUS FIREWALL! (6s)"
+  },
+  {
+    "id": "arenas_hud_v280_151",
+    "category": "arenas_hud",
+    "ru": "❄ СЕТЬ И-И-ГОРЯ ЗАМОРОЖЕНА! (4.2с)",
+    "en": "❄ I-I-GOR'S GRID FROZEN! (4.2s)"
+  },
+  {
+    "id": "arenas_hud_v280_152",
+    "category": "arenas_hud",
+    "ru": "💥 ВИРУС-ШТОРМ! СБИТО 4 УЗЛА БОССА!",
+    "en": "💥 VIRUS STORM! 4 BOSS NODES SCRAMBLED!"
   }
 ] as const;
 

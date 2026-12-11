@@ -152,14 +152,14 @@ export const Squash3DArena: React.FC<Squash3DArenaProps> = ({
   const [trickEnergy, setTrickEnergy] = useState(100);
   const [sliceBoostHeld, setSliceBoostHeld] = useState(false);
   const [shaking, setShaking] = useState(false);
-  const [tunnelFlyEffect, setTunnelFlyEffect] = useState(true);
+  const [tunnelFlyEffect, setTunnelFlyEffect] = useState(false);
   const [matchWon, setMatchWon] = useState(false);
 
   const playStateRef = useRef<PlayState>('idle');
   const keysRef = useRef<Set<string>>(new Set());
   const pointerPosRef = useRef<{ x: number; y: number } | null>(null);
   const sliceBoostRef = useRef(false);
-  const tunnelFlyEffectRef = useRef(true);
+  const tunnelFlyEffectRef = useRef(false);
 
   useEffect(() => {
     tunnelFlyEffectRef.current = tunnelFlyEffect;
@@ -1023,14 +1023,16 @@ export const Squash3DArena: React.FC<Squash3DArenaProps> = ({
       const camX = flyActive ? p1Ref.current.x : 0;
       const camY = flyActive ? p1Ref.current.y : 0;
 
-      // Backdrop
-      if (theme === 'atari' && !isIgorMode) {
-        ctx.fillStyle = '#070605';
+      // Backdrop: 3 distinct variants (Atari 1972 first, Modern 2026, Nano Banana 3)
+      if (theme === 'atari') {
+        ctx.fillStyle = isIgorMode ? '#12080a' : '#070605';
         ctx.fillRect(0, 0, W, H);
       } else {
         drawModernCourtBackground(ctx, W, H, activeDesign, isIgorMode, nowPerf, reducedMotion);
-        ctx.fillStyle = 'rgba(4, 6, 12, 0.54)';
-        ctx.fillRect(0, 0, W, H);
+        if (theme !== 'nano') {
+          ctx.fillStyle = 'rgba(4, 6, 12, 0.24)';
+          ctx.fillRect(0, 0, W, H);
+        }
       }
 
       const primaryWire = isIgorMode
@@ -1807,10 +1809,22 @@ export const Squash3DArena: React.FC<Squash3DArenaProps> = ({
                   <Trophy className="w-10 h-10 text-amber-400" />
                   <div
                     className={`text-lg sm:text-2xl font-bold ${
-                      matchWon ? 'text-amber-300' : 'text-rose-300'
+                      mode === 'local2p'
+                        ? score >= p2Score
+                          ? 'text-amber-300'
+                          : 'text-cyan-300'
+                        : matchWon
+                          ? 'text-amber-300'
+                          : 'text-rose-300'
                     }`}
                   >
-                    {matchWon ? 'ТУННЕЛЬ И-И-ГОРЯ ПОКОРЁН!' : 'РАУНД ОКОНЧЕН'}
+                    {mode === 'local2p'
+                      ? score >= p2Score
+                        ? 'ПОБЕДИЛ ИГРОК 1!'
+                        : 'ПОБЕДИЛ ИГРОК 2!'
+                      : matchWon
+                        ? 'ТУННЕЛЬ И-И-ГОРЯ ПОКОРЁН!'
+                        : 'РАУНД ОКОНЧЕН'}
                   </div>
                   <div className="text-sm font-mono-tabular text-[#e0d6c9]">
                     Очки: {score}

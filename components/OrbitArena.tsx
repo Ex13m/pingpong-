@@ -692,13 +692,15 @@ export const OrbitArena: React.FC<OrbitArenaProps> = ({
         typeof window !== 'undefined' &&
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-      if (theme === 'atari' && !isIgorMode) {
-        ctx.fillStyle = '#06070a';
+      if (theme === 'atari') {
+        ctx.fillStyle = isIgorMode ? '#14090b' : '#06070a';
         ctx.fillRect(0, 0, W, H);
       } else {
         drawModernCourtBackground(ctx, W, H, activeDesign, isIgorMode, nowPerf, reducedMotion);
-        ctx.fillStyle = 'rgba(4, 6, 14, 0.58)';
-        ctx.fillRect(0, 0, W, H);
+        if (theme !== 'nano') {
+          ctx.fillStyle = 'rgba(4, 6, 14, 0.24)';
+          ctx.fillRect(0, 0, W, H);
+        }
       }
 
       // Subtle Orbital Rails for P1 & P2

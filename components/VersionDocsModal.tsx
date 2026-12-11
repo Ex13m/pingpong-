@@ -22,9 +22,17 @@ const ORDERED_GAMES: ArcadeGameId[] = [
   'squash3d',
   'tron',
   'pinball',
-  'tempest',
   'orbit',
   'qix',
+  'airhockey',
+  'laserduel',
+  'tetrisduel',
+  'mechasumo',
+  'cybervolley',
+  'glitchrally',
+  'magnetsoccer',
+  'cybertowers',
+  'circuitduel',
   'pong',
   'tanks',
   'bomberman',
@@ -196,10 +204,10 @@ export const VersionDocsModal: React.FC<VersionDocsModalProps> = ({
                 <div className={`p-3.5 rounded-xl border ${cardBg}`}>
                   <div className="flex items-center gap-2 text-xs font-bold text-amber-300">
                     <Trophy className="w-4 h-4" />
-                    14 игр в зале
+                    22 игры в зале
                   </div>
                   <p className={`text-xs mt-1.5 leading-relaxed ${muted}`}>
-                    6 авторских хитов И-И-горя + 8 классических хитов Atari с поддержкой 1P, И-И-горь, 2P и Онлайн 1 на 1.
+                    14 авторских хитов И-И-горя + 8 классических хитов Atari с поддержкой 1P, И-И-горь, 2P и Онлайн 1 на 1.
                   </p>
                 </div>
                 <div className={`p-3.5 rounded-xl border ${cardBg}`}>
@@ -229,7 +237,7 @@ export const VersionDocsModal: React.FC<VersionDocsModalProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm sm:text-base font-bold flex items-center gap-2 text-rose-300">
                     <Sparkles className="w-4 h-4 text-amber-300" />
-                    Точные условия победы над боссом «И-И-горь» (все 14 игр)
+                    Точные условия победы над боссом «И-И-горь» (все 22 игры)
                   </h3>
                   <span className={`text-xs font-mono-tabular ${muted}`}>
                     Текущий лимит дуэлей: до {winScore}
