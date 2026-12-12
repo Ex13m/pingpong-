@@ -22,23 +22,29 @@ export function renderForgedArchiveMarkdown(games: ForgedGameSpec[]): string {
   const lines: string[] = [
     '# Atari Arcade 72 — Daily AI-Forged Games Archive',
     '',
-    `> Automatically maintained by the Daily Arcade Scout & Game Forge Agent. Total accumulated games: **${games.length}**.`,
+    `> Automatically maintained by the Autonomous Arcade Scout & Game Forge Agent. Total accumulated games: **${games.length}**.`,
     '',
-    '| Date | ID | Game (RU / EN) | Inspired By | Archetype | Arena & Hazard | Boss I-I-Gor Cheat |',
+    '| Date | ID | Game (RU / EN) | Inspired By | Atari 8-Bit Song | Archetype | Boss I-I-Gor Cheat |',
     '| --- | --- | --- | --- | --- | --- | --- |',
   ];
 
   for (const g of games) {
+    const songLabel = g.atariSong
+      ? `${sanitizeMdCell(g.atariSong.titleRu)} / ${sanitizeMdCell(g.atariSong.titleEn)}`
+      : '—';
     lines.push(
-      `| ${sanitizeMdCell(g.dateKey)} | \`${sanitizeMdCell(g.id)}\` | **${sanitizeMdCell(g.titleRu)}** / ${sanitizeMdCell(g.titleEn)} | ${sanitizeMdCell(g.inspiredBy)} | \`${g.archetype}\` | \`${g.arenaShape}\` + \`${g.hazardType}\` | ${sanitizeMdCell(g.bossCheatNameRu)} |`
+      `| ${sanitizeMdCell(g.dateKey)} | \`${sanitizeMdCell(g.id)}\` | **${sanitizeMdCell(g.titleRu)}** / ${sanitizeMdCell(g.titleEn)} | ${sanitizeMdCell(g.inspiredBy)} | ♫ ${songLabel} | \`${g.archetype}\` | ${sanitizeMdCell(g.bossCheatNameRu)} |`
     );
   }
 
-  lines.push('', '## Detailed Rules & Controls', '');
+  lines.push('', '## Detailed Rules, Controls & Atari Chiptunes', '');
   for (const g of games) {
     lines.push(
       `### ${sanitizeMdCell(g.titleRu)} (${sanitizeMdCell(g.titleEn)}) — \`${sanitizeMdCell(g.id)}\``,
       `- **Date:** ${g.dateKey} | **Inspired by:** ${sanitizeMdCell(g.inspiredBy)}`,
+      g.atariSong
+        ? `- **Atari 8-Bit Song:** ♫ ${sanitizeMdCell(g.atariSong.titleRu)} / ${sanitizeMdCell(g.atariSong.titleEn)} (${sanitizeMdCell(g.atariSong.artistOrOrigin)}, ${g.atariSong.bpm} BPM)`
+        : '',
       `- **Tagline (RU):** ${sanitizeMdCell(g.taglineRu)}`,
       `- **Tagline (EN):** ${sanitizeMdCell(g.taglineEn)}`,
       `- **Rules (RU):** ${sanitizeMdCell(g.rulesRu)}`,
@@ -50,14 +56,14 @@ export function renderForgedArchiveMarkdown(games: ForgedGameSpec[]): string {
     );
   }
 
-  return lines.join('\n');
+  return lines.filter((line, idx, arr) => line !== '' || arr[idx - 1] !== '').join('\n');
 }
 
 export function renderAutoChangelogMarkdown(games: ForgedGameSpec[]): string {
   const lines: string[] = [
     '# Automated Daily Game Forge Changelog',
     '',
-    '> Updated automatically each time the Daily Arcade Agent creates and self-tests a new game.',
+    '> Updated automatically each time the Arcade Agent creates and self-tests a new game + Atari chiptune.',
     '',
   ];
 
@@ -66,14 +72,17 @@ export function renderAutoChangelogMarkdown(games: ForgedGameSpec[]): string {
       `## ${g.dateKey} — ${sanitizeMdCell(g.titleRu)} (${sanitizeMdCell(g.titleEn)})`,
       `- **Game ID:** \`${sanitizeMdCell(g.id)}\``,
       `- **Inspired by:** ${sanitizeMdCell(g.inspiredBy)}`,
+      g.atariSong
+        ? `- **Atari 8-Bit Song:** ♫ ${sanitizeMdCell(g.atariSong.titleRu)} / ${sanitizeMdCell(g.atariSong.titleEn)} (${sanitizeMdCell(g.atariSong.artistOrOrigin)})`
+        : '',
       `- **Mechanic:** ${sanitizeMdCell(g.genreHookRu)}`,
       `- **Summary (EN):** ${sanitizeMdCell(g.genreHookEn)}`,
-      `- **Self-Test QA:** Passed (schema, physics bounds, controls, Boss I-I-Gor hooks, simulation smoke test)`,
+      `- **Self-Test QA:** Passed (schema, physics bounds, controls, Atari chiptune MIDI, Boss I-I-Gor hooks, simulation smoke test)`,
       ''
     );
   }
 
-  return lines.join('\n');
+  return lines.filter((line, idx, arr) => line !== '' || arr[idx - 1] !== '').join('\n');
 }
 
 export function writeLocalGeneratedDocs(games: ForgedGameSpec[]): void {
@@ -95,6 +104,99 @@ export function isGitHubAutoPublishConfigured(): boolean {
   const token = process.env.GITHUB_TOKEN?.trim() || '';
   const repo = process.env.GITHUB_REPO?.trim() || '';
   return Boolean(token) && /^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(repo);
+}
+
+export interface GitHubHealthStatus {
+  configured: boolean;
+  repo: string | null;
+  branch: string;
+  reachable: boolean;
+  branchExists: boolean;
+  canPush: boolean;
+  error: string | null;
+}
+
+export async function checkGitHubConnection(): Promise<GitHubHealthStatus> {
+  const token = process.env.GITHUB_TOKEN?.trim() || '';
+  const repo = process.env.GITHUB_REPO?.trim() || '';
+  const branchRaw = process.env.GITHUB_BRANCH?.trim() || 'main';
+  const branch = /^[a-zA-Z0-9_./-]+$/.test(branchRaw) ? branchRaw : 'main';
+
+  if (!token || !/^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(repo)) {
+    return {
+      configured: false,
+      repo: repo || null,
+      branch,
+      reachable: false,
+      branchExists: false,
+      canPush: false,
+      error: 'GITHUB_TOKEN or GITHUB_REPO is not configured',
+    };
+  }
+
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${token}`,
+    Accept: 'application/vnd.github+json',
+    'User-Agent': 'Atari-Arcade-72-Daily-Agent',
+    'X-GitHub-Api-Version': '2022-11-28',
+  };
+
+  try {
+    const repoRes = await fetch(`https://api.github.com/repos/${repo}`, {
+      method: 'GET',
+      headers,
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!repoRes.ok) {
+      return {
+        configured: true,
+        repo,
+        branch,
+        reachable: false,
+        branchExists: false,
+        canPush: false,
+        error: `GitHub repo check failed (HTTP ${repoRes.status})`,
+      };
+    }
+    const repoJson = (await repoRes.json()) as {
+      default_branch?: string;
+      permissions?: { push?: boolean; admin?: boolean };
+    };
+    const canPush = Boolean(repoJson.permissions?.push || repoJson.permissions?.admin);
+
+    const branchRes = await fetch(
+      `https://api.github.com/repos/${repo}/branches/${encodeURIComponent(branch)}`,
+      {
+        method: 'GET',
+        headers,
+        signal: AbortSignal.timeout(10_000),
+      }
+    );
+
+    return {
+      configured: true,
+      repo,
+      branch,
+      reachable: true,
+      branchExists: branchRes.ok,
+      canPush,
+      error: branchRes.ok
+        ? canPush
+          ? null
+          : 'Token has read-only access (enable Contents: Read and write)'
+        : `Branch "${branch}" not found (HTTP ${branchRes.status}, default is "${repoJson.default_branch ?? 'main'}")`,
+    };
+  } catch (err) {
+    return {
+      configured: true,
+      repo,
+      branch,
+      reachable: false,
+      branchExists: false,
+      canPush: false,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
 }
 
 async function upsertGitHubFile(params: {
@@ -177,7 +279,7 @@ export async function publishForgedReleaseArtifacts(
   }
 
   const commitMsg = `chore(daily-agent): add ${newGame.titleEn} (${newGame.id}) + update docs`;
-  const archiveJson = JSON.stringify({ games: allGames }, null, 2);
+  const archiveJson = JSON.stringify(allGames, null, 2);
   const archiveMd = renderForgedArchiveMarkdown(allGames);
   const changelogMd = renderAutoChangelogMarkdown(allGames);
 

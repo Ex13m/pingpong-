@@ -1,5 +1,5 @@
 import { AppLanguage, getCurrentLanguage, translateVoiceLine } from '../services/i18n';
-import { MusicTrack, VisualTheme } from '../types';
+import { ForgedAtariSong, ForgedGameSpec, MusicTrack, VisualTheme } from '../types';
 
 function midiToFreq(midi: number): number {
   return 440 * Math.pow(2, (midi - 69) / 12);
@@ -361,6 +361,7 @@ class PongSoundEngine {
   private stepIndex = 0;
   private schedulerId: number | null = null;
   private nextStepTime = 0;
+  private forgedSongs = new Map<string, { song: ForgedAtariSong; steps: MusicStep[] }>();
 
   private language: AppLanguage = getCurrentLanguage();
   private radioOverdriveCurve: Float32Array<ArrayBuffer> | null = null;
@@ -466,6 +467,27 @@ class PongSoundEngine {
     }
   }
 
+  public registerForgedSongs(games: ForgedGameSpec[]): void {
+    for (const g of games) {
+      if (!g.atariSong) continue;
+      const song = g.atariSong;
+      const len = Math.min(song.leadMidi.length, song.bassMidi.length);
+      if (len < 16) continue;
+      const steps: MusicStep[] = [];
+      for (let i = 0; i < len; i++) {
+        const rawLead = Math.round(Number(song.leadMidi[i]) || 0);
+        const rawBass = Math.round(Number(song.bassMidi[i]) || 0);
+        const lead = rawLead >= 45 && rawLead <= 88 ? rawLead : R;
+        const bass = rawBass >= 32 && rawBass <= 64 ? rawBass : R;
+        const harmony = lead > 0 && i % 4 === 0 ? Math.max(48, lead - 5) : undefined;
+        const drum: MusicStep['drum'] =
+          i % 4 === 0 ? 'kh' : i % 4 === 2 ? 's' : 'h';
+        steps.push({ lead, harmony, bass, drum, dur: 0.92 });
+      }
+      this.forgedSongs.set(g.id, { song, steps });
+    }
+  }
+
   public setIntensity(val: number): void {
     this.intensity = Math.max(1, Math.min(12, val));
   }
@@ -484,8 +506,12 @@ class PongSoundEngine {
     const tick = () => {
       if (!this.isPlayingMusic || !this.ctx) return;
       while (this.nextStepTime < this.ctx.currentTime + 0.14) {
-        const baseBpm =
-          this.track === 'bellaciao'
+        const forgedEntry = this.track.startsWith('forged:')
+          ? this.forgedSongs.get(this.track)
+          : undefined;
+        const baseBpm = forgedEntry
+          ? Math.max(96, Math.min(180, forgedEntry.song.bpm))
+          : this.track === 'bellaciao'
             ? 138
             : this.track === 'arcade72'
               ? 136
@@ -515,6 +541,13 @@ class PongSoundEngine {
   }
 
   private getSequence(): MusicStep[] {
+    if (this.track.startsWith('forged:')) {
+      const entry = this.forgedSongs.get(this.track);
+      if (entry && entry.steps.length >= 16) {
+        return entry.steps;
+      }
+      return BELLACIAO_STEPS;
+    }
     if (this.track === 'bellaciao') return BELLACIAO_STEPS;
     if (this.track === 'korobeiniki') return KOROBEINIKI_STEPS;
     if (this.track === 'kalinka') return KALINKA_STEPS;

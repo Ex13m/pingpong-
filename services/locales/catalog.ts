@@ -10454,6 +10454,114 @@ export const LANGUAGE_CATALOG: readonly BilingualEntry[] = [
     "category": "version_docs",
     "ru": "Накопленный архив игр ИИ-агента (",
     "en": "Accumulated AI Agent Game Archive ("
+  },
+  {
+    "id": "navigation_header_v302_001",
+    "category": "navigation_header",
+    "ru": "Atari-хиты новых игр",
+    "en": "Forged Games Atari Hits"
+  },
+  {
+    "id": "navigation_header_v302_002",
+    "category": "navigation_header",
+    "ru": "Atari-хиты новых игр:",
+    "en": "Forged Games Atari Hits:"
+  },
+  {
+    "id": "navigation_header_v302_003",
+    "category": "navigation_header",
+    "ru": "♫ Atari-хиты (",
+    "en": "♫ Atari Hits ("
+  },
+  {
+    "id": "modals_alerts_v302_001",
+    "category": "modals_alerts",
+    "ru": "Квота Gemini API временно исчерпана (429). Авто-повтор через 6 ч. Проверьте тариф или ключ в Settings > Secrets.",
+    "en": "Gemini API quota temporarily reached (429). Auto-retry in 6h. Check your plan or key in Settings > Secrets."
+  },
+  {
+    "id": "modals_alerts_v302_002",
+    "category": "modals_alerts",
+    "ru": "Сервер Gemini временно перегружен (503). Попробуйте ещё раз через минуту.",
+    "en": "Gemini server is temporarily busy (503). Please try again in a minute."
+  },
+  {
+    "id": "dynamic_fragments_v302_001",
+    "category": "dynamic_fragments",
+    "ru": "В пещере горного короля",
+    "en": "Hall of the Mountain King"
+  },
+  {
+    "id": "dynamic_fragments_v302_002",
+    "category": "dynamic_fragments",
+    "ru": "К Элизе (8-Bit)",
+    "en": "Für Elise (8-Bit)"
+  },
+  {
+    "id": "dynamic_fragments_v302_003",
+    "category": "dynamic_fragments",
+    "ru": "Катюша (Atari 8-Bit)",
+    "en": "Katyusha (Atari 8-Bit)"
+  },
+  {
+    "id": "dynamic_fragments_v302_004",
+    "category": "dynamic_fragments",
+    "ru": "Канкан Аркада (8-Bit)",
+    "en": "Can-Can Arcade (8-Bit)"
+  },
+  {
+    "id": "version_docs_v302_001",
+    "category": "version_docs",
+    "ru": "1 ИГРА / ",
+    "en": "1 GAME / "
+  },
+  {
+    "id": "version_docs_v302_002",
+    "category": "version_docs",
+    "ru": " ДН. · ",
+    "en": " D · "
+  },
+  {
+    "id": "version_docs_v302_003",
+    "category": "version_docs",
+    "ru": " В МЕС.",
+    "en": " / MO"
+  },
+  {
+    "id": "daily_agent_netlify_api_001",
+    "category": "modals_alerts",
+    "ru": "Серверный API агента ещё не подключён на этом хостинге. Проверьте деплой Netlify Functions и переменную GEMINI_API_KEY в настройках сайта.",
+    "en": "The agent backend API is not active on this host yet. Check Netlify Functions deploy and GEMINI_API_KEY in site environment variables."
+  },
+  {
+    "id": "daily_agent_netlify_api_002",
+    "category": "modals_alerts",
+    "ru": "Некорректный JSON-запрос.",
+    "en": "Invalid JSON request."
+  },
+  {
+    "id": "daily_forge_exit_001",
+    "category": "arenas_hud",
+    "ru": "Выйти к играм",
+    "en": "Exit to Arcade"
+  },
+  {
+    "id": "daily_forge_exit_002",
+    "category": "arenas_hud",
+    "ru": "К выбору игр",
+    "en": "Back to Games"
+  },
+  {
+    "id": "daily_forge_exit_003",
+    "category": "arenas_hud",
+    "ru": "Выйти из игры",
+    "en": "Exit game"
+  },
+  {
+    "id": "daily_forge_exit_004",
+    "category": "arenas_hud",
+    "ru": "Выход",
+    "en": "Exit"
   }
 ] as const;
 

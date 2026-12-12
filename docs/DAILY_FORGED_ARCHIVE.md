@@ -4,21 +4,21 @@
 
 | Date | ID | Game (RU / EN) | Inspired By | Atari 8-Bit Song | Archetype | Boss I-I-Gor Cheat |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-12 | `forged:2026-12-12` | **Портал-Блиц** / Portal Blitz | Samurai Gunn × TowerFall × Rounds | ♫ Канкан / Can-Can | `duel_arena` | Квантовый Сбой |
+| 2026-12-12 | `forged:2026-12-12` | **Грави-Воллей 88** / Gravi-Volley 88 | Arcade Volleyball × Slime Volleyball × Rocket League | ♫ Канкан / Can-Can | `ball_sport` | ЧЁРНАЯ ДЫРА И-И-ГОРЯ! |
 | 2026-12-11 | `forged:2026-12-11` | **Диск-Блиц 85** / Disc Blitz 85 | Windjammers × Lethal League × Boomerang Fu | ♫ В пещере горного короля / Hall of the Mountain King | `duel_arena` | ЗЕРКАЛЬНЫЙ ШТОРМ И-И-ГОРЯ! |
 
 ## Detailed Rules, Controls & Atari Chiptunes
 
-### Портал-Блиц (Portal Blitz) — `forged:2026-12-12`
-- **Date:** 2026-12-12 | **Inspired by:** Samurai Gunn × TowerFall × Rounds
+### Грави-Воллей 88 (Gravi-Volley 88) — `forged:2026-12-12`
+- **Date:** 2026-12-12 | **Inspired by:** Arcade Volleyball × Slime Volleyball × Rocket League
 - **Atari 8-Bit Song:** ♫ Канкан / Can-Can (Jacques Offenbach, 150 BPM)
-- **Tagline (RU):** Дуэль сквозь разломы
-- **Tagline (EN):** Duel through rifts
-- **Rules (RU):** Двигайтесь, стреляйте лазером с 3 рикошетами и используйте порталы для засад. Побеждает первый, кто наберёт 5 фрагов.
-- **Rules (EN):** Move, fire 3-bounce lasers, and use portals for ambushes. First to 5 frags wins.
-- **Controls (RU):** WASD — движение, Пробел — выстрел, Shift — телепорт, 1-4 — трюки.
-- **Controls (EN):** WASD — move, Space — fire, Shift — teleport, 1-4 — tricks.
-- **Boss I-I-Gor Cheat:** Квантовый Сбой (Quantum Glitch)
+- **Tagline (RU):** Прыжки, чёрные дыры и гипер-смэш
+- **Tagline (EN):** Jumps, black holes & hyper-smash
+- **Rules (RU):** Перебрасывай огненный мяч через сетку на сторону соперника, прыгай и бей смэш Пробелом. Осторожно: чёрные дыры искривляют полёт!
+- **Rules (EN):** Launch the plasma ball over the net onto your rival's floor, jump and smash with Space. Watch out — black holes bend every volley!
+- **Controls (RU):** A/D — бег · W — прыжок · Пробел — смэш-удар · Shift — Ударная волна · 1–4 — финты
+- **Controls (EN):** A/D — run · W — jump · Space — power smash · Shift — Shockwave · 1–4 — tricks
+- **Boss I-I-Gor Cheat:** ЧЁРНАЯ ДЫРА И-И-ГОРЯ! (I-I-GOR GRAVITY SPIKE!)
 
 ### Диск-Блиц 85 (Disc Blitz 85) — `forged:2026-12-11`
 - **Date:** 2026-12-11 | **Inspired by:** Windjammers × Lethal League × Boomerang Fu

@@ -2,12 +2,12 @@
 
 > Updated automatically each time the Arcade Agent creates and self-tests a new game + Atari chiptune.
 
-## 2026-12-12 — Портал-Блиц (Portal Blitz)
+## 2026-12-12 — Грави-Воллей 88 (Gravi-Volley 88)
 - **Game ID:** `forged:2026-12-12`
-- **Inspired by:** Samurai Gunn × TowerFall × Rounds
+- **Inspired by:** Arcade Volleyball × Slime Volleyball × Rocket League
 - **Atari 8-Bit Song:** ♫ Канкан / Can-Can (Jacques Offenbach)
-- **Mechanic:** Молниеносная 1v1 арена с рикошетами лазеров и телепортами сквозь порталы.
-- **Summary (EN):** Lightning-fast 1v1 arena with laser ricochets and portal teleports.
+- **Mechanic:** Динамичный волейбол 1 на 1 с гравитационными воронками над сеткой и ударной волной!
+- **Summary (EN):** High-flying 1v1 cyber volleyball with gravity wells above the net and shockwave smashes!
 - **Self-Test QA:** Passed (schema, physics bounds, controls, Atari chiptune MIDI, Boss I-I-Gor hooks, simulation smoke test)
 
 ## 2026-12-11 — Диск-Блиц 85 (Disc Blitz 85)

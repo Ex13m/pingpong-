@@ -455,6 +455,9 @@ export const AirHockeyArena: React.FC<AirHockeyArenaProps> = ({
 
     let rafId = 0;
     let lastTs = performance.now();
+    let p2StuckTime = 0;
+    let p2RetreatUntil = 0;
+    let puckStallTime = 0;
 
     const frame = (nowPerf: number) => {
       const dt = Math.min(0.028, Math.max(0.001, (nowPerf - lastTs) / 1000));
@@ -573,33 +576,63 @@ export const AirHockeyArena: React.FC<AirHockeyArenaProps> = ({
           const mainPuck = pucksRef.current[0];
           const aiSpd =
             cpuDifficulty === 'easy'
-              ? 310
+              ? 330
               : cpuDifficulty === 'pro'
-                ? 440
+                ? 460
                 : cpuDifficulty === 'master'
-                  ? 560
-                  : 610;
-          let targetX = W - 130;
+                  ? 580
+                  : 630;
+          const puckSpd = Math.hypot(mainPuck.vx, mainPuck.vy);
+          const distToPuck = Math.hypot(mainPuck.x - p2.x, mainPuck.y - p2.y);
+
+          // Detect corner / wall pin or puck stall on right half so AI backs off & resets cleanly
+          if (mainPuck.x > W * 0.48 && puckSpd < 130 && distToPuck < STRIKER_R + PUCK_R + 48) {
+            p2StuckTime += dt;
+            if (p2StuckTime > 0.35) {
+              p2RetreatUntil = nowMs + 420;
+              p2StuckTime = 0;
+            }
+          } else {
+            p2StuckTime = Math.max(0, p2StuckTime - dt * 2);
+          }
+
+          let targetX = W - 125;
           let targetY = H * 0.5;
-          if (mainPuck.x > W * 0.45) {
-            // Attack puck on right half!
-            targetX = Math.max(p2MinX, Math.min(p2MaxX - 18, mainPuck.x + 12));
-            targetY = mainPuck.y;
-            if (Math.hypot(mainPuck.x - p2.x, mainPuck.y - p2.y) < 75 && nowMs >= p2.slapCooldownUntil) {
+
+          if (nowMs < p2RetreatUntil) {
+            // Brief retreat toward center-right open lane to unpin puck and set up a clean strike
+            targetX = Math.max(p2MinX + 45, W - 135);
+            targetY = mainPuck.y < H * 0.5 ? Math.min(H - MARGIN - 90, H * 0.62) : Math.max(MARGIN + 90, H * 0.38);
+          } else if (mainPuck.x > W * 0.48) {
+            if (mainPuck.x > p2.x + 6) {
+              // Puck is behind AI: arc around vertically instead of pinning it into own corner/goal
+              const goBelow = mainPuck.y < H * 0.5;
+              targetX = Math.min(p2MaxX - 10, mainPuck.x + 42);
+              targetY = Math.max(
+                p1MinY + 24,
+                Math.min(p1MaxY - 24, mainPuck.y + (goBelow ? 78 : -78))
+              );
+            } else {
+              // Clean strike-through from the right toward P1's side
+              targetX = Math.max(p2MinX, Math.min(p2MaxX - 16, mainPuck.x - 14));
+              targetY = mainPuck.y;
+            }
+            if (distToPuck < 75 && mainPuck.x <= p2.x + 8 && nowMs >= p2.slapCooldownUntil) {
               if (cpuDifficulty === 'master' || isIgorMode) {
                 p2.slapUntil = nowMs + 220;
                 p2.slapCooldownUntil = nowMs + 1800;
               }
             }
           } else {
-            // Guard goal proactively
-            targetX = W - 120;
-            targetY = H * 0.5 + (mainPuck.y - H * 0.5) * 0.65;
+            // Guard goal proactively with smooth tracking
+            targetX = W - 118;
+            targetY = H * 0.5 + (mainPuck.y - H * 0.5) * 0.68;
           }
+
           const ddx = targetX - p2.x;
           const ddy = targetY - p2.y;
           const dd = Math.hypot(ddx, ddy);
-          if (dd > 3) {
+          if (dd > 2) {
             const step = Math.min(dd, aiSpd * dt);
             p2.x += (ddx / dd) * step;
             p2.y += (ddy / dd) * step;
@@ -674,9 +707,26 @@ export const AirHockeyArena: React.FC<AirHockeyArenaProps> = ({
                 scoredSide = 1;
               } else {
                 puck.x = W - MARGIN - PUCK_R;
-                puck.vx = -Math.abs(puck.vx) * 0.96;
+                puck.vx = -Math.abs(puck.vx) * 0.98 - 65;
+                if (Math.abs(puck.vy) < 40) {
+                  puck.vy += puck.y < H * 0.5 ? 75 : -75;
+                }
                 soundEngine.playWallBounce();
                 spawnBurst(W - MARGIN, puck.y, '#FB7185', 8);
+              }
+            }
+
+            // Anti-stall air-table jet if main puck stops dead on the center line or corner
+            if (!puck.isDecoy) {
+              if (Math.hypot(puck.vx, puck.vy) < 35) {
+                puckStallTime += dt;
+                if (puckStallTime > 0.65) {
+                  puck.vx += puck.x >= W * 0.5 ? -210 : 210;
+                  puck.vy += (puck.y < H * 0.5 ? 1 : -1) * 140;
+                  puckStallTime = 0;
+                }
+              } else {
+                puckStallTime = 0;
               }
             }
 
@@ -686,11 +736,17 @@ export const AirHockeyArena: React.FC<AirHockeyArenaProps> = ({
               const dy = puck.y - s.y;
               const dist = Math.hypot(dx, dy);
               const minDist = STRIKER_R + PUCK_R;
-              if (dist < minDist && dist > 0.001) {
-                const nx = dx / dist;
-                const ny = dy / dist;
-                puck.x = s.x + nx * (minDist + 1);
-                puck.y = s.y + ny * (minDist + 1);
+              if (dist < minDist) {
+                const nx = dist > 0.001 ? dx / dist : isP1 ? 1 : -1;
+                const ny = dist > 0.001 ? dy / dist : 0;
+                puck.x = Math.max(
+                  MARGIN + PUCK_R,
+                  Math.min(W - MARGIN - PUCK_R, s.x + nx * (minDist + 2))
+                );
+                puck.y = Math.max(
+                  MARGIN + PUCK_R,
+                  Math.min(H - MARGIN - PUCK_R, s.y + ny * (minDist + 2))
+                );
 
                 const isSlap = nowMs < s.slapUntil;
                 const isMega = isP1 && nowMs < megaShotUntilRef.current;

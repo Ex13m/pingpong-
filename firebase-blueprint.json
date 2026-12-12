@@ -588,6 +588,10 @@
         "bossWinEn": { "type": "string", "minLength": 1, "maxLength": 120 },
         "tricks": { "type": "array", "description": "4 player counter-trick objects." },
         "sources": { "type": "array", "description": "Up to 5 search-grounded discovery source objects." },
+        "atariSong": {
+          "type": "object",
+          "description": "Optional famous song arranged in Atari 8-bit chiptune MIDI paired with this game."
+        },
         "modelUsed": { "type": "string", "minLength": 1, "maxLength": 48 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }

@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { Monitor, Music, Palette, Radio, Shuffle, SlidersHorizontal, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
 import { NANO_BANANA_DESIGNS } from '../game/nanoBananaThemes';
 import { soundEngine } from '../game/soundEngine';
-import { ModernDesignConfig, MusicTrack, VisualTheme } from '../types';
+import { AppLanguage } from '../services/i18n';
+import { ForgedGameSpec, ModernDesignConfig, MusicTrack, VisualTheme } from '../types';
 
 interface AudioDeckProps {
   theme: VisualTheme;
@@ -14,6 +15,8 @@ interface AudioDeckProps {
   onCycleNanoDesign: () => void;
   track: MusicTrack;
   onTrackChange: (track: MusicTrack) => void;
+  forgedGames?: ForgedGameSpec[];
+  lang?: AppLanguage;
   muted: boolean;
   onToggleMute: () => void;
   musicEnabled: boolean;
@@ -34,6 +37,8 @@ export const AudioDeck: React.FC<AudioDeckProps> = ({
   onCycleNanoDesign,
   track,
   onTrackChange,
+  forgedGames = [],
+  lang = 'ru',
   muted,
   onToggleMute,
   musicEnabled,
@@ -47,6 +52,13 @@ export const AudioDeck: React.FC<AudioDeckProps> = ({
   const isAtari = theme === 'atari';
   const isModern = theme === 'modern';
   const isNano = theme === 'nano';
+  const forgedSongItems = forgedGames
+    .filter((g) => Boolean(g.atariSong))
+    .map((g) => ({
+      id: g.id as MusicTrack,
+      label: lang === 'en' ? g.atariSong!.titleEn : g.atariSong!.titleRu,
+      gameTitle: lang === 'en' ? g.titleEn : g.titleRu,
+    }));
 
   return (
     <>
@@ -234,6 +246,31 @@ export const AudioDeck: React.FC<AudioDeckProps> = ({
                   </button>
                 ))}
               </div>
+              {forgedSongItems.length > 0 && (
+                <div className="pt-1 space-y-1.5">
+                  <div className="text-[11px] text-emerald-300/90 font-medium">
+                    Atari-хиты новых игр:
+                  </div>
+                  <div className="grid grid-cols-1 gap-1.5">
+                    {forgedSongItems.slice(0, 8).map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => onTrackChange(item.id)}
+                        className={`min-h-[40px] px-3 text-xs font-semibold rounded-xl border text-left truncate cursor-pointer ${
+                          track === item.id
+                            ? isAtari
+                              ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                              : 'bg-cyan-500/20 border-cyan-400 text-cyan-200'
+                            : 'border-white/15 bg-white/5 text-slate-200'
+                        }`}
+                      >
+                        ♫ {item.label} · {item.gameTitle}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="grid grid-cols-3 gap-2">
@@ -464,6 +501,36 @@ export const AudioDeck: React.FC<AudioDeckProps> = ({
               </button>
             ))}
           </div>
+
+          {forgedSongItems.length > 0 && (
+            <select
+              aria-label="Atari-хиты новых игр"
+              value={track.startsWith('forged:') ? track : ''}
+              onChange={(e) => {
+                if (e.target.value) {
+                  onTrackChange(e.target.value as MusicTrack);
+                }
+              }}
+              className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg border cursor-pointer max-w-[190px] truncate ${
+                track.startsWith('forged:')
+                  ? isAtari
+                    ? 'bg-[#36291c] border-amber-400/60 text-amber-200'
+                    : 'bg-slate-800 border-cyan-400/60 text-cyan-200'
+                  : isAtari
+                    ? 'bg-[#100d0a] border-[#3a2d20] text-[#d7cab8]'
+                    : 'bg-slate-950 border-slate-800 text-slate-300'
+              }`}
+            >
+              <option value="">
+                ♫ Atari-хиты ({forgedSongItems.length})
+              </option>
+              {forgedSongItems.map((item) => (
+                <option key={item.id} value={item.id}>
+                  ♫ {item.label}
+                </option>
+              ))}
+            </select>
+          )}
 
           <button
             type="button"

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import type {
   DailyAgentStatus,
+  ForgedAtariSong,
   ForgedGameAbility,
   ForgedGameArchetype,
   ForgedGameArenaShape,
@@ -18,10 +19,32 @@ import {
   publishForgedReleaseArtifacts,
 } from './githubAutoPublish.ts';
 
-const MODEL_ID = 'gemini-4-hydrogen';
+const FORGE_MODEL_ID = 'gemini-3.5-flash-lite';
+const SCOUT_MODEL_ID = 'gemini-4-hydrogen';
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const STORE_FILE = path.resolve(DATA_DIR, 'daily-forged-games.json');
 const MAX_STORED_GAMES = 100;
+const QUOTA_COOLDOWN_MS = 6 * 60 * 60 * 1000; // 6h backoff on 429 RESOURCE_EXHAUSTED
+
+function parsePositiveIntEnv(name: string, fallback: number, min: number, max: number): number {
+  const raw = Number(process.env[name]);
+  if (!Number.isFinite(raw)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(raw)));
+}
+
+export function getAgentIntervalDays(): number {
+  // Default: 1 auto-generated game every 3 days (~10 games/month) to preserve monthly token budget
+  return parsePositiveIntEnv('AGENT_INTERVAL_DAYS', 3, 1, 30);
+}
+
+export function getAgentMonthlyLimit(): number {
+  // Hard cap: max 12 games per calendar month so monthly Gemini token quota is never exceeded
+  return parsePositiveIntEnv('AGENT_MAX_MONTHLY_GAMES', 12, 1, 60);
+}
+
+export function getAgentDailyLimit(): number {
+  return parsePositiveIntEnv('AGENT_MAX_DAILY_GAMES', 1, 1, 5);
+}
 
 const EXISTING_ARCADE_GAMES = [
   'Hyper-Squash 3D',
@@ -102,17 +125,95 @@ let lastError: string | null = null;
 let lastGitHubPushAt: string | null = null;
 let lastGitHubCommitUrl: string | null = null;
 let lastSelfTestSummary: string | null = null;
+let quotaCooldownUntilMs = 0;
 let activeRunPromise: Promise<ForgedGameSpec> | null = null;
 
 export function getTodayDateKey(now = new Date()): string {
   return now.toISOString().slice(0, 10);
 }
 
+function getMonthKey(dateKey: string): string {
+  return dateKey.slice(0, 7);
+}
+
+function countGamesInMonth(monthKey: string): number {
+  return gamesCache.filter((g) => g.dateKey.startsWith(monthKey)).length;
+}
+
+function countGamesOnDate(dateKey: string): number {
+  return gamesCache.filter((g) => g.dateKey === dateKey).length;
+}
+
+function getLatestDateKeyMs(): number | null {
+  let latest: number | null = null;
+  for (const g of gamesCache) {
+    const ms = Date.parse(`${g.dateKey}T00:00:00.000Z`);
+    if (Number.isFinite(ms) && (latest === null || ms > latest)) {
+      latest = ms;
+    }
+  }
+  return latest;
+}
+
+function isQuotaError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED') || msg.includes('quota');
+}
+
+function isTransientUnavailableError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return msg.includes('503') || msg.includes('UNAVAILABLE') || msg.includes('high demand');
+}
+
+function formatFriendlyAgentError(err: unknown): string {
+  if (isQuotaError(err)) {
+    return 'Квота Gemini API временно исчерпана (429). Авто-повтор через 6 ч. Проверьте тариф или ключ в Settings > Secrets.';
+  }
+  if (isTransientUnavailableError(err)) {
+    return 'Сервер Gemini временно перегружен (503). Попробуйте ещё раз через минуту.';
+  }
+  const msg = err instanceof Error ? err.message : String(err);
+  return msg.slice(0, 240);
+}
+
 export function getNextScheduledRunIso(now = new Date()): string {
+  const nowMs = now.getTime();
+  if (quotaCooldownUntilMs > nowMs) {
+    return new Date(quotaCooldownUntilMs).toISOString();
+  }
+
+  const todayKey = getTodayDateKey(now);
+  const monthKey = getMonthKey(todayKey);
+  if (countGamesInMonth(monthKey) >= getAgentMonthlyLimit()) {
+    return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1, 0, 5, 0)).toISOString();
+  }
+
+  const intervalDays = getAgentIntervalDays();
+  const latestMs = getLatestDateKeyMs();
+  if (latestMs !== null) {
+    const targetMs = latestMs + intervalDays * 86_400_000 + 5 * 60 * 1000;
+    if (targetMs > nowMs) {
+      return new Date(targetMs).toISOString();
+    }
+  }
+
   const next = new Date(
     Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 5, 0)
   );
   return next.toISOString();
+}
+
+function isAutoRunDue(now = new Date()): boolean {
+  if (now.getTime() < quotaCooldownUntilMs) return false;
+  const todayKey = getTodayDateKey(now);
+  if (countGamesInMonth(getMonthKey(todayKey)) >= getAgentMonthlyLimit()) return false;
+  if (countGamesOnDate(todayKey) >= getAgentDailyLimit()) return false;
+
+  const latestMs = getLatestDateKeyMs();
+  if (latestMs === null) return true;
+  const todayMidnightMs = Date.parse(`${todayKey}T00:00:00.000Z`);
+  const daysSinceLatest = Math.floor((todayMidnightMs - latestMs) / 86_400_000);
+  return daysSinceLatest >= getAgentIntervalDays();
 }
 
 function getGenAIClient(): GoogleGenAI {
@@ -175,6 +276,120 @@ function sanitizeSourceUrl(rawUri: unknown): string | null {
   } catch {
     return null;
   }
+}
+
+function sanitizeMidiArray(raw: unknown, minMidi: number, maxMidi: number): number[] {
+  if (!Array.isArray(raw)) return [];
+  const out: number[] = [];
+  for (let i = 0; i < Math.min(64, raw.length); i++) {
+    const n = Math.round(Number(raw[i]));
+    if (!Number.isFinite(n) || n <= 0) {
+      out.push(0);
+    } else {
+      out.push(Math.max(minMidi, Math.min(maxMidi, n)));
+    }
+  }
+  return out;
+}
+
+const FALLBACK_ATARI_SONGS: ForgedAtariSong[] = [
+  {
+    titleRu: 'В пещере горного короля',
+    titleEn: 'Hall of the Mountain King',
+    artistOrOrigin: 'Edvard Grieg (Atari 8-Bit)',
+    bpm: 144,
+    leadMidi: [
+      59, 61, 62, 64, 66, 62, 66, 0,
+      65, 61, 65, 0, 64, 60, 64, 0,
+      59, 61, 62, 64, 66, 62, 66, 71,
+      69, 66, 62, 66, 69, 0, 0, 0,
+    ],
+    bassMidi: [
+      47, 54, 47, 54, 47, 54, 47, 54,
+      46, 53, 46, 53, 45, 52, 45, 52,
+      47, 54, 47, 54, 47, 54, 47, 54,
+      50, 57, 50, 57, 50, 57, 47, 54,
+    ],
+  },
+  {
+    titleRu: 'К Элизе (8-Bit)',
+    titleEn: 'Für Elise (8-Bit)',
+    artistOrOrigin: 'Beethoven (Atari 8-Bit)',
+    bpm: 136,
+    leadMidi: [
+      76, 75, 76, 75, 76, 71, 74, 72,
+      69, 0, 60, 64, 69, 71, 0, 64,
+      68, 71, 72, 0, 64, 76, 75, 76,
+      75, 76, 71, 74, 72, 69, 0, 0,
+    ],
+    bassMidi: [
+      45, 52, 57, 52, 45, 52, 57, 52,
+      45, 52, 57, 52, 40, 47, 52, 47,
+      40, 47, 52, 47, 45, 52, 57, 52,
+      45, 52, 57, 52, 45, 52, 45, 0,
+    ],
+  },
+  {
+    titleRu: 'Катюша (Atari 8-Bit)',
+    titleEn: 'Katyusha (Atari 8-Bit)',
+    artistOrOrigin: 'Matvey Blanter (Atari 8-Bit)',
+    bpm: 138,
+    leadMidi: [
+      69, 0, 71, 72, 0, 69, 72, 72,
+      71, 69, 71, 0, 64, 0, 71, 0,
+      72, 74, 0, 71, 74, 74, 72, 71,
+      69, 0, 69, 0, 76, 0, 74, 72,
+    ],
+    bassMidi: [
+      45, 52, 45, 52, 45, 52, 45, 52,
+      40, 47, 40, 47, 40, 47, 40, 47,
+      40, 47, 40, 47, 40, 47, 40, 47,
+      45, 52, 45, 52, 45, 52, 45, 52,
+    ],
+  },
+  {
+    titleRu: 'Канкан Аркада (8-Bit)',
+    titleEn: 'Can-Can Arcade (8-Bit)',
+    artistOrOrigin: 'Offenbach (Atari 8-Bit)',
+    bpm: 156,
+    leadMidi: [
+      67, 0, 67, 0, 69, 72, 71, 69,
+      74, 0, 74, 0, 74, 76, 71, 72,
+      69, 0, 69, 0, 69, 72, 71, 69,
+      67, 79, 78, 76, 74, 72, 71, 69,
+    ],
+    bassMidi: [
+      43, 50, 43, 50, 48, 55, 48, 55,
+      50, 57, 50, 57, 43, 50, 43, 50,
+      45, 52, 45, 52, 50, 57, 50, 57,
+      43, 50, 43, 50, 43, 50, 43, 50,
+    ],
+  },
+];
+
+function sanitizeAtariSong(raw: unknown, seedKey: string): ForgedAtariSong {
+  let hash = 0;
+  for (let i = 0; i < seedKey.length; i++) {
+    hash = (hash * 31 + seedKey.charCodeAt(i)) >>> 0;
+  }
+  const fallback = FALLBACK_ATARI_SONGS[hash % FALLBACK_ATARI_SONGS.length];
+  if (!raw || typeof raw !== 'object') return fallback;
+  const rec = raw as Record<string, unknown>;
+  const lead = sanitizeMidiArray(rec.leadMidi, 48, 86);
+  const bass = sanitizeMidiArray(rec.bassMidi, 34, 64);
+  const activeNotes = lead.filter((n) => n > 0).length;
+  if (lead.length < 16 || bass.length < 16 || activeNotes < 10) {
+    return fallback;
+  }
+  const targetLen = Math.min(lead.length, bass.length);
+  return {
+    titleRu: cleanText(rec.titleRu, 44, fallback.titleRu),
+    titleEn: cleanText(rec.titleEn, 44, fallback.titleEn),
+    artistOrOrigin: cleanText(rec.artistOrOrigin, 48, fallback.artistOrOrigin),
+    bpm: Math.round(clamp(rec.bpm, 100, 175, fallback.bpm)),
+    leadMidi: lead.slice(0, targetLen),
+    bassMidi: bass.slice(0, targetLen),
+  };
 }
 
 export function sanitizeForgedGameSpec(raw: unknown): ForgedGameSpec | null {
@@ -319,7 +534,8 @@ export function sanitizeForgedGameSpec(raw: unknown): ForgedGameSpec | null {
     bossWinEn: cleanText(obj.bossWinEn, 96, 'Ee-Ee-gor claims today’s forged arcade crown!'),
     tricks,
     sources,
-    modelUsed: cleanText(obj.modelUsed, 40, MODEL_ID),
+    atariSong: sanitizeAtariSong(obj.atariSong, id),
+    modelUsed: cleanText(obj.modelUsed, 40, FORGE_MODEL_ID),
   };
 }
 
@@ -333,9 +549,14 @@ function loadStoreFromDisk(): void {
       return;
     }
     const raw = fs.readFileSync(STORE_FILE, 'utf8');
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      gamesCache = parsed
+    const parsed = JSON.parse(raw) as unknown;
+    const rawList = Array.isArray(parsed)
+      ? parsed
+      : parsed && typeof parsed === 'object' && Array.isArray((parsed as { games?: unknown }).games)
+        ? ((parsed as { games: unknown[] }).games)
+        : null;
+    if (rawList) {
+      gamesCache = rawList
         .map((item) => sanitizeForgedGameSpec(item))
         .filter((g): g is ForgedGameSpec => Boolean(g))
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -486,7 +707,10 @@ export async function hydrateForgedGamesFromFirestoreOnce(): Promise<void> {
  * verifies bilingual metadata, physics safety bounds, 4 tricks, Boss hooks,
  * and executes a 120-tick headless physics & boundary simulation smoke test.
  */
-function runForgedGameSelfTest(spec: ForgedGameSpec): { ok: boolean; summary: string; errors: string[] } {
+function runForgedGameSelfTest(
+  spec: ForgedGameSpec,
+  existingGames: ForgedGameSpec[] = []
+): { ok: boolean; summary: string; errors: string[] } {
   const errors: string[] = [];
 
   if (!/^forged:20[2-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])(_[a-z0-9]{1,8})?$/.test(spec.id)) {
@@ -509,6 +733,28 @@ function runForgedGameSelfTest(spec: ForgedGameSpec): { ok: boolean; summary: st
   }
   if (!Number.isFinite(spec.friction) || spec.friction < 0.88 || spec.friction > 1.0) {
     errors.push('friction out of playable bounds');
+  }
+  if (
+    !spec.atariSong ||
+    spec.atariSong.leadMidi.length < 16 ||
+    spec.atariSong.bassMidi.length < 16 ||
+    spec.atariSong.leadMidi.filter((n) => n > 0).length < 10
+  ) {
+    errors.push('Missing valid Atari chiptune song');
+  }
+  const normRu = spec.titleRu.trim().toLowerCase();
+  const normEn = spec.titleEn.trim().toLowerCase();
+  if (
+    existingGames.some(
+      (g) =>
+        g.id !== spec.id &&
+        (g.titleRu.trim().toLowerCase() === normRu || g.titleEn.trim().toLowerCase() === normEn)
+    )
+  ) {
+    errors.push('Duplicate game title detected in archive');
+  }
+  if (existingGames.length > 0 && existingGames[0].archetype === spec.archetype) {
+    errors.push(`Repeated consecutive archetype (${spec.archetype})`);
   }
 
   // Headless 120-tick physics stability smoke test (2 full seconds at 60fps)
@@ -558,7 +804,10 @@ function allocateNextForgedId(todayKey: string, existingGames: ForgedGameSpec[])
 export function getDailyAgentStatus(): DailyAgentStatus {
   loadStoreFromDisk();
   const todayKey = getTodayDateKey();
-  const hasTodayGame = gamesCache.some((g) => g.dateKey === todayKey);
+  const monthKey = getMonthKey(todayKey);
+  const dailyCreatedCount = countGamesOnDate(todayKey);
+  const monthlyCreatedCount = countGamesInMonth(monthKey);
+  const hasTodayGame = dailyCreatedCount > 0;
   return {
     todayKey,
     hasTodayGame,
@@ -570,6 +819,13 @@ export function getDailyAgentStatus(): DailyAgentStatus {
     lastGitHubPushAt,
     lastGitHubCommitUrl,
     lastSelfTestSummary,
+    intervalDays: getAgentIntervalDays(),
+    monthlyCreatedCount,
+    monthlyLimit: getAgentMonthlyLimit(),
+    dailyCreatedCount,
+    dailyLimit: getAgentDailyLimit(),
+    quotaCooldownUntil:
+      quotaCooldownUntilMs > Date.now() ? new Date(quotaCooldownUntilMs).toISOString() : null,
     games: gamesCache,
   };
 }
@@ -605,11 +861,34 @@ export async function runDailyGameForgeAgent(options?: {
 }): Promise<ForgedGameSpec> {
   await hydrateForgedGamesFromFirestoreOnce();
   const todayKey = getTodayDateKey();
+  const monthKey = getMonthKey(todayKey);
   const force = Boolean(options?.force);
   const existingToday = gamesCache.find((g) => g.dateKey === todayKey);
 
   if (existingToday && !force) {
     return existingToday;
+  }
+
+  if (!force && !isAutoRunDue() && gamesCache.length > 0) {
+    return gamesCache[0];
+  }
+
+  const monthlyLimit = getAgentMonthlyLimit();
+  const monthlyCount = countGamesInMonth(monthKey);
+  if (monthlyCount >= monthlyLimit) {
+    throw new Error(
+      `Месячный лимит экономии токенов достигнут (${monthlyCount}/${monthlyLimit} игр в ${monthKey}). Новые игры возобновятся 1-го числа следующего месяца.`
+    );
+  }
+
+  if (force) {
+    const dailyLimit = getAgentDailyLimit();
+    const dailyCount = countGamesOnDate(todayKey);
+    if (dailyCount >= dailyLimit) {
+      throw new Error(
+        `Дневной лимит экономии токенов достигнут (${dailyCount}/${dailyLimit} сегодня). Попробуйте завтра, чтобы токенов хватило на весь месяц.`
+      );
+    }
   }
 
   if (activeRunPromise) {
@@ -629,69 +908,104 @@ export async function runDailyGameForgeAgent(options?: {
         .map((g) => `${g.titleEn} (inspired by ${g.inspiredBy})`)
         .join(', ');
 
-      // STAGE 1: Real web research via Google Search Grounding
-      const scoutPrompt = [
-        `You are the Daily Arcade Scout for "Atari Arcade 72 & Boss I-I-Gor".`,
-        `Date: ${todayKey}.`,
-        `Search the web for 3 genuinely popular, cult-favorite, or brilliantly unusual 1v1 competitive arcade / retro / indie action games matching this angle: "${angle}".`,
-        safeHint ? `User spotlight request: "${safeHint}".` : '',
-        `MUST avoid duplicating games already in our arcade: ${EXISTING_ARCADE_GAMES.join(', ')}.`,
-        previouslyForged ? `Also avoid repeating our recent daily games: ${previouslyForged}.` : '',
-        `Pick the SINGLE most exciting, distinctive, and immediately fun-to-play 1v1 concept you discovered today.`,
-        `Explain concisely: (1) Exact name of the discovered game(s) and why players love it, (2) Its signature mechanical twist that makes 1v1 duels thrilling, (3) How to adapt it into our Atari 1972 / Super Modern / Nano Banana 3 arcade house style with Boss I-I-Gor cheats.`,
-      ]
-        .filter(Boolean)
-        .join('\n');
+      // Token-budget economy mode: by default perform ONE compact Gemini Flash-Lite call (~70% fewer tokens).
+      // Optional live Google Search Grounding stage runs only when AGENT_ENABLE_WEB_SEARCH=true, with clean fallback.
+      let scoutBrief = '';
+      let groundedSources: ForgedGameSource[] = [];
+      const enableWebSearch = process.env.AGENT_ENABLE_WEB_SEARCH === 'true';
 
-      const scoutResponse = await ai.models.generateContent({
-        model: MODEL_ID,
-        contents: scoutPrompt,
-        config: {
-          tools: [{ googleSearch: {} }],
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        },
-      });
+      if (enableWebSearch) {
+        try {
+          const scoutPrompt = [
+            `Daily Arcade Scout for "Atari Arcade 72 & Boss I-I-Gor" (${todayKey}).`,
+            `Find 1 cult or unusual 1v1 competitive retro/indie arcade game matching: "${angle}".`,
+            safeHint ? `User spotlight: "${safeHint}".` : '',
+            `Avoid: ${EXISTING_ARCADE_GAMES.join(', ')}.`,
+            previouslyForged ? `Avoid recent: ${previouslyForged}.` : '',
+            `Reply in 4 concise bullet points: game name, core 1v1 mechanic twist, visual hook, Boss I-I-Gor cheat idea.`,
+          ]
+            .filter(Boolean)
+            .join('\n');
 
-      const scoutBrief = (scoutResponse.text ?? '').trim();
-      const groundedSources = extractGroundingSources(
-        scoutResponse as Parameters<typeof extractGroundingSources>[0]
-      );
+          const scoutResponse = await ai.models.generateContent({
+            model: SCOUT_MODEL_ID,
+            contents: scoutPrompt,
+            config: {
+              tools: [{ googleSearch: {} }],
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            },
+          });
 
-      if (!scoutBrief) {
-        throw new Error('Daily Scout search returned an empty brief.');
+          scoutBrief = (scoutResponse.text ?? '').trim();
+          groundedSources = extractGroundingSources(
+            scoutResponse as Parameters<typeof extractGroundingSources>[0]
+          );
+        } catch (scoutErr) {
+          console.warn(
+            '[DailyAgent] Optional web scout skipped, continuing with single-call economy forge:',
+            scoutErr instanceof Error ? scoutErr.message : scoutErr
+          );
+        }
       }
 
-      // STAGE 2: Forge a complete, validated playable game blueprint in our exact arcade house style
-      const forgePrompt = `Based on this live web scout report, forge ONE original playable 1v1 arcade game blueprint in our signature "I-I-Gor Originals / Atari Arcade" style!
+      const usedSongs = gamesCache
+        .slice(0, 15)
+        .map((g) => g.atariSong?.titleEn)
+        .filter(Boolean)
+        .join(', ');
 
-=== SCOUT REPORT ===
-${scoutBrief}
-=== END REPORT ===
+      // Anti-duplicate diversity guard: forbid repeating recent archetypes, shapes, hazards, and abilities!
+      const recentArchetypes = new Set(gamesCache.slice(0, 3).map((g) => g.archetype));
+      const allowedArchetypes = VALID_ARCHETYPES.filter((a) => !recentArchetypes.has(a));
+      const enumArchetypes =
+        allowedArchetypes.length > 0
+          ? allowedArchetypes
+          : VALID_ARCHETYPES.filter((a) => a !== gamesCache[0]?.archetype);
 
-Pick the BEST matching engine archetype from:
-- "duel_arena": top-down 2D combat arena (WASD move, Space fire, Shift special ability; supports ricochet projectiles, shrinking rings, mines, portals, moving mirrors, laser gates)
-- "ball_sport": high-speed 2D cyber court sport (side-view gravity volleyball/handball OR top-down puck/ball arena sport with goals/floor scoring, magnet/dash/power-shot)
-- "gravity_sling": orbital/ballistic curved-shot duel around gravity wells, black holes, or shifting winds with charged power shots
-- "trail_racer": high-speed cyber-drift / laser-trail / arena race duel with nitro, traps, and tight turns
-- "grid_blitz": twin side-by-side split-screen competitive cyber puzzle-action boards where clearing combos blasts hazards onto your rival's board
-- "swarm_survival": competitive dual-pilot wave/bullet-hell duel where both players dodge mutating hazards and fire modifiers at each other
+      const recentShape = gamesCache[0]?.arenaShape;
+      const enumShapes = recentShape
+        ? VALID_SHAPES.filter((s) => s !== recentShape)
+        : VALID_SHAPES;
 
-Requirements:
-1. Provide BOTH crisp Russian (titleRu, taglineRu, etc.) AND crisp English (titleEn, taglineEn, etc.) — short, punchy arcade cabinet names (2–3 words max, e.g., "Диск-Блиц 85" / "Disc Blitz 85").
-2. Keep Boss I-I-Gor's Russian name as "И-И-горь" (and English voice lines using "Ee-Ee-gor").
-3. Make the 4 player counter-tricks (1..4) exciting, thematic, and mapped to effects ["power", "shield", "freeze", "ultimate"] with energy costs 25–50.
-4. Pick vibrant neon hex colors (accentHex, secondaryHex) that pop on dark CRT and modern backdrops.
-5. Make sure rulesRu/rulesEn and controlsRu/controlsEn accurately describe how the chosen archetype plays.`;
+      const recentHazards = new Set(gamesCache.slice(0, 2).map((g) => g.hazardType));
+      const enumHazards = VALID_HAZARDS.filter((h) => !recentHazards.has(h));
+      const finalEnumHazards = enumHazards.length > 0 ? enumHazards : VALID_HAZARDS;
 
-      const forgeResponse = await ai.models.generateContent({
-        model: MODEL_ID,
-        contents: forgePrompt,
-        config: {
-          thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
+      const recentAbilities = new Set(gamesCache.slice(0, 2).map((g) => g.specialAbility));
+      const enumAbilities = VALID_ABILITIES.filter((ab) => !recentAbilities.has(ab));
+      const finalEnumAbilities = enumAbilities.length > 0 ? enumAbilities : VALID_ABILITIES;
+
+      const recentColors = gamesCache
+        .slice(0, 3)
+        .map((g) => `${g.accentHex}/${g.secondaryHex}`)
+        .join(', ');
+
+      // Single-call economical JSON game blueprint forge (uses gemini-3.5-flash-lite + ThinkingLevel.MINIMAL)
+      const forgePrompt = `Forge ONE original playable 1v1 arcade game blueprint in "Atari Arcade 72 & Boss I-I-Gor" style (${todayKey}), PLUS one famous recognizable classical/folk/retro song arranged in authentic Atari 8-bit chiptune MIDI.
+${
+  scoutBrief
+    ? `Scout inspiration:\n${scoutBrief}\n`
+    : `Theme angle: "${angle}".${safeHint ? ` User spotlight: "${safeHint}".` : ''}\nAvoid duplicating: ${EXISTING_ARCADE_GAMES.join(', ')}.${previouslyForged ? ` Recent: ${previouslyForged}.` : ''}\nDraw inspiration from a real cult/retro/indie 1v1 arcade game and invent a fresh mechanical twist.\n`
+}
+Allowed fresh archetypes for THIS game (MUST pick one of these, strictly different from recent games): ${enumArchetypes.join(', ')}.
+Archetype reference:
+- "duel_arena": top-down 2D combat (WASD move, Space fire, Shift ability; ricochet/ring/mines/portals/mirrors/gates)
+- "ball_sport": 2D cyber court sport (side-view gravity volley with gravity>=0.55 or top-down puck/ball goals with gravity<=0.2)
+- "gravity_sling": curved orbital/ballistic shot duel around gravity wells/black holes/winds
+- "trail_racer": high-speed laser-trail / cyber-drift duel with nitro & traps
+- "grid_blitz": twin split-screen competitive puzzle-action boards sending hazards
+- "swarm_survival": dual-pilot bullet-hell wave duel
+
+Rules:
+1. Short punchy bilingual Russian + English cabinet titles (2-3 words max). Keep texts concise.
+2. Boss name: "И-И-горь" (RU) / "Ee-Ee-gor" (EN).
+3. Exactly 4 tricks (keys 1..4) mapped to ["power", "shield", "freeze", "ultimate"] with costs 25-50.
+4. Pick a FRESH vibrant neon hex color pair (accentHex, secondaryHex) visually distinct from recent palettes${recentColors ? ` (${recentColors})` : ''}, and accurate controlsRu/controlsEn matching the chosen archetype.
+5. atariSong: Pick a DIFFERENT famous recognizable classical/folk/retro melody (avoid Bella Ciao, Korobeiniki, Kalinka${usedSongs ? `, and ${usedSongs}` : ''}) such as Turkish March, Ode to Joy, Für Elise, Flight of the Bumblebee, Sabre Dance, Can-Can, Katyusha, William Tell Overture, Carmen Habanera, Swan Lake, Toccata in D Minor, Entertainer, Greensleeves, etc. Provide accurate 32-element leadMidi (MIDI 55..84, 0=rest) and 32-element bassMidi (MIDI 36..58, 0=rest) plus bpm (115..165).`;
+
+      const responseSchema = {
+        type: Type.OBJECT,
+        properties: {
               titleRu: { type: Type.STRING },
               titleEn: { type: Type.STRING },
               taglineRu: { type: Type.STRING },
@@ -707,15 +1021,15 @@ Requirements:
               controlsEn: { type: Type.STRING },
               archetype: {
                 type: Type.STRING,
-                enum: VALID_ARCHETYPES,
+                enum: enumArchetypes,
               },
               arenaShape: {
                 type: Type.STRING,
-                enum: VALID_SHAPES,
+                enum: enumShapes,
               },
               hazardType: {
                 type: Type.STRING,
-                enum: VALID_HAZARDS,
+                enum: finalEnumHazards,
               },
               hazardIntensity: { type: Type.NUMBER },
               projectileStyle: {
@@ -728,7 +1042,7 @@ Requirements:
               friction: { type: Type.NUMBER },
               specialAbility: {
                 type: Type.STRING,
-                enum: VALID_ABILITIES,
+                enum: finalEnumAbilities,
               },
               specialAbilityNameRu: { type: Type.STRING },
               specialAbilityNameEn: { type: Type.STRING },
@@ -758,6 +1072,24 @@ Requirements:
                   },
                   required: ['key', 'cost', 'nameRu', 'nameEn', 'effect'],
                 },
+              },
+              atariSong: {
+                type: Type.OBJECT,
+                properties: {
+                  titleRu: { type: Type.STRING },
+                  titleEn: { type: Type.STRING },
+                  artistOrOrigin: { type: Type.STRING },
+                  bpm: { type: Type.INTEGER },
+                  leadMidi: {
+                    type: Type.ARRAY,
+                    items: { type: Type.INTEGER },
+                  },
+                  bassMidi: {
+                    type: Type.ARRAY,
+                    items: { type: Type.INTEGER },
+                  },
+                },
+                required: ['titleRu', 'titleEn', 'artistOrOrigin', 'bpm', 'leadMidi', 'bassMidi'],
               },
             },
             required: [
@@ -797,10 +1129,47 @@ Requirements:
               'bossWinRu',
               'bossWinEn',
               'tricks',
+              'atariSong',
             ],
-          },
-        },
-      });
+      };
+
+      const candidateModels: Array<{ model: string; thinkingLevel: ThinkingLevel }> = [
+        { model: FORGE_MODEL_ID, thinkingLevel: ThinkingLevel.MINIMAL },
+        { model: SCOUT_MODEL_ID, thinkingLevel: ThinkingLevel.LOW },
+      ];
+
+      let forgeResponse: Awaited<ReturnType<typeof ai.models.generateContent>> | null = null;
+      let usedModelId = FORGE_MODEL_ID;
+      let lastGenErr: unknown = null;
+
+      for (const candidate of candidateModels) {
+        try {
+          forgeResponse = await ai.models.generateContent({
+            model: candidate.model,
+            contents: forgePrompt,
+            config: {
+              thinkingConfig: { thinkingLevel: candidate.thinkingLevel },
+              responseMimeType: 'application/json',
+              responseSchema,
+            },
+          });
+          usedModelId = candidate.model;
+          break;
+        } catch (genErr) {
+          lastGenErr = genErr;
+          if (isTransientUnavailableError(genErr) || isQuotaError(genErr)) {
+            console.warn(
+              `[DailyAgent] Model ${candidate.model} busy/quota-limited, trying next candidate...`
+            );
+            continue;
+          }
+          throw genErr;
+        }
+      }
+
+      if (!forgeResponse) {
+        throw lastGenErr ?? new Error('Daily Game Forge failed across all models.');
+      }
 
       const jsonText = (forgeResponse.text ?? '').trim();
       if (!jsonText) {
@@ -817,15 +1186,15 @@ Requirements:
         dateKey: todayKey,
         createdAt: new Date().toISOString(),
         sources: groundedSources,
-        modelUsed: MODEL_ID,
+        modelUsed: usedModelId,
       });
 
       if (!forged) {
         throw new Error('Forged game blueprint failed validation.');
       }
 
-      // Automated QA Self-Test before publishing
-      const qa = runForgedGameSelfTest(forged);
+      // Automated QA Self-Test before publishing (includes anti-duplicate archetype/title & physics checks)
+      const qa = runForgedGameSelfTest(forged, gamesCache);
       lastSelfTestSummary = qa.summary;
       if (!qa.ok) {
         throw new Error(`Forged game failed automated self-test: ${qa.errors.join(', ')}`);
@@ -847,11 +1216,15 @@ Requirements:
 
       lastRunAt = new Date().toISOString();
       lastError = null;
+      quotaCooldownUntilMs = 0;
       return forged;
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      lastError = msg;
-      throw err;
+      if (isQuotaError(err)) {
+        quotaCooldownUntilMs = Date.now() + QUOTA_COOLDOWN_MS;
+      }
+      const friendlyMsg = formatFriendlyAgentError(err);
+      lastError = friendlyMsg;
+      throw new Error(friendlyMsg);
     } finally {
       isRunning = false;
       activeRunPromise = null;
@@ -871,20 +1244,21 @@ export function startDailyAgentScheduler(): void {
 
   const tick = async () => {
     await hydrateForgedGamesFromFirestoreOnce();
-    const todayKey = getTodayDateKey();
-    const hasToday = gamesCache.some((g) => g.dateKey === todayKey);
-    if (hasToday || isRunning) return;
+    if (isRunning || !isAutoRunDue()) return;
     if (!process.env.GEMINI_API_KEY?.trim()) return;
+    const todayKey = getTodayDateKey();
     try {
-      console.log(`[DailyAgent] Auto-forging daily arcade game for ${todayKey}...`);
+      console.log(
+        `[DailyAgent] Auto-forging scheduled arcade game for ${todayKey} (cadence: every ${getAgentIntervalDays()}d, monthly cap: ${getAgentMonthlyLimit()})...`
+      );
       const game = await runDailyGameForgeAgent({ force: false });
       console.log(`[DailyAgent] Forged "${game.titleEn}" (${game.id}, inspired by ${game.inspiredBy}).`);
     } catch (err) {
-      console.warn('[DailyAgent] Scheduled daily run failed:', err instanceof Error ? err.message : err);
+      console.warn('[DailyAgent] Scheduled run skipped:', err instanceof Error ? err.message : err);
     }
   };
 
-  // Hydrate Firestore archive immediately, then run initial check and hourly UTC day checks
+  // Hydrate Firestore archive immediately, then check cadence every 3 hours (token-friendly)
   void hydrateForgedGamesFromFirestoreOnce();
   setTimeout(() => {
     void tick();
@@ -892,5 +1266,5 @@ export function startDailyAgentScheduler(): void {
 
   setInterval(() => {
     void tick();
-  }, 60 * 60 * 1000);
+  }, 3 * 60 * 60 * 1000);
 }

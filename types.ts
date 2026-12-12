@@ -24,7 +24,7 @@ export type ArcadeGameId =
   | 'snake'
   | 'pong';
 export type VisualTheme = 'atari' | 'modern' | 'nano';
-export type MusicTrack = 'bellaciao' | 'arcade72' | 'korobeiniki' | 'kalinka';
+export type MusicTrack = 'bellaciao' | 'arcade72' | 'korobeiniki' | 'kalinka' | `forged:${string}`;
 export type GameMode = 'cpu' | 'local2p' | 'online';
 export type CpuDifficulty = 'easy' | 'pro' | 'master' | 'iigor';
 export type BallEffect = 'normal' | 'fire' | 'curve';
@@ -301,7 +301,17 @@ export interface ForgedGameSpec {
   bossWinEn: string;
   tricks: ForgedGameTrick[];
   sources: ForgedGameSource[];
+  atariSong?: ForgedAtariSong;
   modelUsed: string;
+}
+
+export interface ForgedAtariSong {
+  titleRu: string;
+  titleEn: string;
+  artistOrOrigin: string;
+  bpm: number;
+  leadMidi: number[];
+  bassMidi: number[];
 }
 
 export interface DailyAgentStatus {
@@ -315,6 +325,12 @@ export interface DailyAgentStatus {
   lastGitHubPushAt?: string | null;
   lastGitHubCommitUrl?: string | null;
   lastSelfTestSummary?: string | null;
+  intervalDays?: number;
+  monthlyCreatedCount?: number;
+  monthlyLimit?: number;
+  dailyCreatedCount?: number;
+  dailyLimit?: number;
+  quotaCooldownUntil?: string | null;
   games: ForgedGameSpec[];
 }
 

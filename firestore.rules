@@ -44,14 +44,6 @@ service cloud.firestore {
       return name is string && name.size() >= 1 && name.size() <= 24;
     }
 
-    function isValidOptionalCallsign(name) {
-      return name is string && name.size() <= 24;
-    }
-
-    function isValidRoomCode(code) {
-      return code is string && code.size() >= 4 && code.size() <= 8 && code.matches('^[A-Z0-9]+$');
-    }
-
     function isValidGameId(gid) {
       return gid is string && gid.size() >= 3 && gid.size() <= 16 &&
         gid in ['squash3d', 'tron', 'pinball', 'orbit', 'qix', 'airhockey', 'laserduel', 'tetrisduel', 'mechasumo', 'cybervolley', 'glitchrally', 'magnetsoccer', 'cybertowers', 'circuitduel', 'tanks', 'bomberman', 'pacman', 'asteroids', 'breakout', 'invaders', 'snake', 'pong'];
@@ -73,357 +65,49 @@ service cloud.firestore {
         dayKey.matches('^20[2-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
     }
 
-    function isValidForgedDocId(docId) {
-      return docId is string &&
-        docId.size() >= 10 &&
-        docId.size() <= 24 &&
-        docId.matches('^20[2-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])(_[a-z0-9]{1,8})?$');
-    }
-
-    function isValidHexColor(hex) {
-      return hex is string && hex.size() == 7 && hex.matches('^#[0-9a-fA-F]{6}$');
-    }
-
-    function isNum(val) {
-      return val is int || val is float;
-    }
-
-    function isValidFavoriteList(favs) {
-      return favs is list &&
-        favs.size() <= 64 &&
-        (favs.size() == 0 || (favs[0] is string && favs[0].size() >= 3 && favs[0].size() <= 40));
-    }
-
-    // --- Entity Validation Blueprints ---
-    function isValidPlayer(data) {
-      return data.keys().hasAll([
-        'uid', 'callsign', 'isPublic', 'status', 'roomId',
-        'wins', 'losses', 'bestRally', 'tokens', 'desiredStake',
-        'desiredGame', 'gdprAccepted',
-        'lastSeenAt', 'createdAt', 'updatedAt'
-      ]) &&
-      data.keys().hasOnly([
-        'uid', 'callsign', 'avatar', 'isPublic', 'status', 'roomId',
-        'wins', 'losses', 'bestRally', 'tokens', 'desiredStake',
-        'desiredGame', 'gdprAccepted', 'favoriteGames',
-        'lastSeenAt', 'createdAt', 'updatedAt'
-      ]) &&
-      isValidId(data.uid) &&
-      data.uid == request.auth.uid &&
-      isValidCallsign(data.callsign) &&
-      (!('avatar' in data) || isValidAvatar(data.avatar)) &&
-      data.isPublic is bool &&
-      data.isPublic == true &&
-      data.status is string &&
-      data.status in ['lobby', 'in_match'] &&
-      data.roomId is string &&
-      data.roomId.size() <= 64 &&
-      data.roomId.matches('^[a-zA-Z0-9_\\-]*$') &&
-      data.wins is int && data.wins >= 0 && data.wins <= 999999 &&
-      data.losses is int && data.losses >= 0 && data.losses <= 999999 &&
-      data.bestRally is int && data.bestRally >= 0 && data.bestRally <= 9999 &&
-      data.tokens is int && data.tokens >= 0 && data.tokens <= 99999999 &&
-      data.desiredStake is int && data.desiredStake >= 0 && data.desiredStake <= 100000 &&
-      isValidGameId(data.desiredGame) &&
-      data.gdprAccepted is bool &&
-      data.gdprAccepted == true &&
-      (!('favoriteGames' in data) || isValidFavoriteList(data.favoriteGames)) &&
-      data.lastSeenAt is timestamp &&
-      data.createdAt is timestamp &&
-      data.updatedAt is timestamp;
-    }
-
-    function isValidRoom(data) {
-      return data.keys().hasAll([
-        'roomId', 'roomCode', 'isPublic', 'status', 'gameId',
-        'hostUid', 'hostName', 'guestUid', 'guestName', 'targetUid',
-        'winScore', 'crazyMode', 'stake', 'winnerUid',
-        'hostY', 'guestY',
-        'ballX', 'ballY', 'ballVx', 'ballVy',
-        'hostScore', 'guestScore', 'rally', 'ballEffect',
-        'createdAt', 'updatedAt'
-      ]) &&
-      data.keys().hasOnly([
-        'roomId', 'roomCode', 'isPublic', 'status', 'gameId',
-        'hostUid', 'hostName', 'guestUid', 'guestName', 'targetUid',
-        'winScore', 'crazyMode', 'stake', 'winnerUid', 'finishReason',
-        'hostY', 'guestY',
-        'ballX', 'ballY', 'ballVx', 'ballVy',
-        'hostScore', 'guestScore', 'rally', 'ballEffect',
-        'hostHeartbeatAt', 'guestHeartbeatAt',
-        'createdAt', 'updatedAt'
-      ]) &&
-      isValidId(data.roomId) &&
-      data.roomId.size() <= 64 &&
-      isValidRoomCode(data.roomCode) &&
-      data.isPublic is bool &&
-      data.status is string &&
-      data.status in ['waiting', 'playing', 'finished'] &&
-      isValidGameId(data.gameId) &&
-      isValidId(data.hostUid) &&
-      isValidCallsign(data.hostName) &&
-      isValidOptionalId(data.guestUid) &&
-      isValidOptionalCallsign(data.guestName) &&
-      isValidOptionalId(data.targetUid) &&
-      data.winScore is int && data.winScore >= 1 && data.winScore <= 99 &&
-      data.crazyMode is bool &&
-      data.stake is int && data.stake >= 0 && data.stake <= 100000 &&
-      isValidOptionalId(data.winnerUid) &&
-      (!('finishReason' in data) || (data.finishReason is string && data.finishReason.size() <= 16 && data.finishReason in ['', 'score', 'forfeit', 'disconnect'])) &&
-      data.hostY is int && data.hostY >= 0 && data.hostY <= 1000 &&
-      data.guestY is int && data.guestY >= 0 && data.guestY <= 1000 &&
-      data.ballX is int && data.ballX >= 0 && data.ballX <= 1000 &&
-      data.ballY is int && data.ballY >= 0 && data.ballY <= 1000 &&
-      data.ballVx is int && data.ballVx >= -3000 && data.ballVx <= 3000 &&
-      data.ballVy is int && data.ballVy >= -3000 && data.ballVy <= 3000 &&
-      data.hostScore is int && data.hostScore >= 0 && data.hostScore <= 99 &&
-      data.guestScore is int && data.guestScore >= 0 && data.guestScore <= 99 &&
-      data.rally is int && data.rally >= 0 && data.rally <= 999 &&
-      data.ballEffect is string && data.ballEffect in ['normal', 'fire', 'curve'] &&
-      (!('hostHeartbeatAt' in data) || data.hostHeartbeatAt is timestamp) &&
-      (!('guestHeartbeatAt' in data) || data.guestHeartbeatAt is timestamp) &&
-      data.createdAt is timestamp &&
-      data.updatedAt is timestamp;
-    }
-
-    function isValidScore(data) {
-      return data.keys().hasAll([
-        'uid', 'callsign', 'isPublic', 'rating', 'wins',
-        'igorWins', 'bestRally', 'createdAt', 'updatedAt'
-      ]) &&
-      data.keys().hasOnly([
-        'uid', 'callsign', 'avatar', 'isPublic', 'rating', 'wins',
-        'igorWins', 'bestRally', 'createdAt', 'updatedAt'
-      ]) &&
-      isValidId(data.uid) &&
-      data.uid == request.auth.uid &&
-      isValidCallsign(data.callsign) &&
-      (!('avatar' in data) || isValidAvatar(data.avatar)) &&
-      data.isPublic is bool &&
-      data.isPublic == true &&
-      data.rating is int && data.rating >= 0 && data.rating <= 9999999 &&
-      data.wins is int && data.wins >= 0 && data.wins <= 999999 &&
-      data.igorWins is int && data.igorWins >= 0 && data.igorWins <= 999999 &&
-      data.bestRally is int && data.bestRally >= 0 && data.bestRally <= 9999 &&
-      data.createdAt is timestamp &&
-      data.updatedAt is timestamp;
-    }
-
-    function isValidRegisteredUser(data) {
-      return data.keys().hasAll([
-        'uid', 'email', 'displayName', 'callsign', 'avatar',
-        'visitCount', 'lastLang', 'lastDevice',
-        'firstSeenAt', 'lastSeenAt', 'updatedAt'
-      ]) &&
-      data.keys().hasOnly([
-        'uid', 'email', 'displayName', 'callsign', 'avatar',
-        'visitCount', 'lastLang', 'lastDevice',
-        'firstSeenAt', 'lastSeenAt', 'updatedAt'
-      ]) &&
-      isValidId(data.uid) &&
-      data.uid == request.auth.uid &&
-      data.email is string &&
-      data.email.size() >= 3 &&
-      data.email.size() <= 254 &&
-      data.displayName is string &&
-      data.displayName.size() <= 64 &&
-      isValidCallsign(data.callsign) &&
-      isValidAvatar(data.avatar) &&
-      data.visitCount is int &&
-      data.visitCount >= 1 &&
-      data.visitCount <= 999999 &&
-      data.lastLang is string &&
-      data.lastLang.size() == 2 &&
-      data.lastLang in ['en', 'ru'] &&
-      data.lastDevice is string &&
-      data.lastDevice.size() >= 6 &&
-      data.lastDevice.size() <= 7 &&
-      data.lastDevice in ['mobile', 'desktop'] &&
-      data.firstSeenAt is timestamp &&
-      data.lastSeenAt is timestamp &&
-      data.updatedAt is timestamp;
-    }
-
-    function isValidVisitEvent(data) {
-      return data.keys().hasAll([
-        'visitId', 'visitorId', 'dayKey', 'isAuthenticated',
-        'uid', 'lang', 'device', 'createdAt'
-      ]) &&
-      data.keys().hasOnly([
-        'visitId', 'visitorId', 'dayKey', 'isAuthenticated',
-        'uid', 'lang', 'device', 'createdAt'
-      ]) &&
-      data.visitId is string &&
-      data.visitId.size() >= 4 &&
-      data.visitId.size() <= 64 &&
-      data.visitId.matches('^v_[a-zA-Z0-9_\\-]+$') &&
-      data.visitorId is string &&
-      data.visitorId.size() >= 8 &&
-      data.visitorId.size() <= 64 &&
-      data.visitorId.matches('^[a-zA-Z0-9_\\-]+$') &&
-      data.dayKey is string &&
-      data.dayKey.size() == 10 &&
-      data.dayKey.matches('^20[2-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$') &&
-      data.isAuthenticated is bool &&
-      isValidOptionalId(data.uid) &&
-      (
-        (data.isAuthenticated == false && data.uid == '') ||
-        (data.isAuthenticated == true && isSignedIn() && data.uid == request.auth.uid)
-      ) &&
-      data.lang is string &&
-      data.lang.size() == 2 &&
-      data.lang in ['en', 'ru'] &&
-      data.device is string &&
-      data.device.size() >= 6 &&
-      data.device.size() <= 7 &&
-      data.device in ['mobile', 'desktop'] &&
-      data.createdAt is timestamp;
-    }
-
-    function isValidDailyForgedKeys(data) {
-      return data.keys().hasAll([
-        'id', 'dateKey', 'isPublic', 'createdByUid', 'createdAtIso',
-        'titleRu', 'titleEn', 'taglineRu', 'taglineEn', 'inspiredBy',
-        'genreHookRu', 'genreHookEn', 'searchSummaryRu', 'searchSummaryEn',
-        'rulesRu', 'rulesEn', 'controlsRu', 'controlsEn',
-        'archetype', 'arenaShape', 'hazardType', 'hazardIntensity',
-        'projectileStyle', 'bounceCount', 'speedScale', 'gravity', 'friction',
-        'specialAbility', 'specialAbilityNameRu', 'specialAbilityNameEn',
-        'accentHex', 'secondaryHex',
-        'bossCheatNameRu', 'bossCheatNameEn',
-        'bossIntroRu', 'bossIntroEn', 'bossLoseRu', 'bossLoseEn', 'bossWinRu', 'bossWinEn',
-        'tricks', 'sources', 'modelUsed', 'createdAt', 'updatedAt'
-      ]) &&
-      data.keys().hasOnly([
-        'id', 'dateKey', 'isPublic', 'createdByUid', 'createdAtIso',
-        'titleRu', 'titleEn', 'taglineRu', 'taglineEn', 'inspiredBy',
-        'genreHookRu', 'genreHookEn', 'searchSummaryRu', 'searchSummaryEn',
-        'rulesRu', 'rulesEn', 'controlsRu', 'controlsEn',
-        'archetype', 'arenaShape', 'hazardType', 'hazardIntensity',
-        'projectileStyle', 'bounceCount', 'speedScale', 'gravity', 'friction',
-        'specialAbility', 'specialAbilityNameRu', 'specialAbilityNameEn',
-        'accentHex', 'secondaryHex',
-        'bossCheatNameRu', 'bossCheatNameEn',
-        'bossIntroRu', 'bossIntroEn', 'bossLoseRu', 'bossLoseEn', 'bossWinRu', 'bossWinEn',
-        'tricks', 'sources', 'modelUsed', 'createdAt', 'updatedAt'
-      ]);
-    }
-
-    function isValidDailyForgedMeta(data) {
-      return data.id is string && data.id.size() >= 10 && data.id.size() <= 40 &&
-        data.id.matches('^forged:[a-z0-9_\\-]{6,32}$') &&
-        isValidDateKey(data.dateKey) &&
-        data.isPublic is bool && data.isPublic == true &&
-        isValidId(data.createdByUid) &&
-        data.createdByUid == request.auth.uid &&
-        data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40 &&
-        data.titleRu is string && data.titleRu.size() >= 1 && data.titleRu.size() <= 36 &&
-        data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 36 &&
-        data.taglineRu is string && data.taglineRu.size() >= 1 && data.taglineRu.size() <= 56 &&
-        data.taglineEn is string && data.taglineEn.size() >= 1 && data.taglineEn.size() <= 56 &&
-        data.inspiredBy is string && data.inspiredBy.size() >= 1 && data.inspiredBy.size() <= 80;
-    }
-
-    function isValidDailyForgedCopy(data) {
-      return data.genreHookRu is string && data.genreHookRu.size() >= 1 && data.genreHookRu.size() <= 140 &&
-        data.genreHookEn is string && data.genreHookEn.size() >= 1 && data.genreHookEn.size() <= 140 &&
-        data.searchSummaryRu is string && data.searchSummaryRu.size() >= 1 && data.searchSummaryRu.size() <= 320 &&
-        data.searchSummaryEn is string && data.searchSummaryEn.size() >= 1 && data.searchSummaryEn.size() <= 320 &&
-        data.rulesRu is string && data.rulesRu.size() >= 1 && data.rulesRu.size() <= 260 &&
-        data.rulesEn is string && data.rulesEn.size() >= 1 && data.rulesEn.size() <= 260 &&
-        data.controlsRu is string && data.controlsRu.size() >= 1 && data.controlsRu.size() <= 140 &&
-        data.controlsEn is string && data.controlsEn.size() >= 1 && data.controlsEn.size() <= 140;
-    }
-
-    function isValidDailyForgedMechanics(data) {
-      return data.archetype is string && data.archetype.size() <= 24 &&
-        data.archetype in ['duel_arena', 'ball_sport', 'gravity_sling', 'trail_racer', 'grid_blitz', 'swarm_survival'] &&
-        data.arenaShape is string && data.arenaShape.size() <= 12 &&
-        data.arenaShape in ['rect', 'circle', 'hex', 'split'] &&
-        data.hazardType is string && data.hazardType.size() <= 24 &&
-        data.hazardType in ['shrinking_ring', 'black_holes', 'moving_mirrors', 'portals', 'mines', 'wind_gusts', 'laser_gates'] &&
-        isNum(data.hazardIntensity) && data.hazardIntensity >= 0.2 && data.hazardIntensity <= 1.0 &&
-        data.projectileStyle is string && data.projectileStyle.size() <= 12 &&
-        data.projectileStyle in ['laser', 'plasma', 'disc', 'bomb', 'wave'] &&
-        data.bounceCount is int && data.bounceCount >= 0 && data.bounceCount <= 5 &&
-        isNum(data.speedScale) && data.speedScale >= 0.75 && data.speedScale <= 1.5 &&
-        isNum(data.gravity) && data.gravity >= 0.0 && data.gravity <= 1.0 &&
-        isNum(data.friction) && data.friction >= 0.88 && data.friction <= 1.0;
-    }
-
-    function isValidDailyForgedBoss(data) {
-      return data.specialAbility is string && data.specialAbility.size() <= 16 &&
-        data.specialAbility in ['dash', 'magnet', 'shield_burst', 'teleport', 'time_slow', 'multishot'] &&
-        data.specialAbilityNameRu is string && data.specialAbilityNameRu.size() >= 1 && data.specialAbilityNameRu.size() <= 32 &&
-        data.specialAbilityNameEn is string && data.specialAbilityNameEn.size() >= 1 && data.specialAbilityNameEn.size() <= 32 &&
-        isValidHexColor(data.accentHex) &&
-        isValidHexColor(data.secondaryHex) &&
-        data.bossCheatNameRu is string && data.bossCheatNameRu.size() >= 1 && data.bossCheatNameRu.size() <= 60 &&
-        data.bossCheatNameEn is string && data.bossCheatNameEn.size() >= 1 && data.bossCheatNameEn.size() <= 60 &&
-        data.bossIntroRu is string && data.bossIntroRu.size() >= 1 && data.bossIntroRu.size() <= 120 &&
-        data.bossIntroEn is string && data.bossIntroEn.size() >= 1 && data.bossIntroEn.size() <= 120 &&
-        data.bossLoseRu is string && data.bossLoseRu.size() >= 1 && data.bossLoseRu.size() <= 120 &&
-        data.bossLoseEn is string && data.bossLoseEn.size() >= 1 && data.bossLoseEn.size() <= 120 &&
-        data.bossWinRu is string && data.bossWinRu.size() >= 1 && data.bossWinRu.size() <= 120 &&
-        data.bossWinEn is string && data.bossWinEn.size() >= 1 && data.bossWinEn.size() <= 120 &&
-        data.tricks is list && data.tricks.size() == 4 && data.tricks[0] is map &&
-        data.sources is list && data.sources.size() <= 5 && (data.sources.size() == 0 || data.sources[0] is map) &&
-        data.modelUsed is string && data.modelUsed.size() >= 1 && data.modelUsed.size() <= 48 &&
-        data.createdAt is timestamp &&
-        data.updatedAt is timestamp;
-    }
-
-    function isValidDailyForgedGame(data) {
-      return isValidDailyForgedKeys(data) &&
-        isValidDailyForgedMeta(data) &&
-        isValidDailyForgedCopy(data) &&
-        isValidDailyForgedMechanics(data) &&
-        isValidDailyForgedBoss(data);
-    }
-
-    function isValidCommentGameId(gid) {
-      return gid is string && gid.size() >= 3 && gid.size() <= 40 && (
-        isValidGameId(gid) ||
-        gid.matches('^forged:[a-z0-9_\\-]{6,32}$')
-      );
-    }
-
-    function isValidGameComment(data) {
-      return data.keys().hasAll([
-        'commentId', 'gameId', 'authorUid', 'authorName', 'authorAvatar',
-        'authorIsBoss', 'text', 'bossReplyText', 'bossReplyAuthor',
-        'isPublic', 'createdAt', 'updatedAt'
-      ]) &&
-      data.keys().hasOnly([
-        'commentId', 'gameId', 'authorUid', 'authorName', 'authorAvatar',
-        'authorIsBoss', 'text', 'bossReplyText', 'bossReplyAuthor',
-        'bossReplyAt', 'isPublic', 'createdAt', 'updatedAt'
-      ]) &&
-      data.commentId is string &&
-      data.commentId.size() >= 4 &&
-      data.commentId.size() <= 64 &&
-      data.commentId.matches('^c_[a-zA-Z0-9_\\-]+$') &&
-      isValidCommentGameId(data.gameId) &&
-      isValidId(data.authorUid) &&
-      isValidCallsign(data.authorName) &&
-      isValidAvatar(data.authorAvatar) &&
-      data.authorIsBoss is bool &&
-      data.text is string &&
-      data.text.size() >= 2 &&
-      data.text.size() <= 600 &&
-      data.bossReplyText is string &&
-      data.bossReplyText.size() <= 600 &&
-      data.bossReplyAuthor is string &&
-      data.bossReplyAuthor.size() <= 24 &&
-      (!('bossReplyAt' in data) || data.bossReplyAt is timestamp) &&
-      data.isPublic is bool &&
-      data.isPublic == true &&
-      data.createdAt is timestamp &&
-      data.updatedAt is timestamp;
-    }
-
     // --- Collection: /players/{uid} ---
     match /players/{uid} {
+      function isValidPlayer(data) {
+        return data.keys().hasAll([
+          'uid', 'callsign', 'isPublic', 'status', 'roomId',
+          'wins', 'losses', 'bestRally', 'tokens', 'desiredStake',
+          'desiredGame', 'gdprAccepted',
+          'lastSeenAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'callsign', 'avatar', 'isPublic', 'status', 'roomId',
+          'wins', 'losses', 'bestRally', 'tokens', 'desiredStake',
+          'desiredGame', 'gdprAccepted', 'favoriteGames',
+          'lastSeenAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        isValidCallsign(data.callsign) &&
+        (!('avatar' in data) || isValidAvatar(data.avatar)) &&
+        data.isPublic is bool &&
+        data.isPublic == true &&
+        data.status is string &&
+        data.status in ['lobby', 'in_match'] &&
+        data.roomId is string &&
+        data.roomId.size() <= 64 &&
+        data.roomId.matches('^[a-zA-Z0-9_\\-]*$') &&
+        data.wins is int && data.wins >= 0 && data.wins <= 999999 &&
+        data.losses is int && data.losses >= 0 && data.losses <= 999999 &&
+        data.bestRally is int && data.bestRally >= 0 && data.bestRally <= 9999 &&
+        data.tokens is int && data.tokens >= 0 && data.tokens <= 99999999 &&
+        data.desiredStake is int && data.desiredStake >= 0 && data.desiredStake <= 100000 &&
+        isValidGameId(data.desiredGame) &&
+        data.gdprAccepted is bool &&
+        data.gdprAccepted == true &&
+        (!('favoriteGames' in data) || (
+          data.favoriteGames is list &&
+          data.favoriteGames.size() <= 64 &&
+          (data.favoriteGames.size() == 0 || (data.favoriteGames[0] is string && data.favoriteGames[0].size() >= 3 && data.favoriteGames[0].size() <= 40))
+        )) &&
+        data.lastSeenAt is timestamp &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+      }
       allow get: if isSignedIn() && isValidId(uid) && (
         uid == request.auth.uid || existing().isPublic == true
       );
@@ -469,6 +153,58 @@ service cloud.firestore {
 
     // --- Collection: /rooms/{roomId} ---
     match /rooms/{roomId} {
+      function isValidRoom(data) {
+        return data.keys().hasAll([
+          'roomId', 'roomCode', 'isPublic', 'status', 'gameId',
+          'hostUid', 'hostName', 'guestUid', 'guestName', 'targetUid',
+          'winScore', 'crazyMode', 'stake', 'winnerUid',
+          'hostY', 'guestY',
+          'ballX', 'ballY', 'ballVx', 'ballVy',
+          'hostScore', 'guestScore', 'rally', 'ballEffect',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'roomId', 'roomCode', 'isPublic', 'status', 'gameId',
+          'hostUid', 'hostName', 'guestUid', 'guestName', 'targetUid',
+          'winScore', 'crazyMode', 'stake', 'winnerUid', 'finishReason',
+          'hostY', 'guestY',
+          'ballX', 'ballY', 'ballVx', 'ballVy',
+          'hostScore', 'guestScore', 'rally', 'ballEffect',
+          'hostHeartbeatAt', 'guestHeartbeatAt',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.roomId) &&
+        data.roomId.size() <= 64 &&
+        data.roomCode is string && data.roomCode.size() >= 4 && data.roomCode.size() <= 8 && data.roomCode.matches('^[A-Z0-9]+$') &&
+        data.isPublic is bool &&
+        data.status is string &&
+        data.status in ['waiting', 'playing', 'finished'] &&
+        isValidGameId(data.gameId) &&
+        isValidId(data.hostUid) &&
+        isValidCallsign(data.hostName) &&
+        isValidOptionalId(data.guestUid) &&
+        data.guestName is string && data.guestName.size() <= 24 &&
+        isValidOptionalId(data.targetUid) &&
+        data.winScore is int && data.winScore >= 1 && data.winScore <= 99 &&
+        data.crazyMode is bool &&
+        data.stake is int && data.stake >= 0 && data.stake <= 100000 &&
+        isValidOptionalId(data.winnerUid) &&
+        (!('finishReason' in data) || (data.finishReason is string && data.finishReason.size() <= 16 && data.finishReason in ['', 'score', 'forfeit', 'disconnect'])) &&
+        data.hostY is int && data.hostY >= 0 && data.hostY <= 1000 &&
+        data.guestY is int && data.guestY >= 0 && data.guestY <= 1000 &&
+        data.ballX is int && data.ballX >= 0 && data.ballX <= 1000 &&
+        data.ballY is int && data.ballY >= 0 && data.ballY <= 1000 &&
+        data.ballVx is int && data.ballVx >= -3000 && data.ballVx <= 3000 &&
+        data.ballVy is int && data.ballVy >= -3000 && data.ballVy <= 3000 &&
+        data.hostScore is int && data.hostScore >= 0 && data.hostScore <= 99 &&
+        data.guestScore is int && data.guestScore >= 0 && data.guestScore <= 99 &&
+        data.rally is int && data.rally >= 0 && data.rally <= 999 &&
+        data.ballEffect is string && data.ballEffect in ['normal', 'fire', 'curve'] &&
+        (!('hostHeartbeatAt' in data) || data.hostHeartbeatAt is timestamp) &&
+        (!('guestHeartbeatAt' in data) || data.guestHeartbeatAt is timestamp) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+      }
       allow get: if isSignedIn() && isValidId(roomId) && (
         existing().isPublic == true ||
         existing().hostUid == request.auth.uid ||
@@ -631,6 +367,29 @@ service cloud.firestore {
 
     // --- Collection: /scores/{uid} ---
     match /scores/{uid} {
+      function isValidScore(data) {
+        return data.keys().hasAll([
+          'uid', 'callsign', 'isPublic', 'rating', 'wins',
+          'igorWins', 'bestRally', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'callsign', 'avatar', 'isPublic', 'rating', 'wins',
+          'igorWins', 'bestRally', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        isValidCallsign(data.callsign) &&
+        (!('avatar' in data) || isValidAvatar(data.avatar)) &&
+        data.isPublic is bool &&
+        data.isPublic == true &&
+        data.rating is int && data.rating >= 0 && data.rating <= 9999999 &&
+        data.wins is int && data.wins >= 0 && data.wins <= 999999 &&
+        data.igorWins is int && data.igorWins >= 0 && data.igorWins <= 999999 &&
+        data.bestRally is int && data.bestRally >= 0 && data.bestRally <= 9999 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+      }
+
       allow get: if isSignedIn() && isValidId(uid) && existing().isPublic == true;
 
       allow list: if isSignedIn() && existing().isPublic == true;
@@ -671,6 +430,41 @@ service cloud.firestore {
 
     // --- Collection: /registered_users/{uid} (Private PII Registry — Admin-only directory) ---
     match /registered_users/{uid} {
+      function isValidRegisteredUser(data) {
+        return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'callsign', 'avatar',
+          'visitCount', 'lastLang', 'lastDevice',
+          'firstSeenAt', 'lastSeenAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'callsign', 'avatar',
+          'visitCount', 'lastLang', 'lastDevice',
+          'firstSeenAt', 'lastSeenAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        data.email is string &&
+        data.email.size() >= 3 &&
+        data.email.size() <= 254 &&
+        data.displayName is string &&
+        data.displayName.size() <= 64 &&
+        isValidCallsign(data.callsign) &&
+        isValidAvatar(data.avatar) &&
+        data.visitCount is int &&
+        data.visitCount >= 1 &&
+        data.visitCount <= 999999 &&
+        data.lastLang is string &&
+        data.lastLang.size() == 2 &&
+        data.lastLang in ['en', 'ru'] &&
+        data.lastDevice is string &&
+        data.lastDevice.size() >= 6 &&
+        data.lastDevice.size() <= 7 &&
+        data.lastDevice in ['mobile', 'desktop'] &&
+        data.firstSeenAt is timestamp &&
+        data.lastSeenAt is timestamp &&
+        data.updatedAt is timestamp;
+      }
+
       allow get: if isValidId(uid) && (
         isAdmin() || (isVerified() && uid == request.auth.uid)
       );
@@ -711,6 +505,40 @@ service cloud.firestore {
 
     // --- Collection: /analytics_visits/{visitId} (Write-only visit log — Admin-only read) ---
     match /analytics_visits/{visitId} {
+      function isValidVisitEvent(data) {
+        return data.keys().hasAll([
+          'visitId', 'visitorId', 'dayKey', 'isAuthenticated',
+          'uid', 'lang', 'device', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'visitId', 'visitorId', 'dayKey', 'isAuthenticated',
+          'uid', 'lang', 'device', 'createdAt'
+        ]) &&
+        data.visitId is string &&
+        data.visitId.size() >= 4 &&
+        data.visitId.size() <= 64 &&
+        data.visitId.matches('^v_[a-zA-Z0-9_\\-]+$') &&
+        data.visitorId is string &&
+        data.visitorId.size() >= 8 &&
+        data.visitorId.size() <= 64 &&
+        data.visitorId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        isValidDateKey(data.dayKey) &&
+        data.isAuthenticated is bool &&
+        isValidOptionalId(data.uid) &&
+        (
+          (data.isAuthenticated == false && data.uid == '') ||
+          (data.isAuthenticated == true && isSignedIn() && data.uid == request.auth.uid)
+        ) &&
+        data.lang is string &&
+        data.lang.size() == 2 &&
+        data.lang in ['en', 'ru'] &&
+        data.device is string &&
+        data.device.size() >= 6 &&
+        data.device.size() <= 7 &&
+        data.device in ['mobile', 'desktop'] &&
+        data.createdAt is timestamp;
+      }
+
       allow get: if isAdmin() && isValidId(visitId);
 
       allow list: if isAdmin();
@@ -725,27 +553,16 @@ service cloud.firestore {
 
     // --- Collection: /daily_forged_games/{gameDocId} (Permanent public archive of AI-forged games) ---
     match /daily_forged_games/{gameDocId} {
-      allow get: if isValidForgedDocId(gameDocId) && existing().isPublic == true;
+      function isValidForgedDocId(docId) {
+        return docId is string &&
+          docId.size() >= 10 &&
+          docId.size() <= 24 &&
+          docId.matches('^20[2-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])(_[a-z0-9]{1,8})?$');
+      }
 
-      allow list: if existing().isPublic == true;
-
-      allow create: if isVerified() &&
-        isValidForgedDocId(gameDocId) &&
-        isValidDailyForgedGame(incoming()) &&
-        incoming().id == 'forged:' + gameDocId &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
-
-      allow update: if isVerified() &&
-        isValidForgedDocId(gameDocId) &&
-        isValidDailyForgedGame(incoming()) &&
-        incoming().id == existing().id &&
-        incoming().dateKey == existing().dateKey &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        (isAdmin() || existing().createdByUid == request.auth.uid) &&
-        incoming().diff(existing()).affectedKeys().hasOnly([
-          'createdByUid', 'createdAtIso',
+      function isValidForgedKeys(data) {
+        return data.keys().hasAll([
+          'id', 'dateKey', 'isPublic', 'createdByUid', 'createdAtIso',
           'titleRu', 'titleEn', 'taglineRu', 'taglineEn', 'inspiredBy',
           'genreHookRu', 'genreHookEn', 'searchSummaryRu', 'searchSummaryEn',
           'rulesRu', 'rulesEn', 'controlsRu', 'controlsEn',
@@ -755,14 +572,143 @@ service cloud.firestore {
           'accentHex', 'secondaryHex',
           'bossCheatNameRu', 'bossCheatNameEn',
           'bossIntroRu', 'bossIntroEn', 'bossLoseRu', 'bossLoseEn', 'bossWinRu', 'bossWinEn',
-          'tricks', 'sources', 'modelUsed', 'updatedAt'
+          'tricks', 'sources', 'modelUsed', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'dateKey', 'isPublic', 'createdByUid', 'createdAtIso',
+          'titleRu', 'titleEn', 'taglineRu', 'taglineEn', 'inspiredBy',
+          'genreHookRu', 'genreHookEn', 'searchSummaryRu', 'searchSummaryEn',
+          'rulesRu', 'rulesEn', 'controlsRu', 'controlsEn',
+          'archetype', 'arenaShape', 'hazardType', 'hazardIntensity',
+          'projectileStyle', 'bounceCount', 'speedScale', 'gravity', 'friction',
+          'specialAbility', 'specialAbilityNameRu', 'specialAbilityNameEn',
+          'accentHex', 'secondaryHex',
+          'bossCheatNameRu', 'bossCheatNameEn',
+          'bossIntroRu', 'bossIntroEn', 'bossLoseRu', 'bossLoseEn', 'bossWinRu', 'bossWinEn',
+          'tricks', 'sources', 'atariSong', 'modelUsed', 'createdAt', 'updatedAt'
         ]);
+      }
+
+      function isValidForgedMeta(data) {
+        return data.id is string && data.id.size() >= 10 && data.id.size() <= 40 &&
+          data.id.matches('^forged:[a-z0-9_\\-]{6,32}$') &&
+          isValidDateKey(data.dateKey) &&
+          data.isPublic is bool && data.isPublic == true &&
+          isValidId(data.createdByUid) &&
+          data.createdByUid == request.auth.uid &&
+          data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40 &&
+          data.titleRu is string && data.titleRu.size() >= 1 && data.titleRu.size() <= 36 &&
+          data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 36 &&
+          data.taglineRu is string && data.taglineRu.size() >= 1 && data.taglineRu.size() <= 56 &&
+          data.taglineEn is string && data.taglineEn.size() >= 1 && data.taglineEn.size() <= 56 &&
+          data.inspiredBy is string && data.inspiredBy.size() >= 1 && data.inspiredBy.size() <= 80 &&
+          data.rulesRu is string && data.rulesRu.size() <= 260 &&
+          data.rulesEn is string && data.rulesEn.size() <= 260 &&
+          data.controlsRu is string && data.controlsRu.size() <= 140 &&
+          data.controlsEn is string && data.controlsEn.size() <= 140;
+      }
+
+      function isValidForgedMechanics(data) {
+        return data.archetype in ['duel_arena', 'ball_sport', 'gravity_sling', 'trail_racer', 'grid_blitz', 'swarm_survival'] &&
+          data.arenaShape in ['rect', 'circle', 'hex', 'split'] &&
+          data.hazardType in ['shrinking_ring', 'black_holes', 'moving_mirrors', 'portals', 'mines', 'wind_gusts', 'laser_gates'] &&
+          (data.hazardIntensity is int || data.hazardIntensity is float) && data.hazardIntensity >= 0.2 && data.hazardIntensity <= 1.0 &&
+          data.projectileStyle in ['laser', 'plasma', 'disc', 'bomb', 'wave'] &&
+          data.bounceCount is int && data.bounceCount >= 0 && data.bounceCount <= 5 &&
+          (data.speedScale is int || data.speedScale is float) && data.speedScale >= 0.75 && data.speedScale <= 1.5 &&
+          (data.gravity is int || data.gravity is float) && data.gravity >= 0.0 && data.gravity <= 1.0 &&
+          (data.friction is int || data.friction is float) && data.friction >= 0.88 && data.friction <= 1.0 &&
+          data.specialAbility in ['dash', 'magnet', 'shield_burst', 'teleport', 'time_slow', 'multishot'] &&
+          data.accentHex is string && data.accentHex.matches('^#[0-9a-fA-F]{6}$') &&
+          data.secondaryHex is string && data.secondaryHex.matches('^#[0-9a-fA-F]{6}$');
+      }
+
+      function isValidForgedExtras(data) {
+        return data.genreHookRu is string && data.genreHookRu.size() <= 140 &&
+          data.genreHookEn is string && data.genreHookEn.size() <= 140 &&
+          data.searchSummaryRu is string && data.searchSummaryRu.size() <= 320 &&
+          data.searchSummaryEn is string && data.searchSummaryEn.size() <= 320 &&
+          data.specialAbilityNameRu is string && data.specialAbilityNameRu.size() <= 32 &&
+          data.specialAbilityNameEn is string && data.specialAbilityNameEn.size() <= 32 &&
+          data.bossCheatNameRu is string && data.bossCheatNameRu.size() <= 60 &&
+          data.bossCheatNameEn is string && data.bossCheatNameEn.size() <= 60 &&
+          data.bossIntroRu is string && data.bossIntroRu.size() <= 120 &&
+          data.bossIntroEn is string && data.bossIntroEn.size() <= 120 &&
+          data.bossLoseRu is string && data.bossLoseRu.size() <= 120 &&
+          data.bossLoseEn is string && data.bossLoseEn.size() <= 120 &&
+          data.bossWinRu is string && data.bossWinRu.size() <= 120 &&
+          data.bossWinEn is string && data.bossWinEn.size() <= 120 &&
+          data.tricks is list && data.tricks.size() == 4 &&
+          data.sources is list && data.sources.size() <= 5 &&
+          (!('atariSong' in data) || (
+            data.atariSong is map &&
+            data.atariSong.bpm is int && data.atariSong.bpm >= 90 && data.atariSong.bpm <= 190 &&
+            data.atariSong.leadMidi is list && data.atariSong.leadMidi.size() >= 16 && data.atariSong.leadMidi.size() <= 64 &&
+            data.atariSong.bassMidi is list && data.atariSong.bassMidi.size() >= 16 && data.atariSong.bassMidi.size() <= 64
+          )) &&
+          data.modelUsed is string && data.modelUsed.size() <= 48 &&
+          data.createdAt is timestamp &&
+          data.updatedAt is timestamp;
+      }
+
+      allow get: if isValidForgedDocId(gameDocId) && existing().isPublic == true;
+
+      allow list: if existing().isPublic == true;
+
+      allow create: if isVerified() &&
+        isValidForgedDocId(gameDocId) &&
+        isValidForgedKeys(incoming()) &&
+        isValidForgedMeta(incoming()) &&
+        isValidForgedMechanics(incoming()) &&
+        isValidForgedExtras(incoming()) &&
+        incoming().id == 'forged:' + gameDocId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if false;
 
       allow delete: if isAdmin() && isValidForgedDocId(gameDocId);
     }
 
     // --- Collection: /game_comments/{commentId} (Authenticated player comments + Boss I-I-Gor replies) ---
     match /game_comments/{commentId} {
+      function isValidGameComment(data) {
+        return data.keys().hasAll([
+          'commentId', 'gameId', 'authorUid', 'authorName', 'authorAvatar',
+          'authorIsBoss', 'text', 'bossReplyText', 'bossReplyAuthor',
+          'isPublic', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'commentId', 'gameId', 'authorUid', 'authorName', 'authorAvatar',
+          'authorIsBoss', 'text', 'bossReplyText', 'bossReplyAuthor',
+          'bossReplyAt', 'isPublic', 'createdAt', 'updatedAt'
+        ]) &&
+        data.commentId is string &&
+        data.commentId.size() >= 4 &&
+        data.commentId.size() <= 64 &&
+        data.commentId.matches('^c_[a-zA-Z0-9_\\-]+$') &&
+        data.gameId is string && data.gameId.size() >= 3 && data.gameId.size() <= 40 && (
+          isValidGameId(data.gameId) ||
+          data.gameId.matches('^forged:[a-z0-9_\\-]{6,32}$')
+        ) &&
+        isValidId(data.authorUid) &&
+        isValidCallsign(data.authorName) &&
+        isValidAvatar(data.authorAvatar) &&
+        data.authorIsBoss is bool &&
+        data.text is string &&
+        data.text.size() >= 2 &&
+        data.text.size() <= 600 &&
+        data.bossReplyText is string &&
+        data.bossReplyText.size() <= 600 &&
+        data.bossReplyAuthor is string &&
+        data.bossReplyAuthor.size() <= 24 &&
+        (!('bossReplyAt' in data) || data.bossReplyAt is timestamp) &&
+        data.isPublic is bool &&
+        data.isPublic == true &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+      }
+
       allow get: if isValidId(commentId) && existing().isPublic == true;
 
       allow list: if existing().isPublic == true;

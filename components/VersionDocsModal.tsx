@@ -179,6 +179,11 @@ export const VersionDocsModal: React.FC<VersionDocsModalProps> = ({
                           GITHUB SYNC ВКЛ
                         </span>
                       )}
+                      {agentStatus?.intervalDays && agentStatus?.monthlyLimit && (
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-200 border border-amber-400/35">
+                          1 ИГРА / {agentStatus.intervalDays} ДН. · {agentStatus.monthlyCreatedCount ?? 0}/{agentStatus.monthlyLimit} В МЕС.
+                        </span>
+                      )}
                     </div>
                     <span className={`text-xs font-mono-tabular ${muted}`}>
                       {forgedGames[0]?.dateKey}
@@ -191,6 +196,9 @@ export const VersionDocsModal: React.FC<VersionDocsModalProps> = ({
                         <span>
                           <strong className="text-amber-200">{fg.dateKey} · {fg.titleRu}</strong>{' '}
                           ({fg.inspiredBy}) — {fg.taglineRu}
+                          {fg.atariSong ? (
+                            <span className="text-emerald-300"> · ♫ {fg.atariSong.titleRu}</span>
+                          ) : null}
                         </span>
                       </li>
                     ))}

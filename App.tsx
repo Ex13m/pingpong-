@@ -59,6 +59,7 @@ import { soundEngine } from './game/soundEngine';
 import { useCanvasMousePilot } from './game/useCanvasMousePilot';
 import { useMobileDevice } from './hooks/useMobileDevice';
 import { translateText, useLanguage } from './services/i18n';
+import bundledForgedGamesRaw from './data/daily-forged-games.json';
 import marqueeImageUrl from './src/assets/images/atari_pong_marquee_1796858787721.jpg';
 import {
   adjustPlayerTokens,
@@ -158,6 +159,71 @@ const LOCAL_SETTLED_ROOMS_KEY = 'atari_arcade_settled_rooms_v1';
 const LOCAL_FAVORITE_GAMES_KEY = 'atari_arcade_favorite_games_v1';
 const FREE_GAMES_LIMIT = 20;
 const MARQUEE_IMAGE_PATH = marqueeImageUrl;
+
+const BUNDLED_FORGED_GAMES: ForgedGameSpec[] = (() => {
+  const raw: unknown = bundledForgedGamesRaw;
+  const list = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === 'object' && Array.isArray((raw as { games?: unknown }).games)
+      ? (raw as { games: unknown[] }).games
+      : [];
+  return list.filter(
+    (g): g is ForgedGameSpec =>
+      Boolean(g) &&
+      typeof g === 'object' &&
+      typeof (g as ForgedGameSpec).id === 'string' &&
+      typeof (g as ForgedGameSpec).createdAt === 'string'
+  );
+})();
+
+function mergeForgedGameLists(...lists: ForgedGameSpec[][]): ForgedGameSpec[] {
+  const byId = new Map<string, ForgedGameSpec>();
+  for (const list of lists) {
+    for (const g of list) {
+      if (!g || typeof g.id !== 'string') continue;
+      const prev = byId.get(g.id);
+      if (!prev || (g.createdAt || '') > (prev.createdAt || '')) {
+        byId.set(g.id, g);
+      }
+    }
+  }
+  return Array.from(byId.values()).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+function buildFallbackAgentStatus(
+  games: ForgedGameSpec[],
+  base?: DailyAgentStatus | null
+): DailyAgentStatus {
+  const todayKey = new Date().toISOString().slice(0, 10);
+  return {
+    todayKey,
+    hasTodayGame: games.some((g) => g.dateKey === todayKey),
+    isRunning: base?.isRunning ?? false,
+    lastRunAt: base?.lastRunAt ?? (games[0]?.createdAt ?? null),
+    nextScheduledRunAt: base?.nextScheduledRunAt ?? new Date().toISOString(),
+    lastError: base?.lastError ?? null,
+    githubAutoPublishEnabled: base?.githubAutoPublishEnabled,
+    lastGitHubPushAt: base?.lastGitHubPushAt,
+    lastGitHubCommitUrl: base?.lastGitHubCommitUrl,
+    intervalDays: base?.intervalDays ?? 3,
+    monthlyLimit: base?.monthlyLimit ?? 12,
+    monthlyCreatedCount: base?.monthlyCreatedCount,
+    dailyLimit: base?.dailyLimit ?? 1,
+    dailyCreatedCount: base?.dailyCreatedCount,
+    quotaCooldownUntil: base?.quotaCooldownUntil ?? null,
+    games,
+  };
+}
+
+async function readJsonSafely<T>(res: Response): Promise<T | null> {
+  const ct = (res.headers.get('content-type') || '').toLowerCase();
+  if (!ct.includes('application/json')) return null;
+  try {
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
 
 const App: React.FC = () => {
   const { lang, setLang } = useLanguage();
@@ -275,7 +341,9 @@ const App: React.FC = () => {
     }
     return [];
   });
-  const [dailyAgentStatus, setDailyAgentStatus] = useState<DailyAgentStatus | null>(null);
+  const [dailyAgentStatus, setDailyAgentStatus] = useState<DailyAgentStatus | null>(() =>
+    BUNDLED_FORGED_GAMES.length > 0 ? buildFallbackAgentStatus(BUNDLED_FORGED_GAMES) : null
+  );
   const [agentLoading, setAgentLoading] = useState(false);
   const [agentError, setAgentError] = useState<string | null>(null);
   const dailyAutoTriggeredRef = useRef(false);
@@ -1511,17 +1579,26 @@ const App: React.FC = () => {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ force, hint: hint || undefined }),
         });
-        const data = (await res.json()) as {
+        const data = await readJsonSafely<{
           ok?: boolean;
           error?: string;
           game?: ForgedGameSpec;
           status?: DailyAgentStatus;
-        };
+        }>(res);
+        if (!data) {
+          throw new Error(
+            translateText(
+              'Серверный API агента ещё не подключён на этом хостинге. Проверьте деплой Netlify Functions и переменную GEMINI_API_KEY в настройках сайта.',
+              lang
+            )
+          );
+        }
         if (!res.ok || !data.ok) {
           throw new Error(data.error || `Daily agent failed (${res.status})`);
         }
         if (data.status) {
-          setDailyAgentStatus(data.status);
+          const merged = mergeForgedGameLists(BUNDLED_FORGED_GAMES, data.status.games);
+          setDailyAgentStatus({ ...data.status, games: merged });
         }
         if (data.game) {
           if (user?.emailVerified && !savedToFirestoreIdsRef.current.has(data.game.id)) {
@@ -1532,6 +1609,12 @@ const App: React.FC = () => {
           if (force || hint) {
             setSelectedForgedId(data.game.id);
             triggerStinger((lang === 'en' ? data.game.titleEn : data.game.titleRu).toUpperCase());
+            if (data.game.atariSong) {
+              soundEngine.registerForgedSongs([data.game]);
+              if (musicEnabledRef.current && !mutedRef.current) {
+                handleTrackChange(data.game.id as MusicTrack);
+              }
+            }
           }
         }
       } catch (err) {
@@ -1540,16 +1623,18 @@ const App: React.FC = () => {
         setAgentLoading(false);
       }
     },
-    [user, lang, triggerStinger]
+    [user, lang, triggerStinger, handleTrackChange]
   );
 
-  // Hydrate Daily Forged Games from backend + permanent Firestore archive on mount
+  // Hydrate Daily Forged Games from bundled archive + backend + permanent Firestore archive on mount
   useEffect(() => {
     let cancelled = false;
     const bootstrapDailyAgent = async () => {
       try {
         const [apiRes, firestoreGames] = await Promise.all([
-          fetch('/api/daily-agent/games').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+          fetch('/api/daily-agent/games')
+            .then((r) => (r.ok ? readJsonSafely<DailyAgentStatus>(r) : null))
+            .catch(() => null),
           fetchDailyForgedGames().catch(() => [] as ForgedGameSpec[]),
         ]);
         if (cancelled) return;
@@ -1559,45 +1644,36 @@ const App: React.FC = () => {
         }
 
         let latestStatus: DailyAgentStatus | null =
-          apiRes && typeof apiRes === 'object' ? (apiRes as DailyAgentStatus) : null;
+          apiRes && typeof apiRes === 'object' && Array.isArray(apiRes.games) ? apiRes : null;
 
-        if (firestoreGames.length > 0) {
+        const seedToSync = mergeForgedGameLists(BUNDLED_FORGED_GAMES, firestoreGames);
+        if (latestStatus && seedToSync.length > 0) {
           try {
             const syncRes = await fetch('/api/daily-agent/sync', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ games: firestoreGames }),
+              body: JSON.stringify({ games: seedToSync }),
             });
-            if (syncRes.ok) {
-              latestStatus = (await syncRes.json()) as DailyAgentStatus;
+            const synced = syncRes.ok ? await readJsonSafely<DailyAgentStatus>(syncRes) : null;
+            if (synced && Array.isArray(synced.games)) {
+              latestStatus = synced;
             }
           } catch {
-            // Merge Firestore archive directly client-side if backend sync unavailable
-            const mergedMap = new Map<string, ForgedGameSpec>();
-            for (const g of latestStatus?.games ?? []) mergedMap.set(g.id, g);
-            for (const g of firestoreGames) mergedMap.set(g.id, g);
-            const mergedList = Array.from(mergedMap.values()).sort((a, b) =>
-              b.createdAt.localeCompare(a.createdAt)
-            );
-            const todayKey = new Date().toISOString().slice(0, 10);
-            latestStatus = {
-              todayKey,
-              hasTodayGame: mergedList.some((g) => g.dateKey === todayKey),
-              isRunning: false,
-              lastRunAt: latestStatus?.lastRunAt ?? null,
-              nextScheduledRunAt: latestStatus?.nextScheduledRunAt ?? new Date().toISOString(),
-              lastError: null,
-              games: mergedList,
-            };
+            // Fall through to client-side merge below
           }
         }
 
-        if (latestStatus && !cancelled) {
-          setDailyAgentStatus(latestStatus);
-          if (!latestStatus.hasTodayGame && !dailyAutoTriggeredRef.current) {
-            dailyAutoTriggeredRef.current = true;
-            void handleRunDailyAgent(false);
-          }
+        const mergedList = mergeForgedGameLists(
+          BUNDLED_FORGED_GAMES,
+          latestStatus?.games ?? [],
+          firestoreGames
+        );
+
+        if ((latestStatus || mergedList.length > 0) && !cancelled) {
+          const finalStatus = buildFallbackAgentStatus(mergedList, latestStatus);
+          soundEngine.registerForgedSongs(finalStatus.games);
+          setDailyAgentStatus(finalStatus);
+          dailyAutoTriggeredRef.current = true;
         }
       } catch {
         // Non-fatal
@@ -1607,7 +1683,14 @@ const App: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [handleRunDailyAgent]);
+  }, []);
+
+  // Keep soundEngine synchronized with all accumulated Atari chiptune songs
+  useEffect(() => {
+    if (forgedGames.length > 0) {
+      soundEngine.registerForgedSongs(forgedGames);
+    }
+  }, [forgedGames]);
 
   // Persist ALL unsaved accumulated forged games to Firestore once a verified user is signed in
   useEffect(() => {
@@ -2352,6 +2435,8 @@ const App: React.FC = () => {
             onCycleNanoDesign={cycleNanoDesign}
             track={track}
             onTrackChange={handleTrackChange}
+            forgedGames={forgedGames}
+            lang={lang}
             muted={muted}
             onToggleMute={handleToggleMute}
             musicEnabled={musicEnabled}
@@ -2378,6 +2463,10 @@ const App: React.FC = () => {
               onSelectForgedGame={(spec) => {
                 setSelectedForgedId(spec.id);
                 triggerStinger((lang === 'en' ? spec.titleEn : spec.titleRu).toUpperCase());
+                if (spec.atariSong && musicEnabledRef.current && !mutedRef.current) {
+                  soundEngine.registerForgedSongs([spec]);
+                  handleTrackChange(spec.id as MusicTrack);
+                }
                 if (theme === 'modern') regenerateModernDesign();
               }}
               favoriteGames={favoriteGames}
@@ -2748,6 +2837,10 @@ const App: React.FC = () => {
                 playerName={user ? callsign : 'Игрок 1'}
                 isFavorite={favoriteGames.includes(selectedForgedGame.id)}
                 onToggleFavorite={() => handleToggleFavorite(selectedForgedGame.id)}
+                onExitGame={() => {
+                  setSelectedForgedId(null);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
                 onRematchStart={regenerateModernDesign}
                 onRegenerateModernDesign={regenerateModernDesign}
                 onRecordResult={handleRecordResult}

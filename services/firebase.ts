@@ -573,7 +573,10 @@ export async function fetchDailyForgedGames(): Promise<ForgedGameSpec[]> {
         bossWinEn: String(raw.bossWinEn || ''),
         tricks: Array.isArray(raw.tricks) ? (raw.tricks as ForgedGameSpec['tricks']) : [],
         sources: Array.isArray(raw.sources) ? (raw.sources as ForgedGameSpec['sources']) : [],
-        modelUsed: String(raw.modelUsed || 'gemini-4-hydrogen'),
+        ...(raw.atariSong && typeof raw.atariSong === 'object'
+          ? { atariSong: raw.atariSong as ForgedGameSpec['atariSong'] }
+          : {}),
+        modelUsed: String(raw.modelUsed || 'gemini-3.5-flash-lite'),
       });
     }
     return list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -635,6 +638,18 @@ export async function saveDailyForgedGame(user: User, spec: ForgedGameSpec): Pro
     bossWinEn: spec.bossWinEn.slice(0, 120),
     tricks: spec.tricks.slice(0, 4),
     sources: spec.sources.slice(0, 5),
+    ...(spec.atariSong
+      ? {
+          atariSong: {
+            titleRu: spec.atariSong.titleRu.slice(0, 48),
+            titleEn: spec.atariSong.titleEn.slice(0, 48),
+            artistOrOrigin: spec.atariSong.artistOrOrigin.slice(0, 56),
+            bpm: clampInt(spec.atariSong.bpm, 90, 190),
+            leadMidi: spec.atariSong.leadMidi.slice(0, 64).map((n) => clampInt(n, 0, 88)),
+            bassMidi: spec.atariSong.bassMidi.slice(0, 64).map((n) => clampInt(n, 0, 64)),
+          },
+        }
+      : {}),
     modelUsed: spec.modelUsed.slice(0, 48),
     updatedAt: serverTimestamp(),
   };

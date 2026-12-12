@@ -11,6 +11,7 @@ import {
   startDailyAgentScheduler,
 } from './server/dailyGameAgent.ts';
 import {
+  checkGitHubConnection,
   renderAutoChangelogMarkdown,
   renderForgedArchiveMarkdown,
 } from './server/githubAutoPublish.ts';
@@ -18,9 +19,9 @@ import {
 const PORT = Number(process.env.PORT || 3000);
 const IS_PROD = process.env.NODE_ENV === 'production';
 
-// Simple per-IP rate limiter for forced daily-agent rerolls (1 forced forge per 30s)
+// Per-IP rate limiter for forced agent runs (1 forced forge per 10 minutes to protect monthly token budget)
 const lastForceRunByIp = new Map<string, number>();
-const FORCE_COOLDOWN_MS = 30_000;
+const FORCE_COOLDOWN_MS = 10 * 60 * 1000;
 
 // Pseudo-3D Atari Human Verification CAPTCHA store (bounded, single-use, 5-min TTL)
 const CAPTCHA_HMAC_SECRET = process.env.CAPTCHA_SECRET || crypto.randomBytes(32).toString('hex');
@@ -174,6 +175,26 @@ async function startServer() {
     });
   });
 
+  app.get('/api/daily-agent/health', async (_req: Request, res: Response) => {
+    await hydrateForgedGamesFromFirestoreOnce();
+    const status = getDailyAgentStatus();
+    const github = await checkGitHubConnection();
+    res.json({
+      ok: true,
+      hasGeminiKey: Boolean(process.env.GEMINI_API_KEY?.trim()),
+      archivedGamesCount: status.games.length,
+      intervalDays: status.intervalDays,
+      monthlyCreatedCount: status.monthlyCreatedCount,
+      monthlyLimit: status.monthlyLimit,
+      dailyCreatedCount: status.dailyCreatedCount,
+      dailyLimit: status.dailyLimit,
+      nextScheduledRunAt: status.nextScheduledRunAt,
+      quotaCooldownUntil: status.quotaCooldownUntil,
+      lastError: status.lastError,
+      github,
+    });
+  });
+
   app.post('/api/daily-agent/sync', async (req: Request, res: Response) => {
     await hydrateForgedGamesFromFirestoreOnce();
     const incoming = Array.isArray(req.body?.games) ? req.body.games.slice(0, 100) : [];
@@ -186,9 +207,9 @@ async function startServer() {
       const force = req.body?.force === true;
       const hint = typeof req.body?.hint === 'string' ? req.body.hint.slice(0, 80) : '';
 
+      const ip = getClientIp(req);
+      const now = Date.now();
       if (force) {
-        const ip = getClientIp(req);
-        const now = Date.now();
         const prev = lastForceRunByIp.get(ip) ?? 0;
         if (now - prev < FORCE_COOLDOWN_MS) {
           const waitSec = Math.ceil((FORCE_COOLDOWN_MS - (now - prev)) / 1000);
@@ -198,10 +219,12 @@ async function startServer() {
           });
           return;
         }
-        lastForceRunByIp.set(ip, now);
       }
 
       const game = await runDailyGameForgeAgent({ force, hint });
+      if (force) {
+        lastForceRunByIp.set(ip, Date.now());
+      }
       res.json({
         ok: true,
         game,
