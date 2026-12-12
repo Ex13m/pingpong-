@@ -67,6 +67,33 @@ service cloud.firestore {
       );
     }
 
+    function isValidDateKey(dayKey) {
+      return dayKey is string &&
+        dayKey.size() == 10 &&
+        dayKey.matches('^20[2-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+    }
+
+    function isValidForgedDocId(docId) {
+      return docId is string &&
+        docId.size() >= 10 &&
+        docId.size() <= 24 &&
+        docId.matches('^20[2-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])(_[a-z0-9]{1,8})?$');
+    }
+
+    function isValidHexColor(hex) {
+      return hex is string && hex.size() == 7 && hex.matches('^#[0-9a-fA-F]{6}$');
+    }
+
+    function isNum(val) {
+      return val is int || val is float;
+    }
+
+    function isValidFavoriteList(favs) {
+      return favs is list &&
+        favs.size() <= 64 &&
+        (favs.size() == 0 || (favs[0] is string && favs[0].size() >= 3 && favs[0].size() <= 40));
+    }
+
     // --- Entity Validation Blueprints ---
     function isValidPlayer(data) {
       return data.keys().hasAll([
@@ -78,7 +105,7 @@ service cloud.firestore {
       data.keys().hasOnly([
         'uid', 'callsign', 'avatar', 'isPublic', 'status', 'roomId',
         'wins', 'losses', 'bestRally', 'tokens', 'desiredStake',
-        'desiredGame', 'gdprAccepted',
+        'desiredGame', 'gdprAccepted', 'favoriteGames',
         'lastSeenAt', 'createdAt', 'updatedAt'
       ]) &&
       isValidId(data.uid) &&
@@ -100,6 +127,7 @@ service cloud.firestore {
       isValidGameId(data.desiredGame) &&
       data.gdprAccepted is bool &&
       data.gdprAccepted == true &&
+      (!('favoriteGames' in data) || isValidFavoriteList(data.favoriteGames)) &&
       data.lastSeenAt is timestamp &&
       data.createdAt is timestamp &&
       data.updatedAt is timestamp;
@@ -252,6 +280,148 @@ service cloud.firestore {
       data.createdAt is timestamp;
     }
 
+    function isValidDailyForgedKeys(data) {
+      return data.keys().hasAll([
+        'id', 'dateKey', 'isPublic', 'createdByUid', 'createdAtIso',
+        'titleRu', 'titleEn', 'taglineRu', 'taglineEn', 'inspiredBy',
+        'genreHookRu', 'genreHookEn', 'searchSummaryRu', 'searchSummaryEn',
+        'rulesRu', 'rulesEn', 'controlsRu', 'controlsEn',
+        'archetype', 'arenaShape', 'hazardType', 'hazardIntensity',
+        'projectileStyle', 'bounceCount', 'speedScale', 'gravity', 'friction',
+        'specialAbility', 'specialAbilityNameRu', 'specialAbilityNameEn',
+        'accentHex', 'secondaryHex',
+        'bossCheatNameRu', 'bossCheatNameEn',
+        'bossIntroRu', 'bossIntroEn', 'bossLoseRu', 'bossLoseEn', 'bossWinRu', 'bossWinEn',
+        'tricks', 'sources', 'modelUsed', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'dateKey', 'isPublic', 'createdByUid', 'createdAtIso',
+        'titleRu', 'titleEn', 'taglineRu', 'taglineEn', 'inspiredBy',
+        'genreHookRu', 'genreHookEn', 'searchSummaryRu', 'searchSummaryEn',
+        'rulesRu', 'rulesEn', 'controlsRu', 'controlsEn',
+        'archetype', 'arenaShape', 'hazardType', 'hazardIntensity',
+        'projectileStyle', 'bounceCount', 'speedScale', 'gravity', 'friction',
+        'specialAbility', 'specialAbilityNameRu', 'specialAbilityNameEn',
+        'accentHex', 'secondaryHex',
+        'bossCheatNameRu', 'bossCheatNameEn',
+        'bossIntroRu', 'bossIntroEn', 'bossLoseRu', 'bossLoseEn', 'bossWinRu', 'bossWinEn',
+        'tricks', 'sources', 'modelUsed', 'createdAt', 'updatedAt'
+      ]);
+    }
+
+    function isValidDailyForgedMeta(data) {
+      return data.id is string && data.id.size() >= 10 && data.id.size() <= 40 &&
+        data.id.matches('^forged:[a-z0-9_\\-]{6,32}$') &&
+        isValidDateKey(data.dateKey) &&
+        data.isPublic is bool && data.isPublic == true &&
+        isValidId(data.createdByUid) &&
+        data.createdByUid == request.auth.uid &&
+        data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40 &&
+        data.titleRu is string && data.titleRu.size() >= 1 && data.titleRu.size() <= 36 &&
+        data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 36 &&
+        data.taglineRu is string && data.taglineRu.size() >= 1 && data.taglineRu.size() <= 56 &&
+        data.taglineEn is string && data.taglineEn.size() >= 1 && data.taglineEn.size() <= 56 &&
+        data.inspiredBy is string && data.inspiredBy.size() >= 1 && data.inspiredBy.size() <= 80;
+    }
+
+    function isValidDailyForgedCopy(data) {
+      return data.genreHookRu is string && data.genreHookRu.size() >= 1 && data.genreHookRu.size() <= 140 &&
+        data.genreHookEn is string && data.genreHookEn.size() >= 1 && data.genreHookEn.size() <= 140 &&
+        data.searchSummaryRu is string && data.searchSummaryRu.size() >= 1 && data.searchSummaryRu.size() <= 320 &&
+        data.searchSummaryEn is string && data.searchSummaryEn.size() >= 1 && data.searchSummaryEn.size() <= 320 &&
+        data.rulesRu is string && data.rulesRu.size() >= 1 && data.rulesRu.size() <= 260 &&
+        data.rulesEn is string && data.rulesEn.size() >= 1 && data.rulesEn.size() <= 260 &&
+        data.controlsRu is string && data.controlsRu.size() >= 1 && data.controlsRu.size() <= 140 &&
+        data.controlsEn is string && data.controlsEn.size() >= 1 && data.controlsEn.size() <= 140;
+    }
+
+    function isValidDailyForgedMechanics(data) {
+      return data.archetype is string && data.archetype.size() <= 24 &&
+        data.archetype in ['duel_arena', 'ball_sport', 'gravity_sling', 'trail_racer', 'grid_blitz', 'swarm_survival'] &&
+        data.arenaShape is string && data.arenaShape.size() <= 12 &&
+        data.arenaShape in ['rect', 'circle', 'hex', 'split'] &&
+        data.hazardType is string && data.hazardType.size() <= 24 &&
+        data.hazardType in ['shrinking_ring', 'black_holes', 'moving_mirrors', 'portals', 'mines', 'wind_gusts', 'laser_gates'] &&
+        isNum(data.hazardIntensity) && data.hazardIntensity >= 0.2 && data.hazardIntensity <= 1.0 &&
+        data.projectileStyle is string && data.projectileStyle.size() <= 12 &&
+        data.projectileStyle in ['laser', 'plasma', 'disc', 'bomb', 'wave'] &&
+        data.bounceCount is int && data.bounceCount >= 0 && data.bounceCount <= 5 &&
+        isNum(data.speedScale) && data.speedScale >= 0.75 && data.speedScale <= 1.5 &&
+        isNum(data.gravity) && data.gravity >= 0.0 && data.gravity <= 1.0 &&
+        isNum(data.friction) && data.friction >= 0.88 && data.friction <= 1.0;
+    }
+
+    function isValidDailyForgedBoss(data) {
+      return data.specialAbility is string && data.specialAbility.size() <= 16 &&
+        data.specialAbility in ['dash', 'magnet', 'shield_burst', 'teleport', 'time_slow', 'multishot'] &&
+        data.specialAbilityNameRu is string && data.specialAbilityNameRu.size() >= 1 && data.specialAbilityNameRu.size() <= 32 &&
+        data.specialAbilityNameEn is string && data.specialAbilityNameEn.size() >= 1 && data.specialAbilityNameEn.size() <= 32 &&
+        isValidHexColor(data.accentHex) &&
+        isValidHexColor(data.secondaryHex) &&
+        data.bossCheatNameRu is string && data.bossCheatNameRu.size() >= 1 && data.bossCheatNameRu.size() <= 60 &&
+        data.bossCheatNameEn is string && data.bossCheatNameEn.size() >= 1 && data.bossCheatNameEn.size() <= 60 &&
+        data.bossIntroRu is string && data.bossIntroRu.size() >= 1 && data.bossIntroRu.size() <= 120 &&
+        data.bossIntroEn is string && data.bossIntroEn.size() >= 1 && data.bossIntroEn.size() <= 120 &&
+        data.bossLoseRu is string && data.bossLoseRu.size() >= 1 && data.bossLoseRu.size() <= 120 &&
+        data.bossLoseEn is string && data.bossLoseEn.size() >= 1 && data.bossLoseEn.size() <= 120 &&
+        data.bossWinRu is string && data.bossWinRu.size() >= 1 && data.bossWinRu.size() <= 120 &&
+        data.bossWinEn is string && data.bossWinEn.size() >= 1 && data.bossWinEn.size() <= 120 &&
+        data.tricks is list && data.tricks.size() == 4 && data.tricks[0] is map &&
+        data.sources is list && data.sources.size() <= 5 && (data.sources.size() == 0 || data.sources[0] is map) &&
+        data.modelUsed is string && data.modelUsed.size() >= 1 && data.modelUsed.size() <= 48 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDailyForgedGame(data) {
+      return isValidDailyForgedKeys(data) &&
+        isValidDailyForgedMeta(data) &&
+        isValidDailyForgedCopy(data) &&
+        isValidDailyForgedMechanics(data) &&
+        isValidDailyForgedBoss(data);
+    }
+
+    function isValidCommentGameId(gid) {
+      return gid is string && gid.size() >= 3 && gid.size() <= 40 && (
+        isValidGameId(gid) ||
+        gid.matches('^forged:[a-z0-9_\\-]{6,32}$')
+      );
+    }
+
+    function isValidGameComment(data) {
+      return data.keys().hasAll([
+        'commentId', 'gameId', 'authorUid', 'authorName', 'authorAvatar',
+        'authorIsBoss', 'text', 'bossReplyText', 'bossReplyAuthor',
+        'isPublic', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'commentId', 'gameId', 'authorUid', 'authorName', 'authorAvatar',
+        'authorIsBoss', 'text', 'bossReplyText', 'bossReplyAuthor',
+        'bossReplyAt', 'isPublic', 'createdAt', 'updatedAt'
+      ]) &&
+      data.commentId is string &&
+      data.commentId.size() >= 4 &&
+      data.commentId.size() <= 64 &&
+      data.commentId.matches('^c_[a-zA-Z0-9_\\-]+$') &&
+      isValidCommentGameId(data.gameId) &&
+      isValidId(data.authorUid) &&
+      isValidCallsign(data.authorName) &&
+      isValidAvatar(data.authorAvatar) &&
+      data.authorIsBoss is bool &&
+      data.text is string &&
+      data.text.size() >= 2 &&
+      data.text.size() <= 600 &&
+      data.bossReplyText is string &&
+      data.bossReplyText.size() <= 600 &&
+      data.bossReplyAuthor is string &&
+      data.bossReplyAuthor.size() <= 24 &&
+      (!('bossReplyAt' in data) || data.bossReplyAt is timestamp) &&
+      data.isPublic is bool &&
+      data.isPublic == true &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
     // --- Collection: /players/{uid} ---
     match /players/{uid} {
       allow get: if isSignedIn() && isValidId(uid) && (
@@ -289,7 +459,7 @@ service cloud.firestore {
         (
           incoming().diff(existing()).affectedKeys().hasOnly([
             'callsign', 'avatar', 'status', 'roomId', 'wins', 'losses', 'bestRally',
-            'tokens', 'desiredStake', 'desiredGame', 'gdprAccepted',
+            'tokens', 'desiredStake', 'desiredGame', 'gdprAccepted', 'favoriteGames',
             'lastSeenAt', 'updatedAt'
           ])
         );
@@ -551,6 +721,99 @@ service cloud.firestore {
         incoming().createdAt == request.time;
 
       allow update, delete: if false;
+    }
+
+    // --- Collection: /daily_forged_games/{gameDocId} (Permanent public archive of AI-forged games) ---
+    match /daily_forged_games/{gameDocId} {
+      allow get: if isValidForgedDocId(gameDocId) && existing().isPublic == true;
+
+      allow list: if existing().isPublic == true;
+
+      allow create: if isVerified() &&
+        isValidForgedDocId(gameDocId) &&
+        isValidDailyForgedGame(incoming()) &&
+        incoming().id == 'forged:' + gameDocId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidForgedDocId(gameDocId) &&
+        isValidDailyForgedGame(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().dateKey == existing().dateKey &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || existing().createdByUid == request.auth.uid) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'createdByUid', 'createdAtIso',
+          'titleRu', 'titleEn', 'taglineRu', 'taglineEn', 'inspiredBy',
+          'genreHookRu', 'genreHookEn', 'searchSummaryRu', 'searchSummaryEn',
+          'rulesRu', 'rulesEn', 'controlsRu', 'controlsEn',
+          'archetype', 'arenaShape', 'hazardType', 'hazardIntensity',
+          'projectileStyle', 'bounceCount', 'speedScale', 'gravity', 'friction',
+          'specialAbility', 'specialAbilityNameRu', 'specialAbilityNameEn',
+          'accentHex', 'secondaryHex',
+          'bossCheatNameRu', 'bossCheatNameEn',
+          'bossIntroRu', 'bossIntroEn', 'bossLoseRu', 'bossLoseEn', 'bossWinRu', 'bossWinEn',
+          'tricks', 'sources', 'modelUsed', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidForgedDocId(gameDocId);
+    }
+
+    // --- Collection: /game_comments/{commentId} (Authenticated player comments + Boss I-I-Gor replies) ---
+    match /game_comments/{commentId} {
+      allow get: if isValidId(commentId) && existing().isPublic == true;
+
+      allow list: if existing().isPublic == true;
+
+      allow create: if isVerified() &&
+        isValidId(commentId) &&
+        isValidGameComment(incoming()) &&
+        incoming().commentId == commentId &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().authorIsBoss == isAdmin() &&
+        incoming().bossReplyText == '' &&
+        incoming().bossReplyAuthor == '' &&
+        !('bossReplyAt' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(commentId) &&
+        isValidGameComment(incoming()) &&
+        incoming().commentId == existing().commentId &&
+        incoming().gameId == existing().gameId &&
+        incoming().authorUid == existing().authorUid &&
+        incoming().authorIsBoss == existing().authorIsBoss &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Action 1: Verified Boss I-I-Gor (ex333m@gmail.com) posts or edits an official Boss Reply
+          (
+            isAdmin() &&
+            incoming().bossReplyText.size() >= 1 &&
+            incoming().bossReplyAuthor.size() >= 1 &&
+            ('bossReplyAt' in incoming()) &&
+            incoming().bossReplyAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'bossReplyText', 'bossReplyAuthor', 'bossReplyAt', 'updatedAt'
+            ])
+          ) ||
+          // Action 2: Original author edits their own comment text
+          (
+            existing().authorUid == request.auth.uid &&
+            incoming().bossReplyText == existing().bossReplyText &&
+            incoming().bossReplyAuthor == existing().bossReplyAuthor &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'text', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerified() &&
+        isValidId(commentId) &&
+        (isAdmin() || existing().authorUid == request.auth.uid);
     }
   }
 }

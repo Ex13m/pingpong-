@@ -32,6 +32,8 @@ import {
   AdminDailyVisitPoint,
   ArcadeGameId,
   BallEffect,
+  ForgedGameSpec,
+  GameComment,
   MatchRoom,
   PlayerProfile,
   RegisteredUserRecord,
@@ -155,6 +157,28 @@ export function sanitizeGameId(raw: unknown, fallback: ArcadeGameId = 'pong'): A
   return fallback;
 }
 
+const FORGED_GAME_ID_RE = /^forged:[a-z0-9_-]{6,32}$/;
+
+export function sanitizeFavoriteGames(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim();
+    if (!trimmed || seen.has(trimmed)) continue;
+    if (
+      VALID_ARCADE_GAMES.includes(trimmed as ArcadeGameId) ||
+      FORGED_GAME_ID_RE.test(trimmed)
+    ) {
+      seen.add(trimmed);
+      out.push(trimmed);
+      if (out.length >= 64) break;
+    }
+  }
+  return out;
+}
+
 /** Anti-spam nickname sanitizer: removes URLs, handles, spam repeats, and enforces length limits */
 export function sanitizeCallsign(raw: string | null | undefined, fallback = 'PLAYER72'): string {
   const stripped = (raw || '')
@@ -264,6 +288,7 @@ export async function upsertPlayerPresence(
     desiredStake?: number;
     desiredGame?: ArcadeGameId;
     avatar?: string;
+    favoriteGames?: string[];
   }
 ): Promise<PlayerProfile> {
   const path = `players/${user.uid}`;
@@ -283,6 +308,7 @@ export async function upsertPlayerPresence(
       const initialAvatar = sanitizeAvatar(
         statsDelta?.avatar !== undefined ? statsDelta.avatar : user.photoURL || ''
       );
+      const initialFavs = sanitizeFavoriteGames(statsDelta?.favoriteGames ?? []);
       const initial = {
         uid: user.uid,
         callsign: safeName,
@@ -297,6 +323,7 @@ export async function upsertPlayerPresence(
         desiredStake: initialStake,
         desiredGame: initialGame,
         gdprAccepted: true,
+        favoriteGames: initialFavs,
         lastSeenAt: serverTimestamp(),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -326,6 +353,11 @@ export async function upsertPlayerPresence(
       statsDelta?.desiredGame !== undefined
         ? sanitizeGameId(statsDelta.desiredGame, prevGame)
         : prevGame;
+    const prevFavs = sanitizeFavoriteGames(prev.favoriteGames ?? []);
+    const nextFavs =
+      statsDelta?.favoriteGames !== undefined
+        ? sanitizeFavoriteGames(statsDelta.favoriteGames)
+        : prevFavs;
 
     await updateDoc(ref, {
       callsign: safeName,
@@ -339,6 +371,7 @@ export async function upsertPlayerPresence(
       desiredStake: nextStake,
       desiredGame: nextGame,
       gdprAccepted: true,
+      favoriteGames: nextFavs,
       lastSeenAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
@@ -357,6 +390,7 @@ export async function upsertPlayerPresence(
       desiredStake: nextStake,
       desiredGame: nextGame,
       gdprAccepted: true,
+      favoriteGames: nextFavs,
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
@@ -390,6 +424,7 @@ export function subscribeMyPlayer(
         desiredStake: typeof raw.desiredStake === 'number' ? raw.desiredStake : DEFAULT_DESIRED_STAKE,
         desiredGame: sanitizeGameId(raw.desiredGame, DEFAULT_DESIRED_GAME),
         gdprAccepted: Boolean(raw.gdprAccepted ?? true),
+        favoriteGames: sanitizeFavoriteGames(raw.favoriteGames ?? []),
         lastSeenAt: raw.lastSeenAt ?? null,
         createdAt: raw.createdAt ?? null,
         updatedAt: raw.updatedAt ?? null,
@@ -467,6 +502,155 @@ export async function updatePlayerDesiredStake(
     desiredStake,
   });
   return updated.desiredStake;
+}
+
+export async function updatePlayerFavorites(
+  user: User,
+  callsign: string,
+  favoriteGames: string[],
+  status: 'lobby' | 'in_match' = 'lobby',
+  roomId = ''
+): Promise<string[]> {
+  const clean = sanitizeFavoriteGames(favoriteGames);
+  const updated = await upsertPlayerPresence(user, callsign, status, roomId, {
+    favoriteGames: clean,
+  });
+  return updated.favoriteGames ?? clean;
+}
+
+// --- Daily Forged Games Archive (/daily_forged_games/{gameDocId}) ---
+
+export async function fetchDailyForgedGames(): Promise<ForgedGameSpec[]> {
+  try {
+    const q = query(
+      collection(db, 'daily_forged_games'),
+      where('isPublic', '==', true),
+      limit(100)
+    );
+    const snap = await getDocs(q);
+    const list: ForgedGameSpec[] = [];
+    for (const d of snap.docs) {
+      const raw = d.data() as Record<string, unknown>;
+      if (typeof raw.dateKey !== 'string' || typeof raw.titleRu !== 'string') continue;
+      list.push({
+        id: typeof raw.id === 'string' ? raw.id : `forged:${d.id}`,
+        dateKey: raw.dateKey,
+        createdAt: typeof raw.createdAtIso === 'string' ? raw.createdAtIso : new Date().toISOString(),
+        titleRu: String(raw.titleRu || ''),
+        titleEn: String(raw.titleEn || ''),
+        taglineRu: String(raw.taglineRu || ''),
+        taglineEn: String(raw.taglineEn || ''),
+        inspiredBy: String(raw.inspiredBy || ''),
+        genreHookRu: String(raw.genreHookRu || ''),
+        genreHookEn: String(raw.genreHookEn || ''),
+        searchSummaryRu: String(raw.searchSummaryRu || ''),
+        searchSummaryEn: String(raw.searchSummaryEn || ''),
+        rulesRu: String(raw.rulesRu || ''),
+        rulesEn: String(raw.rulesEn || ''),
+        controlsRu: String(raw.controlsRu || ''),
+        controlsEn: String(raw.controlsEn || ''),
+        archetype: raw.archetype as ForgedGameSpec['archetype'],
+        arenaShape: raw.arenaShape as ForgedGameSpec['arenaShape'],
+        hazardType: raw.hazardType as ForgedGameSpec['hazardType'],
+        hazardIntensity: Number(raw.hazardIntensity ?? 0.65),
+        projectileStyle: raw.projectileStyle as ForgedGameSpec['projectileStyle'],
+        bounceCount: Number(raw.bounceCount ?? 2),
+        speedScale: Number(raw.speedScale ?? 1.08),
+        gravity: Number(raw.gravity ?? 0.35),
+        friction: Number(raw.friction ?? 0.96),
+        specialAbility: raw.specialAbility as ForgedGameSpec['specialAbility'],
+        specialAbilityNameRu: String(raw.specialAbilityNameRu || ''),
+        specialAbilityNameEn: String(raw.specialAbilityNameEn || ''),
+        accentHex: String(raw.accentHex || '#22d3ee'),
+        secondaryHex: String(raw.secondaryHex || '#f43f5e'),
+        bossCheatNameRu: String(raw.bossCheatNameRu || ''),
+        bossCheatNameEn: String(raw.bossCheatNameEn || ''),
+        bossIntroRu: String(raw.bossIntroRu || ''),
+        bossIntroEn: String(raw.bossIntroEn || ''),
+        bossLoseRu: String(raw.bossLoseRu || ''),
+        bossLoseEn: String(raw.bossLoseEn || ''),
+        bossWinRu: String(raw.bossWinRu || ''),
+        bossWinEn: String(raw.bossWinEn || ''),
+        tricks: Array.isArray(raw.tricks) ? (raw.tricks as ForgedGameSpec['tricks']) : [],
+        sources: Array.isArray(raw.sources) ? (raw.sources as ForgedGameSpec['sources']) : [],
+        modelUsed: String(raw.modelUsed || 'gemini-4-hydrogen'),
+      });
+    }
+    return list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  } catch {
+    return [];
+  }
+}
+
+export async function saveDailyForgedGame(user: User, spec: ForgedGameSpec): Promise<boolean> {
+  if (!user.emailVerified) return false;
+  if (!/^20[2-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/.test(spec.dateKey)) return false;
+  const rawDocId = spec.id.startsWith('forged:') ? spec.id.slice('forged:'.length) : spec.dateKey;
+  const gameDocId = /^20[2-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])(_[a-z0-9]{1,8})?$/.test(rawDocId)
+    ? rawDocId
+    : spec.dateKey;
+  const canonicalId = `forged:${gameDocId}`;
+  const ref = doc(db, 'daily_forged_games', gameDocId);
+
+  const basePayload = {
+    id: canonicalId,
+    dateKey: spec.dateKey,
+    isPublic: true,
+    createdByUid: user.uid,
+    createdAtIso: spec.createdAt.slice(0, 40),
+    titleRu: spec.titleRu.slice(0, 36),
+    titleEn: spec.titleEn.slice(0, 36),
+    taglineRu: spec.taglineRu.slice(0, 56),
+    taglineEn: spec.taglineEn.slice(0, 56),
+    inspiredBy: spec.inspiredBy.slice(0, 80),
+    genreHookRu: spec.genreHookRu.slice(0, 140),
+    genreHookEn: spec.genreHookEn.slice(0, 140),
+    searchSummaryRu: spec.searchSummaryRu.slice(0, 320),
+    searchSummaryEn: spec.searchSummaryEn.slice(0, 320),
+    rulesRu: spec.rulesRu.slice(0, 260),
+    rulesEn: spec.rulesEn.slice(0, 260),
+    controlsRu: spec.controlsRu.slice(0, 140),
+    controlsEn: spec.controlsEn.slice(0, 140),
+    archetype: spec.archetype,
+    arenaShape: spec.arenaShape,
+    hazardType: spec.hazardType,
+    hazardIntensity: Math.max(0.2, Math.min(1.0, Number(spec.hazardIntensity) || 0.65)),
+    projectileStyle: spec.projectileStyle,
+    bounceCount: clampInt(spec.bounceCount, 0, 5),
+    speedScale: Math.max(0.75, Math.min(1.5, Number(spec.speedScale) || 1.08)),
+    gravity: Math.max(0, Math.min(1.0, Number(spec.gravity) || 0.35)),
+    friction: Math.max(0.88, Math.min(1.0, Number(spec.friction) || 0.96)),
+    specialAbility: spec.specialAbility,
+    specialAbilityNameRu: spec.specialAbilityNameRu.slice(0, 32),
+    specialAbilityNameEn: spec.specialAbilityNameEn.slice(0, 32),
+    accentHex: /^#[0-9a-fA-F]{6}$/.test(spec.accentHex) ? spec.accentHex : '#22d3ee',
+    secondaryHex: /^#[0-9a-fA-F]{6}$/.test(spec.secondaryHex) ? spec.secondaryHex : '#f43f5e',
+    bossCheatNameRu: spec.bossCheatNameRu.slice(0, 60),
+    bossCheatNameEn: spec.bossCheatNameEn.slice(0, 60),
+    bossIntroRu: spec.bossIntroRu.slice(0, 120),
+    bossIntroEn: spec.bossIntroEn.slice(0, 120),
+    bossLoseRu: spec.bossLoseRu.slice(0, 120),
+    bossLoseEn: spec.bossLoseEn.slice(0, 120),
+    bossWinRu: spec.bossWinRu.slice(0, 120),
+    bossWinEn: spec.bossWinEn.slice(0, 120),
+    tricks: spec.tricks.slice(0, 4),
+    sources: spec.sources.slice(0, 5),
+    modelUsed: spec.modelUsed.slice(0, 48),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      await setDoc(ref, {
+        ...basePayload,
+        createdAt: serverTimestamp(),
+      });
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** GDPR Right to Erasure: permanently deletes player presence, leaderboard record, and waiting rooms */
@@ -1388,3 +1572,164 @@ export async function fetchAdminAnalytics(): Promise<AdminAnalyticsSummary> {
   }
 }
 
+// --- Game Comments & Boss I-I-Gor Replies (/game_comments/{commentId}) ---
+
+export function sanitizeCommentText(raw: string): string {
+  return raw
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .replace(/\r\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .slice(0, 600);
+}
+
+function isValidCommentGameKey(gid: string): boolean {
+  return VALID_ARCADE_GAMES.includes(gid as ArcadeGameId) || FORGED_GAME_ID_RE.test(gid);
+}
+
+export function subscribeGameComments(
+  gameId: string,
+  onData: (comments: GameComment[]) => void,
+  onError?: (err: unknown) => void
+): () => void {
+  if (!isValidCommentGameKey(gameId)) {
+    onData([]);
+    return () => {};
+  }
+  const path = 'game_comments';
+  const q = query(
+    collection(db, path),
+    where('isPublic', '==', true),
+    where('gameId', '==', gameId),
+    limit(40)
+  );
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const list: GameComment[] = snapshot.docs
+        .map((d) => {
+          const raw = d.data() as Partial<GameComment>;
+          return {
+            commentId: raw.commentId || d.id,
+            gameId: raw.gameId || gameId,
+            authorUid: raw.authorUid || '',
+            authorName: raw.authorName || 'PLAYER72',
+            authorAvatar: sanitizeAvatar(raw.authorAvatar || ''),
+            authorIsBoss: Boolean(raw.authorIsBoss),
+            text: typeof raw.text === 'string' ? raw.text : '',
+            bossReplyText: typeof raw.bossReplyText === 'string' ? raw.bossReplyText : '',
+            bossReplyAuthor: typeof raw.bossReplyAuthor === 'string' ? raw.bossReplyAuthor : '',
+            bossReplyAt: raw.bossReplyAt ?? null,
+            isPublic: true,
+            createdAt: raw.createdAt ?? null,
+            updatedAt: raw.updatedAt ?? null,
+          };
+        })
+        .sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
+      onData(list);
+    },
+    (error) => {
+      if (onError) onError(error);
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch {
+        // Logged via handleFirestoreError
+      }
+    }
+  );
+}
+
+export async function postGameComment(
+  user: User,
+  opts: {
+    gameId: string;
+    authorName: string;
+    authorAvatar: string;
+    text: string;
+  }
+): Promise<GameComment> {
+  if (!user.emailVerified) {
+    throw new Error('Email must be verified to post comments.');
+  }
+  const safeGameId = opts.gameId.trim();
+  if (!isValidCommentGameKey(safeGameId)) {
+    throw new Error('Invalid game ID.');
+  }
+  const cleanText = sanitizeCommentText(opts.text);
+  if (cleanText.length < 2) {
+    throw new Error('Комментарий слишком короткий.');
+  }
+  const rand = Math.random().toString(36).slice(2, 9);
+  const commentId = `c_${Date.now().toString(36)}_${rand}`;
+  const path = `game_comments/${commentId}`;
+  const isBoss = isAdminUser(user);
+  const safeAuthorName = sanitizeCallsign(
+    isBoss ? 'И-И-ГОРЬ' : opts.authorName || user.displayName,
+    'PLAYER72'
+  );
+  const safeAvatar = sanitizeAvatar(opts.authorAvatar || user.photoURL || '');
+
+  const payload = {
+    commentId,
+    gameId: safeGameId,
+    authorUid: user.uid,
+    authorName: safeAuthorName,
+    authorAvatar: safeAvatar,
+    authorIsBoss: isBoss,
+    text: cleanText,
+    bossReplyText: '',
+    bossReplyAuthor: '',
+    isPublic: true,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    await setDoc(doc(db, 'game_comments', commentId), payload);
+    return {
+      ...payload,
+      bossReplyAt: null,
+      createdAt: null,
+      updatedAt: null,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function replyToGameCommentAsBoss(
+  user: User,
+  commentId: string,
+  replyText: string
+): Promise<void> {
+  if (!isAdminUser(user)) {
+    throw new Error('Только Босс И-И-горь может публиковать официальный ответ.');
+  }
+  const cleanId = commentId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+  const cleanReply = sanitizeCommentText(replyText);
+  if (!cleanId || cleanReply.length < 1) {
+    throw new Error('Введите текст ответа.');
+  }
+  const path = `game_comments/${cleanId}`;
+  try {
+    await updateDoc(doc(db, 'game_comments', cleanId), {
+      bossReplyText: cleanReply,
+      bossReplyAuthor: 'И-И-ГОРЬ',
+      bossReplyAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteGameComment(commentId: string): Promise<void> {
+  const cleanId = commentId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+  if (!cleanId) return;
+  const path = `game_comments/${cleanId}`;
+  try {
+    await deleteDoc(doc(db, 'game_comments', cleanId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}

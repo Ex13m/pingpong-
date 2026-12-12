@@ -9104,6 +9104,1356 @@ export const LANGUAGE_CATALOG: readonly BilingualEntry[] = [
     "category": "arenas_hud",
     "ru": "💥 ВИРУС-ШТОРМ! СБИТО 4 УЗЛА БОССА!",
     "en": "💥 VIRUS STORM! 4 BOSS NODES SCRAMBLED!"
+  },
+  {
+    "id": "games_selector_v290_001",
+    "category": "games_selector",
+    "ru": "Обыграй босса И-И-горя до",
+    "en": "Beat Boss Ee-Ee-gor to"
+  },
+  {
+    "id": "games_selector_v290_002",
+    "category": "games_selector",
+    "ru": "Раз в день · 00:05 UTC",
+    "en": "Daily · 00:05 UTC"
+  },
+  {
+    "id": "games_selector_v290_003",
+    "category": "games_selector",
+    "ru": "Готов к выпуску дня",
+    "en": "Ready for today's drop"
+  },
+  {
+    "id": "games_selector_v290_004",
+    "category": "games_selector",
+    "ru": "Ежедневный ИИ-Агент игр",
+    "en": "Daily Arcade Scout Agent"
+  },
+  {
+    "id": "games_selector_v290_005",
+    "category": "games_selector",
+    "ru": "Игра дня:",
+    "en": "Today's forged hit:"
+  },
+  {
+    "id": "games_selector_v290_006",
+    "category": "games_selector",
+    "ru": "вдохновлена",
+    "en": "inspired by"
+  },
+  {
+    "id": "games_selector_v290_007",
+    "category": "games_selector",
+    "ru": "Ищем необычный хит дня в сети и собираем игру в нашем стиле...",
+    "en": "Searching trending unusual arcade games and forging today's playable hit..."
+  },
+  {
+    "id": "games_selector_v290_008",
+    "category": "games_selector",
+    "ru": "Раз в день ищет необычную популярную аркаду и собирает игру в нашем стиле.",
+    "en": "Scouts one unusual hit arcade game daily via web search and builds it in our style."
+  },
+  {
+    "id": "games_selector_v290_009",
+    "category": "games_selector",
+    "ru": "Идея для агента (напр. диски)",
+    "en": "Optional genre hint (e.g. disc duel)"
+  },
+  {
+    "id": "games_selector_v290_010",
+    "category": "games_selector",
+    "ru": "Подсказка темы для ИИ-агента",
+    "en": "Optional theme hint for daily agent"
+  },
+  {
+    "id": "games_selector_v290_011",
+    "category": "games_selector",
+    "ru": "Создаю игру...",
+    "en": "Forging..."
+  },
+  {
+    "id": "games_selector_v290_012",
+    "category": "games_selector",
+    "ru": "Найти новую игру",
+    "en": "Scout New Game"
+  },
+  {
+    "id": "games_selector_v290_013",
+    "category": "games_selector",
+    "ru": "Создать игру дня",
+    "en": "Forge Today's Game"
+  },
+  {
+    "id": "games_selector_v290_014",
+    "category": "games_selector",
+    "ru": "Классика Atari (8)",
+    "en": "Atari Classics (8)"
+  },
+  {
+    "id": "games_selector_v290_015",
+    "category": "games_selector",
+    "ru": "Нажмите ❤️ на карточке, чтобы добавить игру в избранное",
+    "en": "Click ❤️ on any card to pin your favorites"
+  },
+  {
+    "id": "games_selector_v290_016",
+    "category": "games_selector",
+    "ru": "В избранном пока пусто — нажмите на сердечко ❤️ прямо на карточке любой игры.",
+    "en": "No favorite games yet — tap the heart icon on any game card to save it here."
+  },
+  {
+    "id": "games_selector_v290_017",
+    "category": "games_selector",
+    "ru": "Пока нет игр от ежедневного агента — нажмите «Создать игру дня» выше!",
+    "en": "No daily agent games yet — click 'Forge Today's Game' above to scout and build one!"
+  },
+  {
+    "id": "games_selector_v290_018",
+    "category": "games_selector",
+    "ru": "В избранном",
+    "en": "In favorites"
+  },
+  {
+    "id": "games_selector_v290_019",
+    "category": "games_selector",
+    "ru": "В избранное",
+    "en": "Add to favorites"
+  },
+  {
+    "id": "games_selector_v290_020",
+    "category": "games_selector",
+    "ru": "Лайк",
+    "en": "Like"
+  },
+  {
+    "id": "games_selector_v290_021",
+    "category": "games_selector",
+    "ru": "И-И-горь (14)",
+    "en": "I-I-Gor (14)"
+  },
+  {
+    "id": "arenas_hud_v290_001",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ ЗАБРАЛ ИГРУ ДНЯ!",
+    "en": "I-I-GOR CLAIMED THE DAILY GAME!"
+  },
+  {
+    "id": "arenas_hud_v290_002",
+    "category": "arenas_hud",
+    "ru": "ПОРАЖЕНИЕ НА АРЕНЕ!",
+    "en": "DEFEAT ON THE ARENA!"
+  },
+  {
+    "id": "arenas_hud_v290_003",
+    "category": "arenas_hud",
+    "ru": "⚡ СЕТКА P1 СОБРАНА! +1",
+    "en": "⚡ P1 GRID COMPLETE! +1"
+  },
+  {
+    "id": "arenas_hud_v290_004",
+    "category": "arenas_hud",
+    "ru": "⚡ СЕТКА P2 СОБРАНА! +1",
+    "en": "⚡ P2 GRID COMPLETE! +1"
+  },
+  {
+    "id": "arenas_hud_v290_005",
+    "category": "arenas_hud",
+    "ru": "🔥 ОЧКО СОПЕРНИКУ!",
+    "en": "🔥 POINT TO RIVAL!"
+  },
+  {
+    "id": "arenas_hud_v290_006",
+    "category": "arenas_hud",
+    "ru": "🏁 ПОДРЕЗ! РАУНД ЗА P1!",
+    "en": "🏁 CUT OFF! P1 TAKES ROUND!"
+  },
+  {
+    "id": "arenas_hud_v290_007",
+    "category": "arenas_hud",
+    "ru": "💥 СТОЛКНОВЕНИЕ!",
+    "en": "💥 CRASH!"
+  },
+  {
+    "id": "arenas_hud_v290_008",
+    "category": "arenas_hud",
+    "ru": "💥 СЛЕД ПЕРЕРЕЗАН!",
+    "en": "💥 TRAIL CUT!"
+  },
+  {
+    "id": "arenas_hud_v290_009",
+    "category": "arenas_hud",
+    "ru": "⚡ ИДЕАЛЬНЫЙ ПОДРЕЗ! +1",
+    "en": "⚡ CLEAN CUT-OFF! +1"
+  },
+  {
+    "id": "arenas_hud_v290_010",
+    "category": "arenas_hud",
+    "ru": "🔥 СОПЕРНИК ЗА РИНГОМ! +1",
+    "en": "🔥 RIVAL RING-OUT! +1"
+  },
+  {
+    "id": "arenas_hud_v290_011",
+    "category": "arenas_hud",
+    "ru": "💥 ВЫЛЕТ ЗА РИНГ!",
+    "en": "💥 RING OUT!"
+  },
+  {
+    "id": "arenas_hud_v290_012",
+    "category": "arenas_hud",
+    "ru": "💥 НОКАУТ! +1",
+    "en": "💥 KNOCKOUT! +1"
+  },
+  {
+    "id": "arenas_hud_v290_013",
+    "category": "arenas_hud",
+    "ru": "💥 ТЕБЯ ПОДБИЛИ!",
+    "en": "💥 DIRECT HIT!"
+  },
+  {
+    "id": "arenas_hud_v290_014",
+    "category": "arenas_hud",
+    "ru": "💥 МИНА НАКРЫЛА СОПЕРНИКА! +1",
+    "en": "💥 MINE HIT RIVAL! +1"
+  },
+  {
+    "id": "arenas_hud_v290_015",
+    "category": "arenas_hud",
+    "ru": "💥 ПОДРЫВ НА МИНЕ!",
+    "en": "💥 HIT A MINE!"
+  },
+  {
+    "id": "arenas_hud_v290_016",
+    "category": "arenas_hud",
+    "ru": "Запустить игру дня",
+    "en": "Launch Daily Game"
+  },
+  {
+    "id": "arenas_hud_v290_017",
+    "category": "arenas_hud",
+    "ru": "Энергия",
+    "en": "Energy"
+  },
+  {
+    "id": "arenas_hud_v290_018",
+    "category": "arenas_hud",
+    "ru": "Находка ежедневного агента",
+    "en": "Daily Agent Discovery"
+  },
+  {
+    "id": "arenas_hud_v290_019",
+    "category": "arenas_hud",
+    "ru": "Источники поиска:",
+    "en": "Discovery sources:"
+  },
+  {
+    "id": "arenas_hud_v290_020",
+    "category": "arenas_hud",
+    "ru": "Гипер-Импульс",
+    "en": "Hyper Impulse"
+  },
+  {
+    "id": "arenas_hud_v290_021",
+    "category": "arenas_hud",
+    "ru": "Кибер-Щит",
+    "en": "Cyber Shield"
+  },
+  {
+    "id": "arenas_hud_v290_022",
+    "category": "arenas_hud",
+    "ru": "Мороз Босса",
+    "en": "Boss Freeze"
+  },
+  {
+    "id": "arenas_hud_v290_023",
+    "category": "arenas_hud",
+    "ru": "Удар И-И-горя",
+    "en": "Overdrive Burst"
+  },
+  {
+    "id": "arenas_hud_v290_024",
+    "category": "arenas_hud",
+    "ru": "Неон-Дуэль Дня",
+    "en": "Neon Duel Daily"
+  },
+  {
+    "id": "arenas_hud_v290_025",
+    "category": "arenas_hud",
+    "ru": "Игра дня от ИИ-агента",
+    "en": "Daily AI-scouted hit"
+  },
+  {
+    "id": "arenas_hud_v290_026",
+    "category": "arenas_hud",
+    "ru": "Уникальная аркадная механика 1 на 1.",
+    "en": "Unique 1v1 arcade twist."
+  },
+  {
+    "id": "arenas_hud_v290_027",
+    "category": "arenas_hud",
+    "ru": "Агент проанализировал популярные инди-аркады и адаптировал лучшую механику в стиль Atari Arcade.",
+    "en": "The daily scout analyzed trending indie arcades and adapted the best mechanic into Atari Arcade style."
+  },
+  {
+    "id": "arenas_hud_v290_028",
+    "category": "arenas_hud",
+    "ru": "Обыграй соперника до нужного счёта, используя арену и спецспособность!",
+    "en": "Outscore your rival using the arena hazards and your signature special ability!"
+  },
+  {
+    "id": "arenas_hud_v290_029",
+    "category": "arenas_hud",
+    "ru": "WASD — движение · Пробел — действие · Shift — спецспособность · 1–4 — финты",
+    "en": "WASD — move · Space — action · Shift — special · 1–4 — tricks"
+  },
+  {
+    "id": "arenas_hud_v290_030",
+    "category": "arenas_hud",
+    "ru": "Турбо-Импульс",
+    "en": "Turbo Pulse"
+  },
+  {
+    "id": "arenas_hud_v290_031",
+    "category": "arenas_hud",
+    "ru": "ПЕРЕГРУЗКА АРЕНЫ И-И-ГОРЯ!",
+    "en": "I-I-GOR ARENA OVERLOAD!"
+  },
+  {
+    "id": "arenas_hud_v290_032",
+    "category": "arenas_hud",
+    "ru": "Новая игра дня уже взломана И-И-горем!",
+    "en": "Today's forged game belongs to Ee-Ee-gor!"
+  },
+  {
+    "id": "arenas_hud_v290_033",
+    "category": "arenas_hud",
+    "ru": "Невероятно! Ты победил меня в новой игре дня!",
+    "en": "Impossible! You beat me in today's forged game!"
+  },
+  {
+    "id": "arenas_hud_v290_034",
+    "category": "arenas_hud",
+    "ru": "И-И-горь забрал новинку дня себе!",
+    "en": "Ee-Ee-gor claims today's forged arcade crown!"
+  },
+  {
+    "id": "games_selector_v290_022",
+    "category": "games_selector",
+    "ru": "Диск-Блиц 85",
+    "en": "Disc Blitz 85"
+  },
+  {
+    "id": "arenas_hud_v300_001",
+    "category": "arenas_hud",
+    "ru": "Белла Чао",
+    "en": "Bella Ciao"
+  },
+  {
+    "id": "arenas_hud_v300_002",
+    "category": "arenas_hud",
+    "ru": "ЗАХВАТ ЦЕЛИ!",
+    "en": "TARGET LOCKED!"
+  },
+  {
+    "id": "arenas_hud_v300_003",
+    "category": "arenas_hud",
+    "ru": "НАВЕДИТЕ НОС →",
+    "en": "AIM NOSE →"
+  },
+  {
+    "id": "arenas_hud_v300_004",
+    "category": "arenas_hud",
+    "ru": "ЦЕЛЬ",
+    "en": "TARGET"
+  },
+  {
+    "id": "arenas_hud_v300_005",
+    "category": "arenas_hud",
+    "ru": "Наведите нос 3D-модели точно на зелёный маяк!",
+    "en": "Align the 3D craft nose with the green beacon!"
+  },
+  {
+    "id": "arenas_hud_v300_006",
+    "category": "arenas_hud",
+    "ru": "Проверка не пройдена. Попробуйте ещё раз.",
+    "en": "Verification failed. Please try again."
+  },
+  {
+    "id": "arenas_hud_v300_007",
+    "category": "arenas_hud",
+    "ru": "Ошибка связи при проверке. Попробуйте обновить 3D-капчу.",
+    "en": "Connection error while verifying. Try refreshing the 3D CAPTCHA."
+  },
+  {
+    "id": "arenas_hud_v300_008",
+    "category": "arenas_hud",
+    "ru": "Я не бот",
+    "en": "I'm Human"
+  },
+  {
+    "id": "arenas_hud_v300_009",
+    "category": "arenas_hud",
+    "ru": "Новая 3D-задача",
+    "en": "New 3D Challenge"
+  },
+  {
+    "id": "arenas_hud_v300_010",
+    "category": "arenas_hud",
+    "ru": "Псевдо-3D Atari Капча",
+    "en": "Pseudo-3D Atari CAPTCHA"
+  },
+  {
+    "id": "arenas_hud_v300_011",
+    "category": "arenas_hud",
+    "ru": "Повернуть влево",
+    "en": "Rotate Left"
+  },
+  {
+    "id": "arenas_hud_v300_012",
+    "category": "arenas_hud",
+    "ru": "Угол поворота 3D-модели",
+    "en": "3D Model Rotation Angle"
+  },
+  {
+    "id": "arenas_hud_v300_013",
+    "category": "arenas_hud",
+    "ru": "Повернуть вправо",
+    "en": "Rotate Right"
+  },
+  {
+    "id": "arenas_hud_v300_014",
+    "category": "arenas_hud",
+    "ru": "Личность подтверждена (Atari 3D Капча)",
+    "en": "Human Verified (Atari 3D CAPTCHA)"
+  },
+  {
+    "id": "arenas_hud_v300_015",
+    "category": "arenas_hud",
+    "ru": "Псевдо-3D Atari Проверка личности",
+    "en": "Pseudo-3D Atari Human Verification"
+  },
+  {
+    "id": "arenas_hud_v300_016",
+    "category": "arenas_hud",
+    "ru": "Поверните 3D-модель мышью или ползунком так, чтобы её нос указывал на зелёный маяк «ЦЕЛЬ».",
+    "en": "Drag the 3D craft or use the slider so its nose points directly at the green TARGET beacon."
+  },
+  {
+    "id": "arenas_hud_v300_017",
+    "category": "arenas_hud",
+    "ru": "Некорректные данные проверки.",
+    "en": "Invalid verification data."
+  },
+  {
+    "id": "arenas_hud_v300_018",
+    "category": "arenas_hud",
+    "ru": "Код проверки истёк. Обновите 3D-сцену.",
+    "en": "Challenge expired. Refresh the 3D scene."
+  },
+  {
+    "id": "arenas_hud_v300_019",
+    "category": "arenas_hud",
+    "ru": "Слишком быстро! Поверните 3D-модель вручную.",
+    "en": "Too fast! Rotate the 3D craft manually."
+  },
+  {
+    "id": "arenas_hud_v300_020",
+    "category": "arenas_hud",
+    "ru": "🚀 РЕЖИМ РАНЦА: АВТО-ПОЛЁТ ВКЛ!",
+    "en": "🚀 JETPACK MODE: AUTO-HOVER ON!"
+  },
+  {
+    "id": "arenas_hud_v300_021",
+    "category": "arenas_hud",
+    "ru": "🚀 РЕЖИМ РАНЦА: РУЧНОЙ (УДЕРЖ. W)",
+    "en": "🚀 JETPACK MODE: MANUAL (HOLD W)"
+  },
+  {
+    "id": "arenas_hud_v300_022",
+    "category": "arenas_hud",
+    "ru": "🚀 ВЕЕРНЫЙ ЗАЛП x3 РАКЕТ!",
+    "en": "🚀 TRIPLE HOMING ROCKET SALVO!"
+  },
+  {
+    "id": "arenas_hud_v300_023",
+    "category": "arenas_hud",
+    "ru": "🛡 ЭНЕРГОБРОНЯ МЕХА (+3 ХИТА)!",
+    "en": "🛡 MECH ENERGY ARMOR (+3 HITS)!"
+  },
+  {
+    "id": "arenas_hud_v300_024",
+    "category": "arenas_hud",
+    "ru": "❄ ЭМИ-УДАР: МЕХ И-И-ГОРЯ ОБЕЗДВИЖЕН!",
+    "en": "❄ EMP STRIKE: I-I-GOR MECH STUNNED!"
+  },
+  {
+    "id": "arenas_hud_v300_025",
+    "category": "arenas_hud",
+    "ru": "⚡ ФОРСАЖ РАНЦА + ГИПЕР-ЛАЗЕР (4.5с)!",
+    "en": "⚡ JETPACK OVERDRIVE + HYPER-LASER (4.5s)!"
+  },
+  {
+    "id": "arenas_hud_v300_026",
+    "category": "arenas_hud",
+    "ru": "ПОБЕДИЛ МЕХ ИГРОКА 1!",
+    "en": "PLAYER 1 MECH WINS!"
+  },
+  {
+    "id": "arenas_hud_v300_027",
+    "category": "arenas_hud",
+    "ru": "ПОБЕДИЛ МЕХ ИГРОКА 2!",
+    "en": "PLAYER 2 MECH WINS!"
+  },
+  {
+    "id": "arenas_hud_v300_028",
+    "category": "arenas_hud",
+    "ru": "ТИТАН-МЕХ И-И-ГОРЯ ПОВЕРЖЕН!",
+    "en": "I-I-GOR TITAN MECH DESTROYED!"
+  },
+  {
+    "id": "arenas_hud_v300_029",
+    "category": "arenas_hud",
+    "ru": "ПОБЕДА В БИТВЕ МЕХОВ!",
+    "en": "MECH BATTLE VICTORY!"
+  },
+  {
+    "id": "arenas_hud_v300_030",
+    "category": "arenas_hud",
+    "ru": "МЕХ И-И-ГОРЯ РАЗГРОМИЛ ТЕБЯ!",
+    "en": "I-I-GOR MECH CRUSHED YOU!"
+  },
+  {
+    "id": "arenas_hud_v300_031",
+    "category": "arenas_hud",
+    "ru": "ВАШ МЕХ УНИЧТОЖЕН!",
+    "en": "YOUR MECH WAS DESTROYED!"
+  },
+  {
+    "id": "arenas_hud_v300_032",
+    "category": "voice",
+    "ru": "Мой боевой мех горит! Это невозможно!",
+    "en": "My battle mech is burning! That is impossible!"
+  },
+  {
+    "id": "arenas_hud_v300_033",
+    "category": "voice",
+    "ru": "Ракеты и ранец И-И-горя непобедимы!",
+    "en": "Ee-Ee-gor's rockets and jetpack are unstoppable!"
+  },
+  {
+    "id": "arenas_hud_v300_034",
+    "category": "voice",
+    "ru": "Боевые мехи на взлёт! Ракеты и лазеры к бою!",
+    "en": "Battle mechs launch! Rockets and lasers ready!"
+  },
+  {
+    "id": "arenas_hud_v300_035",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ: РОЙ МИКРО-РАКЕТ x3!",
+    "en": "I-I-GOR: MICRO-ROCKET SWARM x3!"
+  },
+  {
+    "id": "arenas_hud_v300_036",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ: РЕАКТИВНЫЙ ЩИТ ТИТАНА!",
+    "en": "I-I-GOR: TITAN REACTIVE SHIELD!"
+  },
+  {
+    "id": "arenas_hud_v300_037",
+    "category": "arenas_hud",
+    "ru": "И-И-ГОРЬ: НЕБЕСНЫЙ ГИПЕР-ЛАЗЕР!",
+    "en": "I-I-GOR: SKY HYPER-LASER!"
+  },
+  {
+    "id": "arenas_hud_v300_038",
+    "category": "arenas_hud",
+    "ru": "💚 РЕМКОМПЛЕКТ: +25 HP И ПОЛНЫЙ РАНЕЦ!",
+    "en": "💚 REPAIR CRATE: +25 HP & FULL JETPACK!"
+  },
+  {
+    "id": "arenas_hud_v300_039",
+    "category": "arenas_hud",
+    "ru": "🚀 БОЕКОМПЛЕКТ: 4 РАКЕТЫ + ТОПЛИВО!",
+    "en": "🚀 AMMO CRATE: 4 ROCKETS + FUEL!"
+  },
+  {
+    "id": "arenas_hud_v300_040",
+    "category": "arenas_hud",
+    "ru": "🛡 ЭНЕРГОБРОНЯ ОТРАЗИЛА УДАР!",
+    "en": "🛡 ENERGY ARMOR DEFLECTED HIT!"
+  },
+  {
+    "id": "arenas_hud_v300_041",
+    "category": "arenas_hud",
+    "ru": "МЕХ И-И-ГОРЯ",
+    "en": "I-I-GOR MECH"
+  },
+  {
+    "id": "arenas_hud_v300_042",
+    "category": "arenas_hud",
+    "ru": "[ХОВЕР]",
+    "en": "[HOVER]"
+  },
+  {
+    "id": "arenas_hud_v300_043",
+    "category": "arenas_hud",
+    "ru": "КИБЕР-БАШНИ: МЕХИ · БОСС И-И-ГОРЬ",
+    "en": "CYBER TOWERS: MECHS · BOSS I-I-GOR"
+  },
+  {
+    "id": "arenas_hud_v300_044",
+    "category": "arenas_hud",
+    "ru": "КИБЕР-БАШНИ: МЕХ-АРЕНА",
+    "en": "CYBER TOWERS: MECH ARENA"
+  },
+  {
+    "id": "arenas_hud_v300_045",
+    "category": "arenas_hud",
+    "ru": "Ранец: Полёт (Q)",
+    "en": "Jetpack: Hover (Q)"
+  },
+  {
+    "id": "arenas_hud_v300_046",
+    "category": "arenas_hud",
+    "ru": "Ранец: Ручной (Q)",
+    "en": "Jetpack: Manual (Q)"
+  },
+  {
+    "id": "arenas_hud_v300_047",
+    "category": "arenas_hud",
+    "ru": "МЕХ-АРЕНА И-И-ГОРЯ",
+    "en": "I-I-GOR MECH ARENA"
+  },
+  {
+    "id": "arenas_hud_v300_048",
+    "category": "arenas_hud",
+    "ru": "КИБЕР-БАШНИ: БИТВА МЕХОВ",
+    "en": "CYBER TOWERS: MECH BATTLE"
+  },
+  {
+    "id": "arenas_hud_v300_049",
+    "category": "arenas_hud",
+    "ru": "Переключить режим летающего ранца (клавиша Q)",
+    "en": "Toggle jetpack auto-hover flight mode (Key Q)"
+  },
+  {
+    "id": "arenas_hud_v300_050",
+    "category": "arenas_hud",
+    "ru": "Кибер-Башни: Мех-Арена",
+    "en": "Cyber Towers: Mech Arena"
+  },
+  {
+    "id": "games_selector_v300_001",
+    "category": "games_selector",
+    "ru": "Мехи, ракеты, лазеры и ранец",
+    "en": "Mechs, rockets, lasers & jetpack"
+  },
+  {
+    "id": "arenas_hud_v300_051",
+    "category": "arenas_hud",
+    "ru": "только что",
+    "en": "just now"
+  },
+  {
+    "id": "arenas_hud_v300_052",
+    "category": "arenas_hud",
+    "ru": "Сначала пройдите псевдо-3D Atari проверку личности выше.",
+    "en": "Complete the pseudo-3D Atari human check above first."
+  },
+  {
+    "id": "arenas_hud_v300_053",
+    "category": "arenas_hud",
+    "ru": "Напишите хотя бы пару символов.",
+    "en": "Please write at least a couple of characters."
+  },
+  {
+    "id": "arenas_hud_v300_054",
+    "category": "arenas_hud",
+    "ru": "Не удалось отправить комментарий.",
+    "en": "Failed to post comment."
+  },
+  {
+    "id": "arenas_hud_v300_055",
+    "category": "arenas_hud",
+    "ru": "Не удалось сохранить ответ.",
+    "en": "Failed to save reply."
+  },
+  {
+    "id": "arenas_hud_v300_056",
+    "category": "arenas_hud",
+    "ru": "Не удалось удалить комментарий.",
+    "en": "Failed to delete comment."
+  },
+  {
+    "id": "arenas_hud_v300_057",
+    "category": "arenas_hud",
+    "ru": "Напишите сообщение игрокам от имени Босса И-И-горя...",
+    "en": "Write a message to players as Boss I-I-Gor..."
+  },
+  {
+    "id": "arenas_hud_v300_058",
+    "category": "arenas_hud",
+    "ru": "Поделитесь впечатлением, рекордом или идеей для Босса И-И-горя...",
+    "en": "Share your feedback, high score, or idea for Boss I-I-Gor..."
+  },
+  {
+    "id": "arenas_hud_v300_059",
+    "category": "arenas_hud",
+    "ru": "Сначала поверните 3D-модель выше и нажмите «Я не бот»...",
+    "en": "Rotate the 3D craft above and click 'I'm Human' first..."
+  },
+  {
+    "id": "arenas_hud_v300_060",
+    "category": "arenas_hud",
+    "ru": "Отправка...",
+    "en": "Sending..."
+  },
+  {
+    "id": "arenas_hud_v300_061",
+    "category": "arenas_hud",
+    "ru": "Отправить",
+    "en": "Send"
+  },
+  {
+    "id": "arenas_hud_v300_062",
+    "category": "arenas_hud",
+    "ru": "Изменить ответ",
+    "en": "Edit Reply"
+  },
+  {
+    "id": "arenas_hud_v300_063",
+    "category": "arenas_hud",
+    "ru": "Ответить как И-И-горь",
+    "en": "Reply as I-I-Gor"
+  },
+  {
+    "id": "arenas_hud_v300_064",
+    "category": "arenas_hud",
+    "ru": "Сохраняю...",
+    "en": "Saving..."
+  },
+  {
+    "id": "arenas_hud_v300_065",
+    "category": "arenas_hud",
+    "ru": "Опубликовать ответ",
+    "en": "Post Reply"
+  },
+  {
+    "id": "arenas_hud_v300_066",
+    "category": "arenas_hud",
+    "ru": "Удалить комментарий",
+    "en": "Delete comment"
+  },
+  {
+    "id": "arenas_hud_v300_067",
+    "category": "arenas_hud",
+    "ru": "Напишите ответ игроку...",
+    "en": "Write a reply to the player..."
+  },
+  {
+    "id": "arenas_hud_v300_068",
+    "category": "arenas_hud",
+    "ru": "Комментарии к игре:",
+    "en": "Game Comments:"
+  },
+  {
+    "id": "arenas_hud_v300_069",
+    "category": "arenas_hud",
+    "ru": "Режим Босса И-И-горя (ответы открыты)",
+    "en": "Boss I-I-Gor Mode (Replies Enabled)"
+  },
+  {
+    "id": "arenas_hud_v300_070",
+    "category": "arenas_hud",
+    "ru": "Хотите оставить отзыв или написать Боссу И-И-горю?",
+    "en": "Want to leave a comment or message Boss I-I-Gor?"
+  },
+  {
+    "id": "arenas_hud_v300_071",
+    "category": "arenas_hud",
+    "ru": "Войдите через Google и пройдите псевдо-3D Atari проверку личности.",
+    "en": "Sign in with Google and complete the pseudo-3D Atari human check."
+  },
+  {
+    "id": "arenas_hud_v300_072",
+    "category": "arenas_hud",
+    "ru": "Вы авторизованы как Босс И-И-горь — можно писать и отвечать на любые комментарии игроков.",
+    "en": "Signed in as Boss I-I-Gor — you can post and reply to any player comments."
+  },
+  {
+    "id": "arenas_hud_v300_073",
+    "category": "arenas_hud",
+    "ru": "Пока нет комментариев к этой игре. Станьте первым!",
+    "en": "No comments for this game yet. Be the first!"
+  },
+  {
+    "id": "arenas_hud_v300_074",
+    "category": "arenas_hud",
+    "ru": "Ответ Босса",
+    "en": "Boss Reply"
+  },
+  {
+    "id": "arenas_hud_v300_075",
+    "category": "arenas_hud",
+    "ru": "Официальный ответ от Босса И-И-горя:",
+    "en": "Official Boss I-I-Gor Reply:"
+  },
+  {
+    "id": "arenas_hud_v300_076",
+    "category": "arenas_hud",
+    "ru": "Комментарий слишком короткий.",
+    "en": "Comment is too short."
+  },
+  {
+    "id": "arenas_hud_v300_077",
+    "category": "arenas_hud",
+    "ru": "Только Босс И-И-горь может публиковать официальный ответ.",
+    "en": "Only Boss I-I-Gor can post an official reply."
+  },
+  {
+    "id": "arenas_hud_v300_078",
+    "category": "arenas_hud",
+    "ru": "Введите текст ответа.",
+    "en": "Enter reply text."
+  },
+  {
+    "id": "arenas_hud_v300_079",
+    "category": "arenas_hud",
+    "ru": "Управление в игре",
+    "en": "Game Controls"
+  },
+  {
+    "id": "arenas_hud_v300_080",
+    "category": "arenas_hud",
+    "ru": "1–4 Финты",
+    "en": "1–4 Tricks"
+  },
+  {
+    "id": "arenas_hud_v300_081",
+    "category": "arenas_hud",
+    "ru": "Мышь активна",
+    "en": "Mouse Active"
+  },
+  {
+    "id": "arenas_hud_v300_082",
+    "category": "arenas_hud",
+    "ru": "Мышь на поле: ВКЛ",
+    "en": "Canvas Mouse: ON"
+  },
+  {
+    "id": "arenas_hud_v300_083",
+    "category": "arenas_hud",
+    "ru": "Мышь на поле: ВЫКЛ",
+    "en": "Canvas Mouse: OFF"
+  },
+  {
+    "id": "arenas_hud_v300_084",
+    "category": "arenas_hud",
+    "ru": "Включить или выключить управление мышью на игровом поле",
+    "en": "Toggle mouse control on the game canvas"
+  },
+  {
+    "id": "arenas_hud_v300_085",
+    "category": "arenas_hud",
+    "ru": "P — пауза · F — экран · M — звук",
+    "en": "P — pause · F — fullscreen · M — sound"
+  },
+  {
+    "id": "arenas_hud_v300_086",
+    "category": "arenas_hud",
+    "ru": "Клавиатура:",
+    "en": "Keyboard:"
+  },
+  {
+    "id": "arenas_hud_v300_087",
+    "category": "arenas_hud",
+    "ru": "Мышь:",
+    "en": "Mouse:"
+  },
+  {
+    "id": "arenas_hud_v300_088",
+    "category": "arenas_hud",
+    "ru": "W / S — ракетка · Пробел — суперудар",
+    "en": "W / S — paddle · Space — power shot"
+  },
+  {
+    "id": "arenas_hud_v300_089",
+    "category": "arenas_hud",
+    "ru": "↑ / ↓ — ракетка P2",
+    "en": "↑ / ↓ — P2 paddle"
+  },
+  {
+    "id": "arenas_hud_v300_090",
+    "category": "arenas_hud",
+    "ru": "Мышь вверх/вниз — ракетка · ЛКМ — суперудар",
+    "en": "Mouse up/down — paddle · LMB — power shot"
+  },
+  {
+    "id": "arenas_hud_v300_091",
+    "category": "arenas_hud",
+    "ru": "W/A/S/D — ракетка · Пробел — закрутка",
+    "en": "W/A/S/D — paddle · Space — spin"
+  },
+  {
+    "id": "arenas_hud_v300_092",
+    "category": "arenas_hud",
+    "ru": "↑/↓/←/→ — ракетка P2",
+    "en": "↑/↓/←/→ — P2 paddle"
+  },
+  {
+    "id": "arenas_hud_v300_093",
+    "category": "arenas_hud",
+    "ru": "Мышь — свободное движение ракетки · ЛКМ — мощный удар",
+    "en": "Mouse — free paddle movement · LMB — power hit"
+  },
+  {
+    "id": "arenas_hud_v300_094",
+    "category": "arenas_hud",
+    "ru": "A / D — бег меха · W — ранец (полёт) · Пробел — лазер · E / Shift — ракета · Q — ховер-ранец",
+    "en": "A / D — mech run · W — jetpack · Space — laser · E / Shift — rocket · Q — hover mode"
+  },
+  {
+    "id": "arenas_hud_v300_095",
+    "category": "arenas_hud",
+    "ru": "← / → — бег P2 · ↑ — ранец · Enter — лазер · Прав. Shift — ракета",
+    "en": "← / → — P2 run · ↑ — jetpack · Enter — laser · Right Shift — rocket"
+  },
+  {
+    "id": "arenas_hud_v300_096",
+    "category": "arenas_hud",
+    "ru": "Мышь — прицел пушек · ЛКМ — лазер · ПКМ — ракета",
+    "en": "Mouse — weapon aim · LMB — laser · RMB — rocket"
+  },
+  {
+    "id": "arenas_hud_v300_097",
+    "category": "arenas_hud",
+    "ru": "W / A / S / D — поворот светоцикла · Пробел — турбо",
+    "en": "W / A / S / D — steer lightcycle · Space — turbo"
+  },
+  {
+    "id": "arenas_hud_v300_098",
+    "category": "arenas_hud",
+    "ru": "↑ / ↓ / ← / → — светоцикл P2 · Enter — турбо",
+    "en": "↑ / ↓ / ← / → — P2 lightcycle · Enter — turbo"
+  },
+  {
+    "id": "arenas_hud_v300_099",
+    "category": "arenas_hud",
+    "ru": "Движение мышью — мгновенный поворот · ЛКМ — турбо",
+    "en": "Mouse move — instant turn · LMB — turbo"
+  },
+  {
+    "id": "arenas_hud_v300_100",
+    "category": "arenas_hud",
+    "ru": "A / ← — левый флиппер · D / → — правый флиппер · Пробел — запуск шара",
+    "en": "A / ← — left flipper · D / → — right flipper · Space — launch ball"
+  },
+  {
+    "id": "arenas_hud_v300_101",
+    "category": "arenas_hud",
+    "ru": "↑ / ↓ / Enter — флипперы P2",
+    "en": "↑ / ↓ / Enter — P2 flippers"
+  },
+  {
+    "id": "arenas_hud_v300_102",
+    "category": "arenas_hud",
+    "ru": "ЛКМ левая/правая половина — флипперы · ПКМ — запуск",
+    "en": "LMB left/right side — flippers · RMB — launch"
+  },
+  {
+    "id": "arenas_hud_v300_103",
+    "category": "arenas_hud",
+    "ru": "A / D — угол по орбите · Пробел — импульс",
+    "en": "A / D — orbit angle · Space — pulse"
+  },
+  {
+    "id": "arenas_hud_v300_104",
+    "category": "arenas_hud",
+    "ru": "← / → — орбита P2 · Enter — импульс",
+    "en": "← / → — P2 orbit · Enter — pulse"
+  },
+  {
+    "id": "arenas_hud_v300_105",
+    "category": "arenas_hud",
+    "ru": "Мышь вокруг центра — орбитальный щит · ЛКМ — импульс",
+    "en": "Mouse around center — orbital shield · LMB — pulse"
+  },
+  {
+    "id": "arenas_hud_v300_106",
+    "category": "arenas_hud",
+    "ru": "W / A / S / D — резка поля · Shift / Пробел — быстрый срез",
+    "en": "W / A / S / D — carve grid · Shift / Space — fast cut"
+  },
+  {
+    "id": "arenas_hud_v300_107",
+    "category": "arenas_hud",
+    "ru": "↑ / ↓ / ← / → — резка P2",
+    "en": "↑ / ↓ / ← / → — P2 carve"
+  },
+  {
+    "id": "arenas_hud_v300_108",
+    "category": "arenas_hud",
+    "ru": "Движение мышью — направление линии · ЛКМ — быстрый срез",
+    "en": "Mouse move — line direction · LMB — fast cut"
+  },
+  {
+    "id": "arenas_hud_v300_109",
+    "category": "arenas_hud",
+    "ru": "W / A / S / D — бита · Пробел — мощный удар",
+    "en": "W / A / S / D — striker · Space — power strike"
+  },
+  {
+    "id": "arenas_hud_v300_110",
+    "category": "arenas_hud",
+    "ru": "↑ / ↓ / ← / → — бита P2",
+    "en": "↑ / ↓ / ← / → — P2 striker"
+  },
+  {
+    "id": "arenas_hud_v300_111",
+    "category": "arenas_hud",
+    "ru": "Мышь на поле — прямое управление битой",
+    "en": "Mouse on rink — direct striker control"
+  },
+  {
+    "id": "arenas_hud_v300_112",
+    "category": "arenas_hud",
+    "ru": "W / S — движение · A / D — наклон зеркала · Пробел — лазер",
+    "en": "W / S — move · A / D — tilt mirror · Space — laser"
+  },
+  {
+    "id": "arenas_hud_v300_113",
+    "category": "arenas_hud",
+    "ru": "↑ / ↓ — движение · ← / → — зеркало P2 · Enter — залп",
+    "en": "↑ / ↓ — move · ← / → — P2 mirror · Enter — fire"
+  },
+  {
+    "id": "arenas_hud_v300_114",
+    "category": "arenas_hud",
+    "ru": "Мышь — позиция и угол · ЛКМ — выстрел лазером",
+    "en": "Mouse — position & angle · LMB — fire laser"
+  },
+  {
+    "id": "arenas_hud_v300_115",
+    "category": "arenas_hud",
+    "ru": "A / D — сдвиг · W — поворот · S — ускорить · Пробел — сброс",
+    "en": "A / D — shift · W — rotate · S — soft drop · Space — hard drop"
+  },
+  {
+    "id": "arenas_hud_v300_116",
+    "category": "arenas_hud",
+    "ru": "← / → — сдвиг · ↑ — поворот · ↓ — ускорить · Enter — сброс",
+    "en": "← / → — shift · ↑ — rotate · ↓ — soft drop · Enter — hard drop"
+  },
+  {
+    "id": "arenas_hud_v300_117",
+    "category": "arenas_hud",
+    "ru": "Мышь — выбор колонки · ЛКМ — поворот · ПКМ — сброс · Колесо — вниз",
+    "en": "Mouse — column · LMB — rotate · RMB — drop · Wheel — down"
+  },
+  {
+    "id": "arenas_hud_v300_118",
+    "category": "arenas_hud",
+    "ru": "W / A / S / D — мех · Пробел — таранный рывок · Shift — блок",
+    "en": "W / A / S / D — mech · Space — dash ram · Shift — guard"
+  },
+  {
+    "id": "arenas_hud_v300_119",
+    "category": "arenas_hud",
+    "ru": "↑ / ↓ / ← / → — мех P2 · Enter — рывок",
+    "en": "↑ / ↓ / ← / → — P2 mech · Enter — dash"
+  },
+  {
+    "id": "arenas_hud_v300_120",
+    "category": "arenas_hud",
+    "ru": "Мышь — направление движения · ЛКМ — таран · ПКМ — щит",
+    "en": "Mouse — movement direction · LMB — ram · RMB — shield"
+  },
+  {
+    "id": "arenas_hud_v300_121",
+    "category": "arenas_hud",
+    "ru": "A / D — бег · W — прыжок · Пробел — смэш",
+    "en": "A / D — run · W — jump · Space — smash"
+  },
+  {
+    "id": "arenas_hud_v300_122",
+    "category": "arenas_hud",
+    "ru": "← / → — бег P2 · ↑ — прыжок · Enter — смэш",
+    "en": "← / → — P2 run · ↑ — jump · Enter — smash"
+  },
+  {
+    "id": "arenas_hud_v300_123",
+    "category": "arenas_hud",
+    "ru": "Мышь влево/вправо — бег · ПКМ — прыжок · ЛКМ — смэш",
+    "en": "Mouse left/right — run · RMB — jump · LMB — smash"
+  },
+  {
+    "id": "arenas_hud_v300_124",
+    "category": "arenas_hud",
+    "ru": "A / D — руль · W / Пробел — нитро · S — тормоз",
+    "en": "A / D — steer · W / Space — nitro · S — brake"
+  },
+  {
+    "id": "arenas_hud_v300_125",
+    "category": "arenas_hud",
+    "ru": "← / → — руль P2 · ↑ / Enter — нитро",
+    "en": "← / → — P2 steer · ↑ / Enter — nitro"
+  },
+  {
+    "id": "arenas_hud_v300_126",
+    "category": "arenas_hud",
+    "ru": "Мышь влево/вправо — руление · ЛКМ — нитро-ускорение",
+    "en": "Mouse left/right — steering · LMB — nitro boost"
+  },
+  {
+    "id": "arenas_hud_v300_127",
+    "category": "arenas_hud",
+    "ru": "W / A / S / D — игрок · Пробел — магнит-удар · Shift — притяжение",
+    "en": "W / A / S / D — move · Space — magnet kick · Shift — pull"
+  },
+  {
+    "id": "arenas_hud_v300_128",
+    "category": "arenas_hud",
+    "ru": "↑ / ↓ / ← / → — P2 · Enter — удар",
+    "en": "↑ / ↓ / ← / → — P2 · Enter — kick"
+  },
+  {
+    "id": "arenas_hud_v300_129",
+    "category": "arenas_hud",
+    "ru": "Мышь — направление бега · ЛКМ — удар · ПКМ — магнит",
+    "en": "Mouse — run direction · LMB — kick · RMB — magnet"
+  },
+  {
+    "id": "arenas_hud_v300_130",
+    "category": "arenas_hud",
+    "ru": "W / A / S / D — поворот цепи · Пробел — импульс тока",
+    "en": "W / A / S / D — turn circuit · Space — shock pulse"
+  },
+  {
+    "id": "arenas_hud_v300_131",
+    "category": "arenas_hud",
+    "ru": "↑ / ↓ / ← / → — P2 · Enter — импульс",
+    "en": "↑ / ↓ / ← / → — P2 · Enter — pulse"
+  },
+  {
+    "id": "arenas_hud_v300_132",
+    "category": "arenas_hud",
+    "ru": "Движение мышью — поворот цепи · ЛКМ — импульс",
+    "en": "Mouse move — turn circuit · LMB — pulse"
+  },
+  {
+    "id": "arenas_hud_v300_133",
+    "category": "arenas_hud",
+    "ru": "W / A / S / D — танк · Пробел — выстрел · Shift — мина/щит",
+    "en": "W / A / S / D — tank · Space — fire · Shift — mine/shield"
+  },
+  {
+    "id": "arenas_hud_v300_134",
+    "category": "arenas_hud",
+    "ru": "↑ / ↓ / ← / → — танк P2 · Enter — выстрел",
+    "en": "↑ / ↓ / ← / → — P2 tank · Enter — fire"
+  },
+  {
+    "id": "arenas_hud_v300_135",
+    "category": "arenas_hud",
+    "ru": "Движение мышью — ведение танка · ЛКМ — выстрел · ПКМ — спец",
+    "en": "Mouse move — drive tank · LMB — fire · RMB — special"
+  },
+  {
+    "id": "arenas_hud_v300_136",
+    "category": "arenas_hud",
+    "ru": "W / A / S / D — бег · Пробел — поставить бомбу",
+    "en": "W / A / S / D — run · Space — drop bomb"
+  },
+  {
+    "id": "arenas_hud_v300_137",
+    "category": "arenas_hud",
+    "ru": "↑ / ↓ / ← / → — P2 · Enter — бомба",
+    "en": "↑ / ↓ / ← / → — P2 · Enter — bomb"
+  },
+  {
+    "id": "arenas_hud_v300_138",
+    "category": "arenas_hud",
+    "ru": "Движение мышью — направление бега · ЛКМ — бомба",
+    "en": "Mouse move — run direction · LMB — bomb"
+  },
+  {
+    "id": "arenas_hud_v300_139",
+    "category": "arenas_hud",
+    "ru": "W / A / S / D или ↑ / ↓ / ← / → — движение по лабиринту",
+    "en": "W / A / S / D or Arrows — navigate maze"
+  },
+  {
+    "id": "arenas_hud_v300_140",
+    "category": "arenas_hud",
+    "ru": "↑ / ↓ / ← / → — призрак/игрок P2",
+    "en": "↑ / ↓ / ← / → — P2 player/ghost"
+  },
+  {
+    "id": "arenas_hud_v300_141",
+    "category": "arenas_hud",
+    "ru": "Свайп/движение мышью по полю — мгновенный поворот",
+    "en": "Swipe/move mouse on maze — instant turn"
+  },
+  {
+    "id": "arenas_hud_v300_142",
+    "category": "arenas_hud",
+    "ru": "A / D — поворот · W — тяга · Пробел — плазма · Shift — гиперпрыжок",
+    "en": "A / D — rotate · W — thrust · Space — plasma · Shift — hyperspace"
+  },
+  {
+    "id": "arenas_hud_v300_143",
+    "category": "arenas_hud",
+    "ru": "← / → — поворот · ↑ — тяга · Enter — огонь",
+    "en": "← / → — rotate · ↑ — thrust · Enter — fire"
+  },
+  {
+    "id": "arenas_hud_v300_144",
+    "category": "arenas_hud",
+    "ru": "Мышь влево/вправо/вверх — поворот и тяга · ЛКМ — огонь · ПКМ — прыжок",
+    "en": "Mouse left/right/up — turn & thrust · LMB — fire · RMB — jump"
+  },
+  {
+    "id": "arenas_hud_v300_145",
+    "category": "arenas_hud",
+    "ru": "A / D или ← / → — платформа · Пробел — запуск шара",
+    "en": "A / D or ← / → — paddle · Space — launch ball"
+  },
+  {
+    "id": "arenas_hud_v300_146",
+    "category": "arenas_hud",
+    "ru": "← / → — платформа P2",
+    "en": "← / → — P2 paddle"
+  },
+  {
+    "id": "arenas_hud_v300_147",
+    "category": "arenas_hud",
+    "ru": "Мышь влево/вправо — точное управление платформой · ЛКМ — запуск",
+    "en": "Mouse left/right — precise paddle control · LMB — launch"
+  },
+  {
+    "id": "arenas_hud_v300_148",
+    "category": "arenas_hud",
+    "ru": "A / D или ← / → — пушка · Пробел — лазерный залп",
+    "en": "A / D or ← / → — cannon · Space — laser burst"
+  },
+  {
+    "id": "arenas_hud_v300_149",
+    "category": "arenas_hud",
+    "ru": "← / → — пушка P2 · Enter — залп",
+    "en": "← / → — P2 cannon · Enter — fire"
+  },
+  {
+    "id": "arenas_hud_v300_150",
+    "category": "arenas_hud",
+    "ru": "Мышь влево/вправо — движение пушки · ЛКМ — огонь",
+    "en": "Mouse left/right — move cannon · LMB — fire"
+  },
+  {
+    "id": "arenas_hud_v300_151",
+    "category": "arenas_hud",
+    "ru": "W / A / S / D или ↑ / ↓ / ← / → — поворот змейки",
+    "en": "W / A / S / D or Arrows — steer snake"
+  },
+  {
+    "id": "arenas_hud_v300_152",
+    "category": "arenas_hud",
+    "ru": "↑ / ↓ / ← / → — змейка P2",
+    "en": "↑ / ↓ / ← / → — P2 snake"
+  },
+  {
+    "id": "arenas_hud_v300_153",
+    "category": "arenas_hud",
+    "ru": "Движение мышью в сторону — быстрый поворот змейки",
+    "en": "Move mouse in direction — quick snake turn"
+  },
+  {
+    "id": "arenas_hud_v300_154",
+    "category": "arenas_hud",
+    "ru": "Мышь на поле — движение/прицел · ЛКМ — огонь · ПКМ — способность",
+    "en": "Mouse on arena — move/aim · LMB — fire · RMB — special"
+  },
+  {
+    "id": "arenas_hud_v301_001",
+    "category": "arenas_hud",
+    "ru": "ЛАЗЕР: АКТИВЕН",
+    "en": "LASER: READY"
+  },
+  {
+    "id": "arenas_hud_v301_002",
+    "category": "arenas_hud",
+    "ru": "Лазеры · Ракеты · Ранец",
+    "en": "Lasers · Rockets · Jetpack"
+  },
+  {
+    "id": "arenas_hud_v301_003",
+    "category": "arenas_hud",
+    "ru": "Лазеры · Летающий ранец",
+    "en": "Lasers · Jetpack"
+  },
+  {
+    "id": "arenas_hud_v301_004",
+    "category": "arenas_hud",
+    "ru": "A / D — бег меха · W — ранец (полёт) · Пробел — лазер · Q — ховер-ранец",
+    "en": "A / D — mech run · W — jetpack · Space — laser · Q — hover mode"
+  },
+  {
+    "id": "arenas_hud_v301_005",
+    "category": "arenas_hud",
+    "ru": "← / → — бег P2 · ↑ — ранец · Enter — лазер",
+    "en": "← / → — P2 run · ↑ — jetpack · Enter — laser"
+  },
+  {
+    "id": "arenas_hud_v301_006",
+    "category": "arenas_hud",
+    "ru": "Мышь — прицел пушки · ЛКМ — лазер · ПКМ — ранец",
+    "en": "Mouse — cannon aim · LMB — laser · RMB — jetpack"
+  },
+  {
+    "id": "version_docs_v301_001",
+    "category": "version_docs",
+    "ru": "A/D — бег · W — ранец · Q — ховер · Мышь+ЛКМ/Пробел — лазер · В режиме И-И-горь: ПКМ/E — ракеты · Финты 1–4",
+    "en": "A/D — run · W — jetpack · Q — hover · Mouse+LMB/Space — laser · In I-I-Gor mode: RMB/E — rockets · Tricks 1–4"
+  },
+  {
+    "id": "dynamic_fragments_v301_001",
+    "category": "dynamic_fragments",
+    "ru": "Уничтожь боевого меха И-И-горя",
+    "en": "Destroy Boss I-I-Gor's battle mech"
+  },
+  {
+    "id": "dynamic_fragments_v301_002",
+    "category": "dynamic_fragments",
+    "ru": "раз на пересечённой карте",
+    "en": "times across the rugged terrain"
+  },
+  {
+    "id": "dynamic_fragments_v301_003",
+    "category": "dynamic_fragments",
+    "ru": "побед над мехом",
+    "en": "mech victories"
+  },
+  {
+    "id": "version_docs_v301_002",
+    "category": "version_docs",
+    "ru": "Авто-выпуски ИИ-агента (",
+    "en": "AI Agent Auto-Drops ("
+  },
+  {
+    "id": "version_docs_v301_003",
+    "category": "version_docs",
+    "ru": "АВТО-ТЕСТ OK · FIREBASE",
+    "en": "SELF-TEST OK · FIREBASE"
+  },
+  {
+    "id": "version_docs_v301_004",
+    "category": "version_docs",
+    "ru": "GITHUB SYNC ВКЛ",
+    "en": "GITHUB SYNC ON"
+  },
+  {
+    "id": "version_docs_v301_005",
+    "category": "version_docs",
+    "ru": "Накопленный архив игр ИИ-агента (",
+    "en": "Accumulated AI Agent Game Archive ("
   }
 ] as const;
 

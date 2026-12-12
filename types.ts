@@ -1,3 +1,5 @@
+import type { Timestamp } from 'firebase/firestore';
+
 export type ArcadeGameId =
   | 'squash3d'
   | 'tron'
@@ -22,7 +24,7 @@ export type ArcadeGameId =
   | 'snake'
   | 'pong';
 export type VisualTheme = 'atari' | 'modern' | 'nano';
-export type MusicTrack = 'arcade72' | 'korobeiniki' | 'kalinka';
+export type MusicTrack = 'bellaciao' | 'arcade72' | 'korobeiniki' | 'kalinka';
 export type GameMode = 'cpu' | 'local2p' | 'online';
 export type CpuDifficulty = 'easy' | 'pro' | 'master' | 'iigor';
 export type BallEffect = 'normal' | 'fire' | 'curve';
@@ -89,6 +91,7 @@ export interface PlayerProfile {
   tokens: number;
   desiredStake: number;
   desiredGame: ArcadeGameId;
+  favoriteGames?: string[];
   gdprAccepted: boolean;
   lastSeenAt?: { toMillis: () => number } | null;
   createdAt?: { toMillis: () => number } | null;
@@ -215,3 +218,118 @@ export interface AdminAnalyticsSummary {
   loadedAt: number;
 }
 
+export type ForgedGameArchetype =
+  | 'duel_arena'
+  | 'ball_sport'
+  | 'gravity_sling'
+  | 'trail_racer'
+  | 'grid_blitz'
+  | 'swarm_survival';
+
+export type ForgedGameArenaShape = 'rect' | 'circle' | 'hex' | 'split';
+
+export type ForgedGameHazard =
+  | 'shrinking_ring'
+  | 'black_holes'
+  | 'moving_mirrors'
+  | 'portals'
+  | 'mines'
+  | 'wind_gusts'
+  | 'laser_gates';
+
+export type ForgedGameProjectileStyle = 'laser' | 'plasma' | 'disc' | 'bomb' | 'wave';
+
+export type ForgedGameAbility =
+  | 'dash'
+  | 'magnet'
+  | 'shield_burst'
+  | 'teleport'
+  | 'time_slow'
+  | 'multishot';
+
+export interface ForgedGameSource {
+  title: string;
+  uri: string;
+}
+
+export interface ForgedGameTrick {
+  key: 1 | 2 | 3 | 4;
+  cost: number;
+  nameRu: string;
+  nameEn: string;
+  effect: 'power' | 'shield' | 'freeze' | 'ultimate';
+}
+
+export interface ForgedGameSpec {
+  id: string; // e.g. "forged:2026-12-11"
+  dateKey: string; // YYYY-MM-DD
+  createdAt: string; // ISO timestamp
+  titleRu: string;
+  titleEn: string;
+  taglineRu: string;
+  taglineEn: string;
+  inspiredBy: string;
+  genreHookRu: string;
+  genreHookEn: string;
+  searchSummaryRu: string;
+  searchSummaryEn: string;
+  rulesRu: string;
+  rulesEn: string;
+  controlsRu: string;
+  controlsEn: string;
+  archetype: ForgedGameArchetype;
+  arenaShape: ForgedGameArenaShape;
+  hazardType: ForgedGameHazard;
+  hazardIntensity: number; // 0.3..1.0
+  projectileStyle: ForgedGameProjectileStyle;
+  bounceCount: number; // 0..5
+  speedScale: number; // 0.8..1.45
+  gravity: number; // 0..1.0
+  friction: number; // 0.90..0.995
+  specialAbility: ForgedGameAbility;
+  specialAbilityNameRu: string;
+  specialAbilityNameEn: string;
+  accentHex: string;
+  secondaryHex: string;
+  bossCheatNameRu: string;
+  bossCheatNameEn: string;
+  bossIntroRu: string;
+  bossIntroEn: string;
+  bossLoseRu: string;
+  bossLoseEn: string;
+  bossWinRu: string;
+  bossWinEn: string;
+  tricks: ForgedGameTrick[];
+  sources: ForgedGameSource[];
+  modelUsed: string;
+}
+
+export interface DailyAgentStatus {
+  todayKey: string;
+  hasTodayGame: boolean;
+  isRunning: boolean;
+  lastRunAt: string | null;
+  nextScheduledRunAt: string;
+  lastError: string | null;
+  githubAutoPublishEnabled?: boolean;
+  lastGitHubPushAt?: string | null;
+  lastGitHubCommitUrl?: string | null;
+  lastSelfTestSummary?: string | null;
+  games: ForgedGameSpec[];
+}
+
+export interface GameComment {
+  commentId: string;
+  gameId: string;
+  authorUid: string;
+  authorName: string;
+  authorAvatar: string;
+  authorIsBoss: boolean;
+  text: string;
+  bossReplyText: string;
+  bossReplyAuthor: string;
+  bossReplyAt?: Timestamp | null;
+  isPublic: boolean;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}

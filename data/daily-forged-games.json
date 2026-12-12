@@ -1,0 +1,87 @@
+[
+  {
+    "id": "forged:2026-12-11",
+    "dateKey": "2026-12-11",
+    "createdAt": "2026-12-11T17:40:00.000Z",
+    "titleRu": "Диск-Блиц 85",
+    "titleEn": "Disc Blitz 85",
+    "taglineRu": "Рикошет-диски, зеркала и телепорт",
+    "taglineEn": "Ricochet discs, mirrors & warp",
+    "inspiredBy": "Windjammers × Lethal League × Boomerang Fu",
+    "genreHookRu": "Молниеносные дуэли 1 на 1 в шестиугольной арене: боевые диски отскакивают 4 раза от стен и движущихся зеркал!",
+    "genreHookEn": "Lightning-fast 1v1 duels inside a hexagonal arena where battle discs ricochet 4 times off walls and moving mirrors!",
+    "searchSummaryRu": "Агент изучил культовые инди-аркады 1 на 1 (Windjammers, Lethal League Blaze, Boomerang Fu) с мгновенным рикошетом и объединил их в шестиугольную дуэль с движущимися зеркалами и варп-телепортом.",
+    "searchSummaryEn": "The daily scout analyzed cult 1v1 arcade hits (Windjammers, Lethal League Blaze, Boomerang Fu) built on split-second projectile physics and fused them into a hex mirror-ricochet duel with warp blink.",
+    "rulesRu": "Запускай энергетические диски с 4 рикошетами, используй вращающиеся зеркала для ударов в спину и телепортируйся от чужих бросков. Первый до нужного счёта побеждает!",
+    "rulesEn": "Hurl 4-bounce energy discs, bank shots off moving mirrors to flank your rival, and warp-blink through incoming throws. First player to reach the target score wins!",
+    "controlsRu": "WASD — движение · Пробел — бросок диска · Shift — Варп-Рывок · 1–4 — финты против И-И-горя",
+    "controlsEn": "WASD — move · Space — throw disc · Shift — Warp Blink · 1–4 — anti-boss tricks",
+    "archetype": "duel_arena",
+    "arenaShape": "hex",
+    "hazardType": "moving_mirrors",
+    "hazardIntensity": 0.78,
+    "projectileStyle": "disc",
+    "bounceCount": 4,
+    "speedScale": 1.16,
+    "gravity": 0,
+    "friction": 0.94,
+    "specialAbility": "teleport",
+    "specialAbilityNameRu": "Варп-Рывок",
+    "specialAbilityNameEn": "Warp Blink",
+    "accentHex": "#06b6d4",
+    "secondaryHex": "#f43f5e",
+    "bossCheatNameRu": "ЗЕРКАЛЬНЫЙ ШТОРМ И-И-ГОРЯ!",
+    "bossCheatNameEn": "I-I-GOR MIRROR STORM!",
+    "bossIntroRu": "Диск-Блиц 85 перехвачен И-И-горем! Попробуй увернуться от моих рикошетов!",
+    "bossIntroEn": "Disc Blitz 85 has been hijacked by Ee-Ee-gor! Try dodging my four-bounce discs!",
+    "bossLoseRu": "Невероятный рикошет! Ты обыграл И-И-горя в Диск-Блиц 85!",
+    "bossLoseEn": "Unbelievable bank shot! You outplayed Ee-Ee-gor in Disc Blitz 85!",
+    "bossWinRu": "Все диски и зеркала арены принадлежат И-И-горю!",
+    "bossWinEn": "Every disc and mirror on this court belongs to Ee-Ee-gor!",
+    "tricks": [
+      {
+        "key": 1,
+        "cost": 30,
+        "nameRu": "Гипер-Диск",
+        "nameEn": "Hyper Disc",
+        "effect": "power"
+      },
+      {
+        "key": 2,
+        "cost": 35,
+        "nameRu": "Кибер-Щит",
+        "nameEn": "Cyber Shield",
+        "effect": "shield"
+      },
+      {
+        "key": 3,
+        "cost": 45,
+        "nameRu": "Мороз Босса",
+        "nameEn": "Boss Freeze",
+        "effect": "freeze"
+      },
+      {
+        "key": 4,
+        "cost": 40,
+        "nameRu": "Веер Дисков",
+        "nameEn": "Disc Fan x5",
+        "effect": "ultimate"
+      }
+    ],
+    "sources": [
+      {
+        "title": "IGDB — Windjammers (Cult 1v1 Arcade Disc Sport)",
+        "uri": "https://www.igdb.com/games/windjammers"
+      },
+      {
+        "title": "IGDB — Lethal League Blaze (High-Speed Ricochet Duel)",
+        "uri": "https://www.igdb.com/games/lethal-league-blaze"
+      },
+      {
+        "title": "IGDB — Boomerang Fu (Arena Disc Combat)",
+        "uri": "https://www.igdb.com/games/boomerang-fu"
+      }
+    ],
+    "modelUsed": "gemini-4-hydrogen"
+  }
+]

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { BookOpen, CheckCircle2, Flame, History, ShieldCheck, Sparkles, Tag, Trophy, X } from 'lucide-react';
-import { ArcadeGameId, VisualTheme } from '../types';
+import { ArcadeGameId, DailyAgentStatus, ForgedGameSpec, VisualTheme } from '../types';
 import {
   APP_CODENAME,
   APP_RELEASE_DATE,
@@ -15,6 +15,8 @@ interface VersionDocsModalProps {
   theme: VisualTheme;
   winScore: number;
   selectedGame: ArcadeGameId;
+  forgedGames?: ForgedGameSpec[];
+  agentStatus?: DailyAgentStatus | null;
   onClose: () => void;
 }
 
@@ -49,6 +51,8 @@ export const VersionDocsModal: React.FC<VersionDocsModalProps> = ({
   theme,
   winScore,
   selectedGame,
+  forgedGames = [],
+  agentStatus = null,
   onClose,
 }) => {
   const [tab, setTab] = useState<'changelog' | 'docs'>(initialTab);
@@ -160,6 +164,39 @@ export const VersionDocsModal: React.FC<VersionDocsModalProps> = ({
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
           {tab === 'changelog' ? (
             <div className="space-y-4">
+              {forgedGames.length > 0 && (
+                <article className={`p-4 rounded-xl border space-y-2.5 ${cardBg} ring-1 ring-emerald-400/40`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono-tabular font-bold text-sm sm:text-base text-emerald-300">
+                        Авто-выпуски ИИ-агента ({forgedGames.length})
+                      </span>
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
+                        АВТО-ТЕСТ OK · FIREBASE
+                      </span>
+                      {agentStatus?.githubAutoPublishEnabled && (
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-400/40">
+                          GITHUB SYNC ВКЛ
+                        </span>
+                      )}
+                    </div>
+                    <span className={`text-xs font-mono-tabular ${muted}`}>
+                      {forgedGames[0]?.dateKey}
+                    </span>
+                  </div>
+                  <ul className="space-y-1.5 text-xs sm:text-sm leading-relaxed text-[#e6dfd5]">
+                    {forgedGames.slice(0, 12).map((fg) => (
+                      <li key={fg.id} className="flex items-start gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                        <span>
+                          <strong className="text-amber-200">{fg.dateKey} · {fg.titleRu}</strong>{' '}
+                          ({fg.inspiredBy}) — {fg.taglineRu}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </article>
+              )}
               {RELEASE_NOTES.map((rel, idx) => (
                 <article
                   key={rel.version}
@@ -280,6 +317,35 @@ export const VersionDocsModal: React.FC<VersionDocsModalProps> = ({
                   })}
                 </div>
               </div>
+
+              {forgedGames.length > 0 && (
+                <div className="space-y-2.5">
+                  <h3 className="text-sm sm:text-base font-bold flex items-center gap-2 text-emerald-300">
+                    <Sparkles className="w-4 h-4 text-emerald-400" />
+                    Накопленный архив игр ИИ-агента ({forgedGames.length})
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                    {forgedGames.map((fg) => (
+                      <div key={fg.id} className={`p-3 rounded-xl border ${cardBg}`}>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-xs sm:text-sm text-white">
+                            {fg.titleRu}
+                          </span>
+                          <span className="text-[10px] font-mono px-2 py-0.5 rounded border bg-emerald-500/15 text-emerald-300 border-emerald-500/40">
+                            {fg.dateKey}
+                          </span>
+                        </div>
+                        <div className="text-xs font-semibold text-emerald-300 mt-1.5">
+                          {fg.rulesRu}
+                        </div>
+                        <div className={`text-[11px] mt-1 leading-snug ${muted}`}>
+                          {fg.controlsRu}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

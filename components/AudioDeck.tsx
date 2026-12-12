@@ -209,9 +209,10 @@ export const AudioDeck: React.FC<AudioDeckProps> = ({
 
             <div className="space-y-2">
               <div className="text-xs text-[#b5a898] font-medium">Музыкальный трек:</div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 {(
                   [
+                    { id: 'bellaciao', label: 'Белла Чао' },
                     { id: 'arcade72', label: 'Аркада 72' },
                     { id: 'korobeiniki', label: 'Коробейники' },
                     { id: 'kalinka', label: 'Калинка' },
@@ -441,6 +442,7 @@ export const AudioDeck: React.FC<AudioDeckProps> = ({
           >
             {(
               [
+                { id: 'bellaciao', label: 'Белла Чао' },
                 { id: 'arcade72', label: 'Аркада 72' },
                 { id: 'korobeiniki', label: 'Коробейники' },
                 { id: 'kalinka', label: 'Калинка' },

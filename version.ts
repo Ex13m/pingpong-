@@ -122,9 +122,9 @@ export const IGOR_WIN_RULES: Record<ArcadeGameId, IgorWinRuleDoc> = {
     game: 'cybertowers',
     title: 'Кибер-Башни',
     category: 'originals',
-    winCondition: (w) => `Разрушь цитадель И-И-горя ${w} раз с учётом ветра`,
-    shortGoal: (w) => `Цель: ${w} разрушенных башен`,
-    controls: 'W/S — угол · A/D — сила · Пробел — залп · Shift — рикошет · Финты 1–4',
+    winCondition: (w) => `Уничтожь боевого меха И-И-горя ${w} раз на пересечённой карте`,
+    shortGoal: (w) => `Цель: ${w} побед над мехом`,
+    controls: 'A/D — бег · W — ранец · Q — ховер · Мышь+ЛКМ/Пробел — лазер · В режиме И-И-горь: ПКМ/E — ракеты · Финты 1–4',
   },
   circuitduel: {
     game: 'circuitduel',

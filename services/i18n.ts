@@ -247,6 +247,8 @@ const REGEX_EN: Array<[RegExp, (...args: string[]) => string]> = [
   [/^Цель:\s*(\d+)\s+голов в футболе$/i, (_, w) => `Goal: ${w} soccer goals`],
   [/^Разрушь цитадель И-И-горя\s+(\d+)\s+раз с учётом ветра$/i, (_, w) => `Destroy I-I-Gor's citadel ${w} times through shifting wind`],
   [/^Цель:\s*(\d+)\s+разрушенных башен$/i, (_, w) => `Goal: ${w} destroyed towers`],
+  [/^Уничтожь боевого меха И-И-горя\s+(\d+)\s+раз на пересечённой карте$/i, (_, w) => `Destroy I-I-Gor's battle mech ${w} times across the rugged terrain`],
+  [/^Цель:\s*(\d+)\s+побед над мехом$/i, (_, w) => `Goal: ${w} mech victories`],
   [/^Замкни энергоцепь\s+(\d+)\s+раз быстрее И-И-горя$/i, (_, w) => `Complete the power circuit ${w} times faster than I-I-Gor`],
   [/^Цель:\s*(\d+)\s+взломанных цепей$/i, (_, w) => `Goal: ${w} hacked circuits`],
   [/^💥\s*ПОПАДАНИЕ ПО БАШНЕ P([12])!\s*[−-](\d+)\s*HP$/i, (_, p, dmg) => `💥 HIT ON TOWER P${p}! −${dmg} HP`],

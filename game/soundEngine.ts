@@ -7,8 +7,8 @@ function midiToFreq(midi: number): number {
 
 const R = 0;
 const C3 = 48, D3 = 50, E3 = 52, F3 = 53, G3 = 55, Gs3 = 56, A3 = 57, B3 = 59;
-const C4 = 60, D4 = 62, Ds4 = 63, E4 = 64, F4 = 65, G4 = 67, Gs4 = 68, A4 = 69, B4 = 71;
-const C5 = 72, D5 = 74, E5 = 76, F5 = 77, G5 = 79, Gs5 = 80, A5 = 81, B5 = 83;
+const C4 = 60, Cs4 = 61, D4 = 62, Ds4 = 63, E4 = 64, F4 = 65, G4 = 67, Gs4 = 68, A4 = 69, B4 = 71;
+const C5 = 72, Cs5 = 73, D5 = 74, E5 = 76, F5 = 77, G5 = 79, Gs5 = 80, A5 = 81, B5 = 83;
 const C6 = 84;
 
 interface MusicStep {
@@ -16,7 +16,178 @@ interface MusicStep {
   harmony?: number;
   bass: number;
   drum?: 'k' | 's' | 'h' | 'kh';
+  dur?: number;
 }
+
+// Track 0: Bella Ciao («Белла Чао») — Authentic Atari 8-Bit Chiptune Arrangement in A Minor (128 steps / 16 bars)
+// Starts right on the iconic 3-eighth pickup (E4-A4-B4 -> C5-A4) and loops seamlessly on beat 3& of bar 16!
+const BELLACIAO_STEPS: MusicStep[] = [
+  // === SECTION A: Classic Atari 1972 Crisp Square-Wave Verse (Bars 1–8) ===
+  // Pickup: "U-na mat-"
+  { lead: E4, bass: E3, drum: 'h', dur: 0.9 },
+  { lead: A4, bass: A3, drum: 's', dur: 0.9 },
+  { lead: B4, bass: E4, drum: 'h', dur: 0.9 },
+
+  // Bar 1 (Am): "-ti-na... mi son sve-"
+  { lead: C5, harmony: A4, bass: A3, drum: 'kh', dur: 1.0 },
+  { lead: A4, harmony: E4, bass: E4, drum: 'h', dur: 3.1 },
+  { lead: R, bass: C4, drum: 's' },
+  { lead: R, harmony: E4, bass: E4, drum: 'h', dur: 0.8 },
+  { lead: R, bass: A3, drum: 'kh' },
+  { lead: E4, bass: E4, drum: 'h', dur: 0.9 },
+  { lead: A4, bass: C4, drum: 's', dur: 0.9 },
+  { lead: B4, bass: E4, drum: 'h', dur: 0.9 },
+
+  // Bar 2 (Am): "-glia-to... o bel-la"
+  { lead: C5, harmony: A4, bass: A3, drum: 'kh', dur: 1.0 },
+  { lead: A4, harmony: E4, bass: E4, drum: 'h', dur: 3.1 },
+  { lead: R, bass: C4, drum: 's' },
+  { lead: R, harmony: E4, bass: E4, drum: 'h', dur: 0.8 },
+  { lead: R, bass: A3, drum: 'kh' },
+  { lead: E4, bass: E4, drum: 'h', dur: 0.9 },
+  { lead: A4, bass: C4, drum: 's', dur: 0.9 },
+  { lead: B4, bass: E4, drum: 'h', dur: 0.9 },
+
+  // Bar 3 (Am): "ciao, bel-la ciao, bel-la"
+  { lead: C5, harmony: A4, bass: A3, drum: 'kh', dur: 1.8 },
+  { lead: R, bass: E4, drum: 'h' },
+  { lead: B4, harmony: Gs4, bass: C4, drum: 's', dur: 0.9 },
+  { lead: A4, bass: E4, drum: 'h', dur: 0.9 },
+  { lead: C5, harmony: A4, bass: A3, drum: 'kh', dur: 1.8 },
+  { lead: R, bass: E4, drum: 'h' },
+  { lead: B4, harmony: Gs4, bass: C4, drum: 's', dur: 0.9 },
+  { lead: A4, bass: E4, drum: 'h', dur: 0.9 },
+
+  // Bar 4 (Am -> A7): "ciao, ciao, ciao! U-na mat-"
+  { lead: E5, harmony: C5, bass: A3, drum: 'kh', dur: 1.7 },
+  { lead: R, bass: E4, drum: 'h' },
+  { lead: E5, harmony: C5, bass: A3, drum: 's', dur: 1.7 },
+  { lead: R, bass: E4, drum: 'h' },
+  { lead: E5, harmony: Cs5, bass: A3, drum: 'kh', dur: 0.95 },
+  { lead: D5, bass: G3, drum: 'h', dur: 0.9 },
+  { lead: E5, harmony: Cs5, bass: A3, drum: 's', dur: 0.9 },
+  { lead: F5, bass: Cs4, drum: 'h', dur: 0.9 },
+
+  // Bar 5 (Dm): "-ti-na... mi son sve-"
+  { lead: F5, harmony: D5, bass: D3, drum: 'kh', dur: 3.3 },
+  { lead: R, bass: A3, drum: 'h' },
+  { lead: R, harmony: A4, bass: F3, drum: 's', dur: 0.8 },
+  { lead: R, harmony: D5, bass: A3, drum: 'h', dur: 0.8 },
+  { lead: R, bass: D3, drum: 'kh' },
+  { lead: F5, harmony: D5, bass: A3, drum: 'h', dur: 0.9 },
+  { lead: E5, bass: F3, drum: 's', dur: 0.9 },
+  { lead: D5, bass: A3, drum: 'h', dur: 0.9 },
+
+  // Bar 6 (Dm -> Am): "-glia-to... e ho tro-"
+  { lead: F5, harmony: D5, bass: D3, drum: 'kh', dur: 1.0 },
+  { lead: E5, harmony: C5, bass: A3, drum: 'h', dur: 3.1 },
+  { lead: R, bass: C4, drum: 's' },
+  { lead: R, harmony: A4, bass: E4, drum: 'h', dur: 0.8 },
+  { lead: R, bass: A3, drum: 'kh' },
+  { lead: E5, harmony: C5, bass: E4, drum: 'h', dur: 0.9 },
+  { lead: D5, bass: C4, drum: 's', dur: 0.9 },
+  { lead: C5, bass: E4, drum: 'h', dur: 0.9 },
+
+  // Bar 7 (E7): "-va-to l'in-va-"
+  { lead: B4, harmony: Gs4, bass: E3, drum: 'kh', dur: 1.8 },
+  { lead: R, bass: B3, drum: 'h' },
+  { lead: E5, harmony: Gs4, bass: Gs3, drum: 's', dur: 1.8 },
+  { lead: R, bass: B3, drum: 'h' },
+  { lead: B4, harmony: Gs4, bass: E3, drum: 'kh', dur: 1.8 },
+  { lead: R, bass: B3, drum: 'h' },
+  { lead: C5, harmony: Gs4, bass: Gs3, drum: 's', dur: 1.8 },
+  { lead: R, bass: B3, drum: 'h' },
+
+  // Bar 8 (Am cadence): "-sor!" + Atari arpeggio bridge into Section B
+  { lead: A4, harmony: E4, bass: A3, drum: 'kh', dur: 3.2 },
+  { lead: R, harmony: C5, bass: E4, drum: 'h', dur: 0.8 },
+  { lead: R, harmony: E5, bass: C4, drum: 's', dur: 0.8 },
+  { lead: R, harmony: C5, bass: E4, drum: 'h', dur: 0.8 },
+  { lead: R, bass: A3, drum: 'kh' },
+
+  // === SECTION B: Full-Power Atari Arcade Harmony & Arpeggio Chorus (Bars 9–16) ===
+  // Pickup into Bar 9
+  { lead: E4, harmony: C4, bass: E3, drum: 'h', dur: 0.9 },
+  { lead: A4, harmony: E4, bass: A3, drum: 's', dur: 0.9 },
+  { lead: B4, harmony: Gs4, bass: E4, drum: 'h', dur: 0.9 },
+
+  // Bar 9 (Am)
+  { lead: C5, harmony: E4, bass: A3, drum: 'kh', dur: 1.0 },
+  { lead: A4, harmony: C5, bass: E4, drum: 'h', dur: 2.6 },
+  { lead: R, harmony: E5, bass: C4, drum: 's', dur: 0.8 },
+  { lead: R, harmony: C5, bass: E4, drum: 'h', dur: 0.8 },
+  { lead: R, harmony: A4, bass: A3, drum: 'kh', dur: 0.8 },
+  { lead: E4, harmony: C4, bass: E4, drum: 'h', dur: 0.9 },
+  { lead: A4, harmony: E4, bass: C4, drum: 's', dur: 0.9 },
+  { lead: B4, harmony: Gs4, bass: E4, drum: 'h', dur: 0.9 },
+
+  // Bar 10 (Am)
+  { lead: C5, harmony: E4, bass: A3, drum: 'kh', dur: 1.0 },
+  { lead: A4, harmony: C5, bass: E4, drum: 'h', dur: 2.6 },
+  { lead: R, harmony: E5, bass: C4, drum: 's', dur: 0.8 },
+  { lead: R, harmony: C5, bass: E4, drum: 'h', dur: 0.8 },
+  { lead: R, harmony: A4, bass: A3, drum: 'kh', dur: 0.8 },
+  { lead: E4, harmony: C4, bass: E4, drum: 'h', dur: 0.9 },
+  { lead: A4, harmony: E4, bass: C4, drum: 's', dur: 0.9 },
+  { lead: B4, harmony: Gs4, bass: E4, drum: 'h', dur: 0.9 },
+
+  // Bar 11 (Am — driving double-accent harmony)
+  { lead: C5, harmony: A4, bass: A3, drum: 'kh', dur: 1.75 },
+  { lead: R, harmony: E4, bass: E4, drum: 'h', dur: 0.7 },
+  { lead: B4, harmony: Gs4, bass: C4, drum: 's', dur: 0.9 },
+  { lead: A4, harmony: E4, bass: E4, drum: 'h', dur: 0.9 },
+  { lead: C5, harmony: A4, bass: A3, drum: 'kh', dur: 1.75 },
+  { lead: R, harmony: E4, bass: E4, drum: 'h', dur: 0.7 },
+  { lead: B4, harmony: Gs4, bass: C4, drum: 's', dur: 0.9 },
+  { lead: A4, harmony: E4, bass: E4, drum: 'h', dur: 0.9 },
+
+  // Bar 12 (Am -> A7 climax!)
+  { lead: E5, harmony: C5, bass: A3, drum: 'kh', dur: 1.7 },
+  { lead: R, harmony: A4, bass: E4, drum: 'h', dur: 0.7 },
+  { lead: E5, harmony: C5, bass: A3, drum: 's', dur: 1.7 },
+  { lead: R, harmony: A4, bass: E4, drum: 'h', dur: 0.7 },
+  { lead: E5, harmony: Cs5, bass: A3, drum: 'kh', dur: 0.95 },
+  { lead: D5, harmony: B4, bass: G3, drum: 'h', dur: 0.9 },
+  { lead: E5, harmony: Cs5, bass: A3, drum: 's', dur: 0.9 },
+  { lead: F5, harmony: D5, bass: Cs4, drum: 'h', dur: 0.9 },
+
+  // Bar 13 (Dm — soaring arcade arpeggio)
+  { lead: F5, harmony: D5, bass: D3, drum: 'kh', dur: 3.1 },
+  { lead: R, harmony: A4, bass: A3, drum: 'h', dur: 0.8 },
+  { lead: R, harmony: D5, bass: F3, drum: 's', dur: 0.8 },
+  { lead: R, harmony: A5, bass: A3, drum: 'h', dur: 0.8 },
+  { lead: R, harmony: D5, bass: D3, drum: 'kh', dur: 0.8 },
+  { lead: F5, harmony: D5, bass: A3, drum: 'h', dur: 0.9 },
+  { lead: E5, harmony: C5, bass: F3, drum: 's', dur: 0.9 },
+  { lead: D5, harmony: A4, bass: A3, drum: 'h', dur: 0.9 },
+
+  // Bar 14 (Dm -> Am)
+  { lead: F5, harmony: D5, bass: D3, drum: 'kh', dur: 1.0 },
+  { lead: E5, harmony: C5, bass: A3, drum: 'h', dur: 2.9 },
+  { lead: R, harmony: A4, bass: C4, drum: 's', dur: 0.8 },
+  { lead: R, harmony: C5, bass: E4, drum: 'h', dur: 0.8 },
+  { lead: R, harmony: E4, bass: A3, drum: 'kh', dur: 0.8 },
+  { lead: E5, harmony: C5, bass: E4, drum: 'h', dur: 0.9 },
+  { lead: D5, harmony: B4, bass: C4, drum: 's', dur: 0.9 },
+  { lead: C5, harmony: A4, bass: E4, drum: 'h', dur: 0.9 },
+
+  // Bar 15 (E7 — dramatic Atari turnaround)
+  { lead: B4, harmony: Gs4, bass: E3, drum: 'kh', dur: 1.8 },
+  { lead: R, harmony: E4, bass: B3, drum: 'h', dur: 0.7 },
+  { lead: E5, harmony: B4, bass: Gs3, drum: 's', dur: 1.8 },
+  { lead: R, harmony: Gs4, bass: B3, drum: 'h', dur: 0.7 },
+  { lead: B4, harmony: Gs4, bass: E3, drum: 'kh', dur: 1.8 },
+  { lead: R, harmony: E4, bass: B3, drum: 'h', dur: 0.7 },
+  { lead: C5, harmony: Gs4, bass: Gs3, drum: 's', dur: 1.8 },
+  { lead: R, harmony: B4, bass: B3, drum: 'h', dur: 0.7 },
+
+  // Bar 16 (Am final cadence -> seamlessly loops to Step 0 pickup!)
+  { lead: A4, harmony: C5, bass: A3, drum: 'kh', dur: 3.1 },
+  { lead: R, harmony: E5, bass: E4, drum: 'h', dur: 0.8 },
+  { lead: R, harmony: A5, bass: C4, drum: 's', dur: 0.8 },
+  { lead: R, harmony: E5, bass: E4, drum: 'h', dur: 0.8 },
+  { lead: R, harmony: C5, bass: A3, drum: 'kh', dur: 0.8 },
+];
 
 // Track 1: Driving Retro Atari Arcade Electro Beat (Original Pong 1972 -> Modern Synthwave pulse!)
 const ARCADE72_STEPS: MusicStep[] = [
@@ -182,8 +353,9 @@ class PongSoundEngine {
   private musicEnabled = true;
   private sfxEnabled = true;
   private theme: VisualTheme = 'atari';
-  private track: MusicTrack = 'arcade72';
+  private track: MusicTrack = 'bellaciao';
   private intensity = 1;
+  private ambientBackground = true;
 
   private isPlayingMusic = false;
   private stepIndex = 0;
@@ -273,6 +445,9 @@ class PongSoundEngine {
   public setMusicEnabled(enabled: boolean): void {
     this.musicEnabled = enabled;
     this.syncGains();
+    if (!enabled) {
+      this.stopMusic(true);
+    }
   }
 
   public setSfxEnabled(enabled: boolean): void {
@@ -295,7 +470,12 @@ class PongSoundEngine {
     this.intensity = Math.max(1, Math.min(12, val));
   }
 
+  public isMusicPlaying(): boolean {
+    return this.isPlayingMusic;
+  }
+
   public startMusic(): void {
+    if (!this.musicEnabled) return;
     const ctx = this.ensureContext();
     if (!ctx || this.isPlayingMusic) return;
     this.isPlayingMusic = true;
@@ -304,10 +484,17 @@ class PongSoundEngine {
     const tick = () => {
       if (!this.isPlayingMusic || !this.ctx) return;
       while (this.nextStepTime < this.ctx.currentTime + 0.14) {
-        this.scheduleStep(this.nextStepTime);
-        const baseBpm = this.track === 'arcade72' ? 136 : this.track === 'korobeiniki' ? 142 : 148;
+        const baseBpm =
+          this.track === 'bellaciao'
+            ? 138
+            : this.track === 'arcade72'
+              ? 136
+              : this.track === 'korobeiniki'
+                ? 142
+                : 148;
         const boost = Math.min(28, (this.intensity - 1) * 2.5) + (this.theme !== 'atari' ? 8 : 0);
         const stepDur = 60 / (baseBpm + boost) / 2;
+        this.scheduleStep(this.nextStepTime, stepDur);
         this.nextStepTime += stepDur;
       }
       this.schedulerId = window.setTimeout(tick, 35);
@@ -315,7 +502,11 @@ class PongSoundEngine {
     tick();
   }
 
-  public stopMusic(): void {
+  public stopMusic(force = false): void {
+    this.intensity = 1;
+    if (!force && this.ambientBackground && this.musicEnabled) {
+      return;
+    }
     this.isPlayingMusic = false;
     if (this.schedulerId !== null) {
       window.clearTimeout(this.schedulerId);
@@ -324,12 +515,13 @@ class PongSoundEngine {
   }
 
   private getSequence(): MusicStep[] {
+    if (this.track === 'bellaciao') return BELLACIAO_STEPS;
     if (this.track === 'korobeiniki') return KOROBEINIKI_STEPS;
     if (this.track === 'kalinka') return KALINKA_STEPS;
     return ARCADE72_STEPS;
   }
 
-  private scheduleStep(time: number): void {
+  private scheduleStep(time: number, stepDur: number): void {
     const seq = this.getSequence();
     if (!this.ctx || !this.musicGain || this.muted || !this.musicEnabled) {
       this.stepIndex = (this.stepIndex + 1) % seq.length;
@@ -339,22 +531,27 @@ class PongSoundEngine {
     const step = seq[this.stepIndex % seq.length];
     this.stepIndex = (this.stepIndex + 1) % seq.length;
     const isModern = this.theme !== 'atari';
+    const durMult = step.dur ?? 1;
 
     if (step.lead > 0) {
       const freq = midiToFreq(step.lead);
       if (!isModern) {
-        this.playVoice(freq, time, 0.15, 'square', 0.2, this.musicGain);
+        const atariDur = step.dur ? Math.max(0.12, stepDur * durMult * 0.88) : 0.15;
+        this.playVoice(freq, time, atariDur, 'square', 0.2, this.musicGain);
       } else {
-        this.playModernSynthLead(freq, time, 0.2, 0.16, this.musicGain);
+        const modernDur = step.dur ? Math.max(0.16, stepDur * durMult * 1.02) : 0.2;
+        this.playModernSynthLead(freq, time, modernDur, 0.16, this.musicGain);
       }
     }
 
     if (step.harmony && step.harmony > 0) {
       const hFreq = midiToFreq(step.harmony);
       if (!isModern) {
-        this.playVoice(hFreq, time, 0.14, 'square', 0.08, this.musicGain);
+        const hDur = step.dur ? Math.max(0.11, Math.min(0.28, stepDur * durMult * 0.72)) : 0.14;
+        this.playVoice(hFreq, time, hDur, 'square', 0.085, this.musicGain);
       } else {
-        this.playVoice(hFreq, time, 0.22, 'triangle', 0.13, this.musicGain);
+        const hDur = step.dur ? Math.max(0.16, Math.min(0.42, stepDur * durMult * 0.9)) : 0.22;
+        this.playVoice(hFreq, time, hDur, 'triangle', 0.13, this.musicGain);
       }
     }
 

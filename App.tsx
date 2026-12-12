@@ -12,6 +12,9 @@ import { CircuitDuelArena } from './components/CircuitDuelArena';
 import { CoinPaywallPrank } from './components/CoinPaywallPrank';
 import { CyberTowersArena } from './components/CyberTowersArena';
 import { CyberVolleyArena } from './components/CyberVolleyArena';
+import { DailyForgeArena } from './components/DailyForgeArena';
+import { GameCommentsPanel } from './components/GameCommentsPanel';
+import { GameControlsBar } from './components/GameControlsBar';
 import { GameSelector } from './components/GameSelector';
 import { GlitchRallyArena } from './components/GlitchRallyArena';
 import { InvadersArena } from './components/InvadersArena';
@@ -53,6 +56,7 @@ import {
   preloadNanoBananaArtworks,
 } from './game/nanoBananaThemes';
 import { soundEngine } from './game/soundEngine';
+import { useCanvasMousePilot } from './game/useCanvasMousePilot';
 import { useMobileDevice } from './hooks/useMobileDevice';
 import { translateText, useLanguage } from './services/i18n';
 import marqueeImageUrl from './src/assets/images/atari_pong_marquee_1796858787721.jpg';
@@ -67,6 +71,7 @@ import {
   DEFAULT_DESIRED_STAKE,
   DEFAULT_STARTING_TOKENS,
   deleteMyOnlineData,
+  fetchDailyForgedGames,
   fetchRichLeaderboard,
   fetchRoomById,
   forfeitGuestPongRoom,
@@ -78,7 +83,9 @@ import {
   recordRegisteredUserVisit,
   recordSiteVisit,
   sanitizeCallsign,
+  sanitizeFavoriteGames,
   sanitizeGameId,
+  saveDailyForgedGame,
   signInWithGoogle,
   signOutUser,
   submitPongScore,
@@ -87,6 +94,7 @@ import {
   subscribePublicRooms,
   subscribeRoom,
   updatePlayerAvatar,
+  updatePlayerFavorites,
   updatePlayerLobbyPrefs,
   upsertPlayerPresence,
 } from './services/firebase';
@@ -94,6 +102,8 @@ import {
   ArcadeGameId,
   BallEffect,
   CpuDifficulty,
+  DailyAgentStatus,
+  ForgedGameSpec,
   GameMode,
   MatchRoom,
   ModernDesignConfig,
@@ -145,6 +155,7 @@ const LOCAL_AVATAR_KEY = 'atari_arcade_player_avatar_v1';
 const LOCAL_GOOGLE_PHOTO_KEY = 'atari_arcade_google_photo_v1';
 const LOCAL_ACTIVE_MATCH_KEY = 'atari_arcade_active_match_room_v1';
 const LOCAL_SETTLED_ROOMS_KEY = 'atari_arcade_settled_rooms_v1';
+const LOCAL_FAVORITE_GAMES_KEY = 'atari_arcade_favorite_games_v1';
 const FREE_GAMES_LIMIT = 20;
 const MARQUEE_IMAGE_PATH = marqueeImageUrl;
 
@@ -154,11 +165,25 @@ const App: React.FC = () => {
   const [theme, setTheme] = useState<VisualTheme>('atari');
   const [modernDesign, setModernDesign] = useState<ModernDesignConfig>(() => generateModernDesign());
   const [nanoIndex, setNanoIndex] = useState<number>(0);
-  const [track, setTrack] = useState<MusicTrack>('arcade72');
+  const [track, setTrack] = useState<MusicTrack>('bellaciao');
   const [muted, setMuted] = useState(false);
   const [musicEnabled, setMusicEnabled] = useState(true);
   const [sfxEnabled, setSfxEnabled] = useState(true);
   const [crtScanlines, setCrtScanlines] = useState(true);
+  const [mousePilotEnabled, setMousePilotEnabled] = useState(true);
+  const [captchaVerified, setCaptchaVerified] = useState<boolean>(() => {
+    try {
+      return Boolean(sessionStorage.getItem('atari_3d_captcha_token_v1'));
+    } catch {
+      return false;
+    }
+  });
+  const arenaStageRef = useRef<HTMLDivElement | null>(null);
+  const musicEnabledRef = useRef(musicEnabled);
+  musicEnabledRef.current = musicEnabled;
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
+  const audioGestureUnlockedRef = useRef(false);
 
   useEffect(() => {
     preloadNanoBananaArtworks();
@@ -238,6 +263,23 @@ const App: React.FC = () => {
 
   // Navigation & Match Setup (default to crazy II-Gor Pseudo-3D Tunnel Squash!)
   const [selectedGame, setSelectedGame] = useState<ArcadeGameId>('squash3d');
+  const [selectedForgedId, setSelectedForgedId] = useState<string | null>(null);
+  const [favoriteGames, setFavoriteGames] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(LOCAL_FAVORITE_GAMES_KEY);
+      if (raw) {
+        return sanitizeFavoriteGames(JSON.parse(raw));
+      }
+    } catch {
+      // Ignore storage error
+    }
+    return [];
+  });
+  const [dailyAgentStatus, setDailyAgentStatus] = useState<DailyAgentStatus | null>(null);
+  const [agentLoading, setAgentLoading] = useState(false);
+  const [agentError, setAgentError] = useState<string | null>(null);
+  const dailyAutoTriggeredRef = useRef(false);
+  const savedToFirestoreIdsRef = useRef<Set<string>>(new Set());
   const [activeTab, setActiveTab] = useState<NavTab>('cpu');
   const [winScore, setWinScore] = useState(5);
   const [arenaStake, setArenaStake] = useState<number>(500);
@@ -247,6 +289,18 @@ const App: React.FC = () => {
   const [docsModalOpen, setDocsModalOpen] = useState(false);
   const [docsModalTab, setDocsModalTab] = useState<'changelog' | 'docs'>('changelog');
   const [marqueeFailed, setMarqueeFailed] = useState(false);
+
+  const forgedGames = useMemo(() => dailyAgentStatus?.games ?? [], [dailyAgentStatus]);
+  const selectedForgedGame = useMemo(
+    () => (selectedForgedId ? forgedGames.find((g) => g.id === selectedForgedId) ?? null : null),
+    [forgedGames, selectedForgedId]
+  );
+
+  useCanvasMousePilot(
+    arenaStageRef,
+    selectedForgedGame ? selectedForgedGame.id : selectedGame,
+    mousePilotEnabled && (activeTab === 'cpu' || activeTab === 'iigor' || activeTab === 'local2p')
+  );
 
   // Local best rally
   const [localBestRally, setLocalBestRally] = useState<number>(() => {
@@ -475,18 +529,97 @@ const App: React.FC = () => {
     soundEngine.setSfxEnabled(sfxEnabled);
   }, [sfxEnabled]);
 
+  // Continuous Atari Background Music: start seamlessly on first user interaction & pause in hidden tab
+  useEffect(() => {
+    const startAmbientOnGesture = () => {
+      audioGestureUnlockedRef.current = true;
+      soundEngine.unlock();
+      if (musicEnabledRef.current && !mutedRef.current) {
+        soundEngine.startMusic();
+      }
+      window.removeEventListener('pointerdown', startAmbientOnGesture);
+      window.removeEventListener('keydown', startAmbientOnGesture);
+    };
+    window.addEventListener('pointerdown', startAmbientOnGesture, { passive: true });
+    window.addEventListener('keydown', startAmbientOnGesture, { passive: true });
+
+    const onVisibility = () => {
+      if (document.hidden) {
+        soundEngine.stopMusic(true);
+      } else if (audioGestureUnlockedRef.current && musicEnabledRef.current && !mutedRef.current) {
+        soundEngine.unlock();
+        soundEngine.startMusic();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pointerdown', startAmbientOnGesture);
+      window.removeEventListener('keydown', startAmbientOnGesture);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
+
+  const handleTrackChange = useCallback((nextTrack: MusicTrack) => {
+    audioGestureUnlockedRef.current = true;
+    soundEngine.unlock();
+    setTrack(nextTrack);
+    soundEngine.setTrack(nextTrack);
+    if (!musicEnabledRef.current) {
+      setMusicEnabled(true);
+      soundEngine.setMusicEnabled(true);
+    }
+    if (!mutedRef.current) {
+      soundEngine.startMusic();
+    }
+  }, []);
+
+  const handleToggleMusic = useCallback(() => {
+    audioGestureUnlockedRef.current = true;
+    setMusicEnabled((prev) => {
+      const next = !prev;
+      soundEngine.setMusicEnabled(next);
+      if (next && !mutedRef.current) {
+        soundEngine.unlock();
+        soundEngine.startMusic();
+      }
+      return next;
+    });
+  }, []);
+
+  const handleToggleMute = useCallback(() => {
+    audioGestureUnlockedRef.current = true;
+    setMuted((prev) => {
+      const next = !prev;
+      soundEngine.setMuted(next);
+      if (!next && musicEnabledRef.current) {
+        soundEngine.unlock();
+        soundEngine.startMusic();
+      }
+      return next;
+    });
+  }, []);
+
+  const handleCaptchaVerified = useCallback((token: string) => {
+    setCaptchaVerified(true);
+    try {
+      sessionStorage.setItem('atari_3d_captcha_token_v1', token);
+    } catch {
+      // Ignore storage error
+    }
+  }, []);
+
   // Global Mute Hotkey (M)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
       if (e.code === 'KeyM') {
-        setMuted((prev) => !prev);
+        handleToggleMute();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [handleToggleMute]);
 
   // Auth listener + complete mobile redirect sign-in
   useEffect(() => {
@@ -605,6 +738,17 @@ const App: React.FC = () => {
         setMyDesiredGame(profile.desiredGame);
         if (profile.callsign) {
           setCallsign((prev) => (prev === 'PONG72' ? profile.callsign : prev));
+        }
+        if (Array.isArray(profile.favoriteGames) && profile.favoriteGames.length > 0) {
+          setFavoriteGames((prev) => {
+            const merged = sanitizeFavoriteGames([...prev, ...profile.favoriteGames!]);
+            try {
+              localStorage.setItem(LOCAL_FAVORITE_GAMES_KEY, JSON.stringify(merged));
+            } catch {
+              // Ignore storage error
+            }
+            return merged;
+          });
         }
         if (profile.avatar) {
           let hasExplicitLocalChoice = false;
@@ -1326,6 +1470,165 @@ const App: React.FC = () => {
     [user, gdprConsent, antiSpamVerified, callsign, activeRoomId, activeTab, loadLeaderboard]
   );
 
+  const handleToggleFavorite = useCallback(
+    (gameId: string) => {
+      soundEngine.unlock();
+      soundEngine.playPowerup();
+      setFavoriteGames((prev) => {
+        const exists = prev.includes(gameId);
+        const next = sanitizeFavoriteGames(
+          exists ? prev.filter((id) => id !== gameId) : [gameId, ...prev]
+        );
+        try {
+          localStorage.setItem(LOCAL_FAVORITE_GAMES_KEY, JSON.stringify(next));
+        } catch {
+          // Ignore storage error
+        }
+        if (user && gdprConsent && antiSpamVerified) {
+          void updatePlayerFavorites(
+            user,
+            sanitizeCallsign(callsign || user.displayName, 'PLAYER72'),
+            next,
+            activeRoomId ? 'in_match' : 'lobby',
+            activeRoomId || ''
+          ).catch(() => {
+            // Keep local favorites on transient error
+          });
+        }
+        return next;
+      });
+    },
+    [user, gdprConsent, antiSpamVerified, callsign, activeRoomId]
+  );
+
+  const handleRunDailyAgent = useCallback(
+    async (force: boolean, hint?: string) => {
+      setAgentLoading(true);
+      setAgentError(null);
+      try {
+        const res = await fetch('/api/daily-agent/run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ force, hint: hint || undefined }),
+        });
+        const data = (await res.json()) as {
+          ok?: boolean;
+          error?: string;
+          game?: ForgedGameSpec;
+          status?: DailyAgentStatus;
+        };
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || `Daily agent failed (${res.status})`);
+        }
+        if (data.status) {
+          setDailyAgentStatus(data.status);
+        }
+        if (data.game) {
+          if (user?.emailVerified && !savedToFirestoreIdsRef.current.has(data.game.id)) {
+            void saveDailyForgedGame(user, data.game).then((ok) => {
+              if (ok && data.game) savedToFirestoreIdsRef.current.add(data.game.id);
+            });
+          }
+          if (force || hint) {
+            setSelectedForgedId(data.game.id);
+            triggerStinger((lang === 'en' ? data.game.titleEn : data.game.titleRu).toUpperCase());
+          }
+        }
+      } catch (err) {
+        setAgentError(err instanceof Error ? err.message : String(err));
+      } finally {
+        setAgentLoading(false);
+      }
+    },
+    [user, lang, triggerStinger]
+  );
+
+  // Hydrate Daily Forged Games from backend + permanent Firestore archive on mount
+  useEffect(() => {
+    let cancelled = false;
+    const bootstrapDailyAgent = async () => {
+      try {
+        const [apiRes, firestoreGames] = await Promise.all([
+          fetch('/api/daily-agent/games').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+          fetchDailyForgedGames().catch(() => [] as ForgedGameSpec[]),
+        ]);
+        if (cancelled) return;
+
+        for (const fg of firestoreGames) {
+          savedToFirestoreIdsRef.current.add(fg.id);
+        }
+
+        let latestStatus: DailyAgentStatus | null =
+          apiRes && typeof apiRes === 'object' ? (apiRes as DailyAgentStatus) : null;
+
+        if (firestoreGames.length > 0) {
+          try {
+            const syncRes = await fetch('/api/daily-agent/sync', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ games: firestoreGames }),
+            });
+            if (syncRes.ok) {
+              latestStatus = (await syncRes.json()) as DailyAgentStatus;
+            }
+          } catch {
+            // Merge Firestore archive directly client-side if backend sync unavailable
+            const mergedMap = new Map<string, ForgedGameSpec>();
+            for (const g of latestStatus?.games ?? []) mergedMap.set(g.id, g);
+            for (const g of firestoreGames) mergedMap.set(g.id, g);
+            const mergedList = Array.from(mergedMap.values()).sort((a, b) =>
+              b.createdAt.localeCompare(a.createdAt)
+            );
+            const todayKey = new Date().toISOString().slice(0, 10);
+            latestStatus = {
+              todayKey,
+              hasTodayGame: mergedList.some((g) => g.dateKey === todayKey),
+              isRunning: false,
+              lastRunAt: latestStatus?.lastRunAt ?? null,
+              nextScheduledRunAt: latestStatus?.nextScheduledRunAt ?? new Date().toISOString(),
+              lastError: null,
+              games: mergedList,
+            };
+          }
+        }
+
+        if (latestStatus && !cancelled) {
+          setDailyAgentStatus(latestStatus);
+          if (!latestStatus.hasTodayGame && !dailyAutoTriggeredRef.current) {
+            dailyAutoTriggeredRef.current = true;
+            void handleRunDailyAgent(false);
+          }
+        }
+      } catch {
+        // Non-fatal
+      }
+    };
+    void bootstrapDailyAgent();
+    return () => {
+      cancelled = true;
+    };
+  }, [handleRunDailyAgent]);
+
+  // Persist ALL unsaved accumulated forged games to Firestore once a verified user is signed in
+  useEffect(() => {
+    if (!user?.emailVerified || forgedGames.length === 0) return;
+    const unsaved = forgedGames.filter((g) => !savedToFirestoreIdsRef.current.has(g.id));
+    if (unsaved.length === 0) return;
+    let cancelled = false;
+    void (async () => {
+      for (const spec of unsaved) {
+        if (cancelled) break;
+        const ok = await saveDailyForgedGame(user, spec);
+        if (ok) {
+          savedToFirestoreIdsRef.current.add(spec.id);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user, forgedGames]);
+
   const avatarDirectory = useMemo(() => {
     const map: Record<string, string> = {};
     for (const p of onlinePlayers) {
@@ -1553,7 +1856,11 @@ const App: React.FC = () => {
               ? Math.round(effectiveStake * 1.5)
               : effectiveStake
             : -effectiveStake;
-          const gameLabel = GAME_TITLES[selectedGame];
+          const gameLabel = selectedForgedGame
+            ? lang === 'en'
+              ? selectedForgedGame.titleEn
+              : selectedForgedGame.titleRu
+            : GAME_TITLES[selectedGame];
           void applyTokenDelta(
             payout,
             result.won ? 'wager_win' : 'wager_loss',
@@ -1568,7 +1875,12 @@ const App: React.FC = () => {
           window.setTimeout(() => setArenaStakeToast((prev) => (prev === msg ? null : prev)), 4500);
         } else if (result.won) {
           const bonus = beatIgor ? 150 : 50;
-          void applyTokenDelta(bonus, 'win', `Приз за победу (${GAME_TITLES[selectedGame]})`);
+          const winGameLabel = selectedForgedGame
+            ? lang === 'en'
+              ? selectedForgedGame.titleEn
+              : selectedForgedGame.titleRu
+            : GAME_TITLES[selectedGame];
+          void applyTokenDelta(bonus, 'win', `Приз за победу (${winGameLabel})`);
         }
       }
 
@@ -1603,7 +1915,18 @@ const App: React.FC = () => {
         );
       }
     },
-    [localBestRally, user, callsign, activeRoomId, playerAvatar, arenaStake, selectedGame, applyTokenDelta]
+    [
+      localBestRally,
+      user,
+      callsign,
+      activeRoomId,
+      playerAvatar,
+      arenaStake,
+      selectedGame,
+      selectedForgedGame,
+      lang,
+      applyTokenDelta,
+    ]
   );
 
   const handleExitOnlineMatch = async () => {
@@ -2028,11 +2351,11 @@ const App: React.FC = () => {
             onSelectNanoIndex={setNanoIndex}
             onCycleNanoDesign={cycleNanoDesign}
             track={track}
-            onTrackChange={setTrack}
+            onTrackChange={handleTrackChange}
             muted={muted}
-            onToggleMute={() => setMuted((v) => !v)}
+            onToggleMute={handleToggleMute}
             musicEnabled={musicEnabled}
-            onToggleMusic={() => setMusicEnabled((v) => !v)}
+            onToggleMusic={handleToggleMusic}
             sfxEnabled={sfxEnabled}
             onToggleSfx={() => setSfxEnabled((v) => !v)}
             crtScanlines={crtScanlines}
@@ -2045,19 +2368,33 @@ const App: React.FC = () => {
           <div className="space-y-3 md:space-y-4">
             <GameSelector
               selectedGame={selectedGame}
+              selectedForgedId={selectedForgedId}
               onSelectGame={(g) => {
-                soundEngine.stopMusic();
+                setSelectedForgedId(null);
                 setSelectedGame(g);
                 triggerStinger(GAME_TITLES[g]);
                 if (theme === 'modern') regenerateModernDesign();
               }}
+              onSelectForgedGame={(spec) => {
+                setSelectedForgedId(spec.id);
+                triggerStinger((lang === 'en' ? spec.titleEn : spec.titleRu).toUpperCase());
+                if (theme === 'modern') regenerateModernDesign();
+              }}
+              favoriteGames={favoriteGames}
+              onToggleFavorite={handleToggleFavorite}
+              forgedGames={forgedGames}
+              agentStatus={dailyAgentStatus}
+              agentLoading={agentLoading}
+              agentError={agentError}
+              onRunDailyAgent={(force, hint) => void handleRunDailyAgent(force, hint)}
               theme={theme}
               modernDesign={activeDesign}
               isIgorMode={isIgorTab}
             />
 
             <div className="flex flex-wrap items-center justify-between gap-4">
-              {(selectedGame === 'pong' ||
+              {(Boolean(selectedForgedGame) ||
+                selectedGame === 'pong' ||
                 selectedGame === 'tron' ||
                 (selectedGame === 'pinball' && activeTab === 'local2p') ||
                 selectedGame === 'orbit' ||
@@ -2286,7 +2623,9 @@ const App: React.FC = () => {
                 Условие победы над И-И-горем:
               </span>
               <span className="text-white font-semibold">
-                {IGOR_WIN_RULES[selectedGame].winCondition(winScore)}
+                {selectedForgedGame
+                  ? `${lang === 'en' ? 'Beat Boss Ee-Ee-gor to' : 'Обыграй босса И-И-горя до'} ${winScore} — ${lang === 'en' ? selectedForgedGame.rulesEn : selectedForgedGame.rulesRu}`
+                  : IGOR_WIN_RULES[selectedGame].winCondition(winScore)}
               </span>
             </div>
             <button
@@ -2352,7 +2691,9 @@ const App: React.FC = () => {
 
         {/* Active Arcade Arena for Selected Game (VS CPU / II-Gor / Local 2P) */}
         {(activeTab === 'cpu' || activeTab === 'iigor' || activeTab === 'local2p') && (
+          <div className="space-y-3">
           <div
+            ref={arenaStageRef}
             className={`relative rounded-2xl transition-all duration-300 ${
               isIgorTab && activeIgorEffects.length > 0
                 ? [
@@ -2394,21 +2735,10 @@ const App: React.FC = () => {
                 </div>
               </div>
             )}
-            {selectedGame === 'squash3d' && (
-              <Squash3DArena
-                mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
-                theme={theme}
-                modernDesign={activeDesign}
-                crtScanlines={crtScanlines}
-                cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
-                playerName={user ? callsign : 'Игрок 1'}
-                onRematchStart={regenerateModernDesign}
-                onRegenerateModernDesign={regenerateModernDesign}
-                onRecordResult={handleRecordResult}
-              />
-            )}
-            {selectedGame === 'tron' && (
-              <TronArena
+            {selectedForgedGame ? (
+              <DailyForgeArena
+                key={selectedForgedGame.id}
+                spec={selectedForgedGame}
                 mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
                 theme={theme}
                 modernDesign={activeDesign}
@@ -2416,289 +2746,352 @@ const App: React.FC = () => {
                 winScore={winScore}
                 cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
                 playerName={user ? callsign : 'Игрок 1'}
+                isFavorite={favoriteGames.includes(selectedForgedGame.id)}
+                onToggleFavorite={() => handleToggleFavorite(selectedForgedGame.id)}
                 onRematchStart={regenerateModernDesign}
                 onRegenerateModernDesign={regenerateModernDesign}
                 onRecordResult={handleRecordResult}
               />
+            ) : (
+              <>
+                {selectedGame === 'squash3d' && (
+                  <Squash3DArena
+                    mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
+                    theme={theme}
+                    modernDesign={activeDesign}
+                    crtScanlines={crtScanlines}
+                    cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
+                    playerName={user ? callsign : 'Игрок 1'}
+                    onRematchStart={regenerateModernDesign}
+                    onRegenerateModernDesign={regenerateModernDesign}
+                    onRecordResult={handleRecordResult}
+                  />
+                )}
+                {selectedGame === 'tron' && (
+                  <TronArena
+                    mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
+                    theme={theme}
+                    modernDesign={activeDesign}
+                    crtScanlines={crtScanlines}
+                    winScore={winScore}
+                    cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
+                    playerName={user ? callsign : 'Игрок 1'}
+                    onRematchStart={regenerateModernDesign}
+                    onRegenerateModernDesign={regenerateModernDesign}
+                    onRecordResult={handleRecordResult}
+                  />
+                )}
+                {selectedGame === 'pinball' && (
+                  <PinballArena
+                    mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
+                    theme={theme}
+                    modernDesign={activeDesign}
+                    crtScanlines={crtScanlines}
+                    winScore={winScore}
+                    cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
+                    playerName={user ? callsign : 'Игрок 1'}
+                    onRematchStart={regenerateModernDesign}
+                    onRegenerateModernDesign={regenerateModernDesign}
+                    onRecordResult={handleRecordResult}
+                  />
+                )}
+                {selectedGame === 'orbit' && (
+                  <OrbitArena
+                    mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
+                    theme={theme}
+                    modernDesign={activeDesign}
+                    crtScanlines={crtScanlines}
+                    winScore={winScore}
+                    cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
+                    playerName={user ? callsign : 'Игрок 1'}
+                    onRematchStart={regenerateModernDesign}
+                    onRegenerateModernDesign={regenerateModernDesign}
+                    onRecordResult={handleRecordResult}
+                  />
+                )}
+                {selectedGame === 'qix' && (
+                  <QixArena
+                    mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
+                    theme={theme}
+                    modernDesign={activeDesign}
+                    crtScanlines={crtScanlines}
+                    cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
+                    playerName={user ? callsign : 'Игрок 1'}
+                    myTokens={myTokens}
+                    onSpendTokens={handleSpendTokensSync}
+                    onRematchStart={regenerateModernDesign}
+                    onRegenerateModernDesign={regenerateModernDesign}
+                    onRecordResult={handleRecordResult}
+                  />
+                )}
+                {selectedGame === 'airhockey' && (
+                  <AirHockeyArena
+                    mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
+                    theme={theme}
+                    modernDesign={activeDesign}
+                    crtScanlines={crtScanlines}
+                    winScore={winScore}
+                    cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
+                    playerName={user ? callsign : 'Игрок 1'}
+                    onRematchStart={regenerateModernDesign}
+                    onRegenerateModernDesign={regenerateModernDesign}
+                    onRecordResult={handleRecordResult}
+                  />
+                )}
+                {selectedGame === 'laserduel' && (
+                  <LaserDuelArena
+                    mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
+                    theme={theme}
+                    modernDesign={activeDesign}
+                    crtScanlines={crtScanlines}
+                    winScore={winScore}
+                    cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
+                    playerName={user ? callsign : 'Игрок 1'}
+                    onRematchStart={regenerateModernDesign}
+                    onRegenerateModernDesign={regenerateModernDesign}
+                    onRecordResult={handleRecordResult}
+                  />
+                )}
+                {selectedGame === 'tetrisduel' && (
+                  <TetrisDuelArena
+                    mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
+                    theme={theme}
+                    modernDesign={activeDesign}
+                    crtScanlines={crtScanlines}
+                    winScore={winScore}
+                    cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
+                    playerName={user ? callsign : 'Игрок 1'}
+                    onRematchStart={regenerateModernDesign}
+                    onRegenerateModernDesign={regenerateModernDesign}
+                    onRecordResult={handleRecordResult}
+                  />
+                )}
+                {selectedGame === 'mechasumo' && (
+                  <MechaSumoArena
+                    mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
+                    theme={theme}
+                    modernDesign={activeDesign}
+                    crtScanlines={crtScanlines}
+                    winScore={winScore}
+                    cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
+                    playerName={user ? callsign : 'Игрок 1'}
+                    onRematchStart={regenerateModernDesign}
+                    onRegenerateModernDesign={regenerateModernDesign}
+                    onRecordResult={handleRecordResult}
+                  />
+                )}
+                {selectedGame === 'cybervolley' && (
+                  <CyberVolleyArena
+                    mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
+                    theme={theme}
+                    modernDesign={activeDesign}
+                    crtScanlines={crtScanlines}
+                    winScore={winScore}
+                    cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
+                    playerName={user ? callsign : 'Игрок 1'}
+                    onRematchStart={regenerateModernDesign}
+                    onRegenerateModernDesign={regenerateModernDesign}
+                    onRecordResult={handleRecordResult}
+                  />
+                )}
+                {selectedGame === 'glitchrally' && (
+                  <GlitchRallyArena
+                    mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
+                    theme={theme}
+                    modernDesign={activeDesign}
+                    crtScanlines={crtScanlines}
+                    winScore={winScore}
+                    cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
+                    playerName={user ? callsign : 'Игрок 1'}
+                    onRematchStart={regenerateModernDesign}
+                    onRegenerateModernDesign={regenerateModernDesign}
+                    onRecordResult={handleRecordResult}
+                  />
+                )}
+                {selectedGame === 'magnetsoccer' && (
+                  <MagnetSoccerArena
+                    mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
+                    theme={theme}
+                    modernDesign={activeDesign}
+                    crtScanlines={crtScanlines}
+                    winScore={winScore}
+                    cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
+                    playerName={user ? callsign : 'Игрок 1'}
+                    onRematchStart={regenerateModernDesign}
+                    onRegenerateModernDesign={regenerateModernDesign}
+                    onRecordResult={handleRecordResult}
+                  />
+                )}
+                {selectedGame === 'cybertowers' && (
+                  <CyberTowersArena
+                    mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
+                    theme={theme}
+                    modernDesign={activeDesign}
+                    crtScanlines={crtScanlines}
+                    winScore={winScore}
+                    cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
+                    playerName={user ? callsign : 'Игрок 1'}
+                    onRematchStart={regenerateModernDesign}
+                    onRegenerateModernDesign={regenerateModernDesign}
+                    onRecordResult={handleRecordResult}
+                  />
+                )}
+                {selectedGame === 'circuitduel' && (
+                  <CircuitDuelArena
+                    mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
+                    theme={theme}
+                    modernDesign={activeDesign}
+                    crtScanlines={crtScanlines}
+                    winScore={winScore}
+                    cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
+                    playerName={user ? callsign : 'Игрок 1'}
+                    onRematchStart={regenerateModernDesign}
+                    onRegenerateModernDesign={regenerateModernDesign}
+                    onRecordResult={handleRecordResult}
+                  />
+                )}
+                {selectedGame === 'pong' && (
+                  <PongArena
+                    mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
+                    theme={theme}
+                    modernDesign={activeDesign}
+                    crtScanlines={crtScanlines}
+                    winScore={winScore}
+                    cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
+                    playerName={user ? callsign : 'Игрок 1'}
+                    onRematchStart={regenerateModernDesign}
+                    onRegenerateModernDesign={regenerateModernDesign}
+                    onRecordResult={handleRecordResult}
+                    onOpenTokenShop={() => openTokenShop('topup')}
+                  />
+                )}
+                {selectedGame === 'tanks' && (
+                  <TanksArena
+                    mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
+                    theme={theme}
+                    modernDesign={activeDesign}
+                    crtScanlines={crtScanlines}
+                    winScore={winScore}
+                    cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
+                    playerName={user ? callsign : 'Игрок 1'}
+                    onRematchStart={regenerateModernDesign}
+                    onRegenerateModernDesign={regenerateModernDesign}
+                    onRecordResult={handleRecordResult}
+                  />
+                )}
+                {selectedGame === 'bomberman' && (
+                  <BombermanArena
+                    mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
+                    theme={theme}
+                    modernDesign={activeDesign}
+                    crtScanlines={crtScanlines}
+                    winScore={winScore}
+                    cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
+                    playerName={user ? callsign : 'Игрок 1'}
+                    onRematchStart={regenerateModernDesign}
+                    onRegenerateModernDesign={regenerateModernDesign}
+                    onRecordResult={handleRecordResult}
+                  />
+                )}
+                {selectedGame === 'pacman' && (
+                  <PacManArena
+                    mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
+                    theme={theme}
+                    modernDesign={activeDesign}
+                    crtScanlines={crtScanlines}
+                    cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
+                    playerName={user ? callsign : 'Игрок 1'}
+                    onRematchStart={regenerateModernDesign}
+                    onRegenerateModernDesign={regenerateModernDesign}
+                    onRecordResult={handleRecordResult}
+                  />
+                )}
+                {selectedGame === 'asteroids' && (
+                  <AsteroidsArena
+                    mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
+                    theme={theme}
+                    modernDesign={activeDesign}
+                    crtScanlines={crtScanlines}
+                    cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
+                    playerName={user ? callsign : 'Игрок 1'}
+                    onRematchStart={regenerateModernDesign}
+                    onRegenerateModernDesign={regenerateModernDesign}
+                    onRecordResult={handleRecordResult}
+                  />
+                )}
+                {selectedGame === 'breakout' && (
+                  <BreakoutArena
+                    mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
+                    theme={theme}
+                    modernDesign={activeDesign}
+                    crtScanlines={crtScanlines}
+                    cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
+                    playerName={user ? callsign : 'Игрок 1'}
+                    onRematchStart={regenerateModernDesign}
+                    onRegenerateModernDesign={regenerateModernDesign}
+                    onRecordResult={handleRecordResult}
+                  />
+                )}
+                {selectedGame === 'invaders' && (
+                  <InvadersArena
+                    mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
+                    theme={theme}
+                    modernDesign={activeDesign}
+                    crtScanlines={crtScanlines}
+                    cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
+                    playerName={user ? callsign : 'Игрок 1'}
+                    onRematchStart={regenerateModernDesign}
+                    onRegenerateModernDesign={regenerateModernDesign}
+                    onRecordResult={handleRecordResult}
+                  />
+                )}
+                {selectedGame === 'snake' && (
+                  <SnakeArena
+                    mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
+                    theme={theme}
+                    modernDesign={activeDesign}
+                    crtScanlines={crtScanlines}
+                    winScore={winScore}
+                    cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
+                    playerName={user ? callsign : 'Игрок 1'}
+                    onRematchStart={regenerateModernDesign}
+                    onRegenerateModernDesign={regenerateModernDesign}
+                    onRecordResult={handleRecordResult}
+                  />
+                )}
+              </>
             )}
-            {selectedGame === 'pinball' && (
-              <PinballArena
-                mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
-                theme={theme}
-                modernDesign={activeDesign}
-                crtScanlines={crtScanlines}
-                winScore={winScore}
-                cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
-                playerName={user ? callsign : 'Игрок 1'}
-                onRematchStart={regenerateModernDesign}
-                onRegenerateModernDesign={regenerateModernDesign}
-                onRecordResult={handleRecordResult}
-              />
-            )}
-            {selectedGame === 'orbit' && (
-              <OrbitArena
-                mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
-                theme={theme}
-                modernDesign={activeDesign}
-                crtScanlines={crtScanlines}
-                winScore={winScore}
-                cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
-                playerName={user ? callsign : 'Игрок 1'}
-                onRematchStart={regenerateModernDesign}
-                onRegenerateModernDesign={regenerateModernDesign}
-                onRecordResult={handleRecordResult}
-              />
-            )}
-            {selectedGame === 'qix' && (
-              <QixArena
-                mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
-                theme={theme}
-                modernDesign={activeDesign}
-                crtScanlines={crtScanlines}
-                cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
-                playerName={user ? callsign : 'Игрок 1'}
-                myTokens={myTokens}
-                onSpendTokens={handleSpendTokensSync}
-                onRematchStart={regenerateModernDesign}
-                onRegenerateModernDesign={regenerateModernDesign}
-                onRecordResult={handleRecordResult}
-              />
-            )}
-            {selectedGame === 'airhockey' && (
-              <AirHockeyArena
-                mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
-                theme={theme}
-                modernDesign={activeDesign}
-                crtScanlines={crtScanlines}
-                winScore={winScore}
-                cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
-                playerName={user ? callsign : 'Игрок 1'}
-                onRematchStart={regenerateModernDesign}
-                onRegenerateModernDesign={regenerateModernDesign}
-                onRecordResult={handleRecordResult}
-              />
-            )}
-            {selectedGame === 'laserduel' && (
-              <LaserDuelArena
-                mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
-                theme={theme}
-                modernDesign={activeDesign}
-                crtScanlines={crtScanlines}
-                winScore={winScore}
-                cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
-                playerName={user ? callsign : 'Игрок 1'}
-                onRematchStart={regenerateModernDesign}
-                onRegenerateModernDesign={regenerateModernDesign}
-                onRecordResult={handleRecordResult}
-              />
-            )}
-            {selectedGame === 'tetrisduel' && (
-              <TetrisDuelArena
-                mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
-                theme={theme}
-                modernDesign={activeDesign}
-                crtScanlines={crtScanlines}
-                winScore={winScore}
-                cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
-                playerName={user ? callsign : 'Игрок 1'}
-                onRematchStart={regenerateModernDesign}
-                onRegenerateModernDesign={regenerateModernDesign}
-                onRecordResult={handleRecordResult}
-              />
-            )}
-            {selectedGame === 'mechasumo' && (
-              <MechaSumoArena
-                mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
-                theme={theme}
-                modernDesign={activeDesign}
-                crtScanlines={crtScanlines}
-                winScore={winScore}
-                cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
-                playerName={user ? callsign : 'Игрок 1'}
-                onRematchStart={regenerateModernDesign}
-                onRegenerateModernDesign={regenerateModernDesign}
-                onRecordResult={handleRecordResult}
-              />
-            )}
-            {selectedGame === 'cybervolley' && (
-              <CyberVolleyArena
-                mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
-                theme={theme}
-                modernDesign={activeDesign}
-                crtScanlines={crtScanlines}
-                winScore={winScore}
-                cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
-                playerName={user ? callsign : 'Игрок 1'}
-                onRematchStart={regenerateModernDesign}
-                onRegenerateModernDesign={regenerateModernDesign}
-                onRecordResult={handleRecordResult}
-              />
-            )}
-            {selectedGame === 'glitchrally' && (
-              <GlitchRallyArena
-                mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
-                theme={theme}
-                modernDesign={activeDesign}
-                crtScanlines={crtScanlines}
-                winScore={winScore}
-                cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
-                playerName={user ? callsign : 'Игрок 1'}
-                onRematchStart={regenerateModernDesign}
-                onRegenerateModernDesign={regenerateModernDesign}
-                onRecordResult={handleRecordResult}
-              />
-            )}
-            {selectedGame === 'magnetsoccer' && (
-              <MagnetSoccerArena
-                mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
-                theme={theme}
-                modernDesign={activeDesign}
-                crtScanlines={crtScanlines}
-                winScore={winScore}
-                cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
-                playerName={user ? callsign : 'Игрок 1'}
-                onRematchStart={regenerateModernDesign}
-                onRegenerateModernDesign={regenerateModernDesign}
-                onRecordResult={handleRecordResult}
-              />
-            )}
-            {selectedGame === 'cybertowers' && (
-              <CyberTowersArena
-                mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
-                theme={theme}
-                modernDesign={activeDesign}
-                crtScanlines={crtScanlines}
-                winScore={winScore}
-                cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
-                playerName={user ? callsign : 'Игрок 1'}
-                onRematchStart={regenerateModernDesign}
-                onRegenerateModernDesign={regenerateModernDesign}
-                onRecordResult={handleRecordResult}
-              />
-            )}
-            {selectedGame === 'circuitduel' && (
-              <CircuitDuelArena
-                mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
-                theme={theme}
-                modernDesign={activeDesign}
-                crtScanlines={crtScanlines}
-                winScore={winScore}
-                cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
-                playerName={user ? callsign : 'Игрок 1'}
-                onRematchStart={regenerateModernDesign}
-                onRegenerateModernDesign={regenerateModernDesign}
-                onRecordResult={handleRecordResult}
-              />
-            )}
-            {selectedGame === 'pong' && (
-              <PongArena
-                mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
-                theme={theme}
-                modernDesign={activeDesign}
-                crtScanlines={crtScanlines}
-                winScore={winScore}
-                cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
-                playerName={user ? callsign : 'Игрок 1'}
-                onRematchStart={regenerateModernDesign}
-                onRegenerateModernDesign={regenerateModernDesign}
-                onRecordResult={handleRecordResult}
-                onOpenTokenShop={() => openTokenShop('topup')}
-              />
-            )}
-            {selectedGame === 'tanks' && (
-              <TanksArena
-                mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
-                theme={theme}
-                modernDesign={activeDesign}
-                crtScanlines={crtScanlines}
-                winScore={winScore}
-                cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
-                playerName={user ? callsign : 'Игрок 1'}
-                onRematchStart={regenerateModernDesign}
-                onRegenerateModernDesign={regenerateModernDesign}
-                onRecordResult={handleRecordResult}
-              />
-            )}
-            {selectedGame === 'bomberman' && (
-              <BombermanArena
-                mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
-                theme={theme}
-                modernDesign={activeDesign}
-                crtScanlines={crtScanlines}
-                winScore={winScore}
-                cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
-                playerName={user ? callsign : 'Игрок 1'}
-                onRematchStart={regenerateModernDesign}
-                onRegenerateModernDesign={regenerateModernDesign}
-                onRecordResult={handleRecordResult}
-              />
-            )}
-            {selectedGame === 'pacman' && (
-              <PacManArena
-                mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
-                theme={theme}
-                modernDesign={activeDesign}
-                crtScanlines={crtScanlines}
-                cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
-                playerName={user ? callsign : 'Игрок 1'}
-                onRematchStart={regenerateModernDesign}
-                onRegenerateModernDesign={regenerateModernDesign}
-                onRecordResult={handleRecordResult}
-              />
-            )}
-            {selectedGame === 'asteroids' && (
-              <AsteroidsArena
-                mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
-                theme={theme}
-                modernDesign={activeDesign}
-                crtScanlines={crtScanlines}
-                cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
-                playerName={user ? callsign : 'Игрок 1'}
-                onRematchStart={regenerateModernDesign}
-                onRegenerateModernDesign={regenerateModernDesign}
-                onRecordResult={handleRecordResult}
-              />
-            )}
-            {selectedGame === 'breakout' && (
-              <BreakoutArena
-                mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
-                theme={theme}
-                modernDesign={activeDesign}
-                crtScanlines={crtScanlines}
-                cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
-                playerName={user ? callsign : 'Игрок 1'}
-                onRematchStart={regenerateModernDesign}
-                onRegenerateModernDesign={regenerateModernDesign}
-                onRecordResult={handleRecordResult}
-              />
-            )}
-            {selectedGame === 'invaders' && (
-              <InvadersArena
-                mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
-                theme={theme}
-                modernDesign={activeDesign}
-                crtScanlines={crtScanlines}
-                cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
-                playerName={user ? callsign : 'Игрок 1'}
-                onRematchStart={regenerateModernDesign}
-                onRegenerateModernDesign={regenerateModernDesign}
-                onRecordResult={handleRecordResult}
-              />
-            )}
-            {selectedGame === 'snake' && (
-              <SnakeArena
-                mode={activeTab === 'local2p' ? 'local2p' : 'cpu'}
-                theme={theme}
-                modernDesign={activeDesign}
-                crtScanlines={crtScanlines}
-                winScore={winScore}
-                cpuDifficulty={activeTab === 'iigor' ? 'iigor' : cpuDifficulty}
-                playerName={user ? callsign : 'Игрок 1'}
-                onRematchStart={regenerateModernDesign}
-                onRegenerateModernDesign={regenerateModernDesign}
-                onRecordResult={handleRecordResult}
-              />
-            )}
+          </div>
+
+          <GameControlsBar
+            gameId={selectedGame}
+            forgedGame={selectedForgedGame}
+            mode={activeTab === 'local2p' ? 'local2p' : activeTab === 'iigor' ? 'iigor' : 'cpu'}
+            theme={theme}
+            modernDesign={activeDesign}
+            lang={lang}
+            mousePilotEnabled={mousePilotEnabled}
+            onToggleMousePilot={() => setMousePilotEnabled((v) => !v)}
+          />
+
+          <GameCommentsPanel
+            gameId={selectedForgedGame ? selectedForgedGame.id : selectedGame}
+            gameTitle={
+              selectedForgedGame
+                ? lang === 'en'
+                  ? selectedForgedGame.titleEn
+                  : selectedForgedGame.titleRu
+                : GAME_TITLES[selectedGame]
+            }
+            user={user}
+            callsign={callsign}
+            playerAvatar={playerAvatar}
+            theme={theme}
+            modernDesign={activeDesign}
+            captchaVerified={captchaVerified}
+            onCaptchaVerified={handleCaptchaVerified}
+            onRequestSignIn={() => void handleSignIn()}
+          />
           </div>
         )}
 
@@ -2829,6 +3222,8 @@ const App: React.FC = () => {
         theme={theme}
         winScore={winScore}
         selectedGame={selectedGame}
+        forgedGames={forgedGames}
+        agentStatus={dailyAgentStatus}
         onClose={() => setDocsModalOpen(false)}
       />
 

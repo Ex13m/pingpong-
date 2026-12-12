@@ -69,6 +69,10 @@
           "type": "boolean",
           "description": "Explicit GDPR consent flag confirming public nickname/game/stake display."
         },
+        "favoriteGames": {
+          "type": "array",
+          "description": "Bounded list (max 64) of favorited arcade game IDs (built-in or forged:YYYY-MM-DD)."
+        },
         "lastSeenAt": {
           "type": "string",
           "format": "date-time",
@@ -495,6 +499,206 @@
         "device",
         "createdAt"
       ]
+    },
+    "DailyForgedGame": {
+      "title": "DailyForgedGame",
+      "description": "Accumulated AI-scouted playable arcade game forged in the Atari Arcade & Boss I-I-Gor house style.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40,
+          "pattern": "^forged:20[2-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])(_[a-z0-9]{1,8})?$",
+          "description": "Forged game identifier (forged:YYYY-MM-DD or forged:YYYY-MM-DD_2)."
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^20[2-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+          "description": "UTC date key in YYYY-MM-DD format."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Public arcade catalog visibility flag."
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the verified player who synced the daily game."
+        },
+        "createdAtIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40,
+          "description": "ISO timestamp when the game was forged."
+        },
+        "titleRu": { "type": "string", "minLength": 1, "maxLength": 36 },
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 36 },
+        "taglineRu": { "type": "string", "minLength": 1, "maxLength": 56 },
+        "taglineEn": { "type": "string", "minLength": 1, "maxLength": 56 },
+        "inspiredBy": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "genreHookRu": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "genreHookEn": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "searchSummaryRu": { "type": "string", "minLength": 1, "maxLength": 320 },
+        "searchSummaryEn": { "type": "string", "minLength": 1, "maxLength": 320 },
+        "rulesRu": { "type": "string", "minLength": 1, "maxLength": 260 },
+        "rulesEn": { "type": "string", "minLength": 1, "maxLength": 260 },
+        "controlsRu": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "controlsEn": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "archetype": {
+          "type": "string",
+          "enum": ["duel_arena", "ball_sport", "gravity_sling", "trail_racer", "grid_blitz", "swarm_survival"]
+        },
+        "arenaShape": {
+          "type": "string",
+          "enum": ["rect", "circle", "hex", "split"]
+        },
+        "hazardType": {
+          "type": "string",
+          "enum": ["shrinking_ring", "black_holes", "moving_mirrors", "portals", "mines", "wind_gusts", "laser_gates"]
+        },
+        "hazardIntensity": { "type": "number" },
+        "projectileStyle": {
+          "type": "string",
+          "enum": ["laser", "plasma", "disc", "bomb", "wave"]
+        },
+        "bounceCount": { "type": "integer" },
+        "speedScale": { "type": "number" },
+        "gravity": { "type": "number" },
+        "friction": { "type": "number" },
+        "specialAbility": {
+          "type": "string",
+          "enum": ["dash", "magnet", "shield_burst", "teleport", "time_slow", "multishot"]
+        },
+        "specialAbilityNameRu": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "specialAbilityNameEn": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "accentHex": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "secondaryHex": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "bossCheatNameRu": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "bossCheatNameEn": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "bossIntroRu": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "bossIntroEn": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "bossLoseRu": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "bossLoseEn": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "bossWinRu": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "bossWinEn": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "tricks": { "type": "array", "description": "4 player counter-trick objects." },
+        "sources": { "type": "array", "description": "Up to 5 search-grounded discovery source objects." },
+        "modelUsed": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "dateKey", "isPublic", "createdByUid", "createdAtIso",
+        "titleRu", "titleEn", "taglineRu", "taglineEn", "inspiredBy",
+        "genreHookRu", "genreHookEn", "searchSummaryRu", "searchSummaryEn",
+        "rulesRu", "rulesEn", "controlsRu", "controlsEn",
+        "archetype", "arenaShape", "hazardType", "hazardIntensity",
+        "projectileStyle", "bounceCount", "speedScale", "gravity", "friction",
+        "specialAbility", "specialAbilityNameRu", "specialAbilityNameEn",
+        "accentHex", "secondaryHex",
+        "bossCheatNameRu", "bossCheatNameEn",
+        "bossIntroRu", "bossIntroEn", "bossLoseRu", "bossLoseEn", "bossWinRu", "bossWinEn",
+        "tricks", "sources", "modelUsed", "createdAt", "updatedAt"
+      ]
+    },
+    "GameComment": {
+      "title": "GameComment",
+      "description": "Authenticated player comment posted under an arcade game with optional official reply from Boss I-I-Gor.",
+      "type": "object",
+      "properties": {
+        "commentId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^c_[a-zA-Z0-9_\\-]+$",
+          "description": "Unique comment identifier."
+        },
+        "gameId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40,
+          "description": "Built-in ArcadeGameId or forged:YYYY-MM-DD identifier."
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the comment author."
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "description": "Public arcade callsign of the author."
+        },
+        "authorAvatar": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 8192,
+          "description": "Sanitized avatar preset, Google photo URL, or compact thumbnail."
+        },
+        "authorIsBoss": {
+          "type": "boolean",
+          "description": "True only when posted by verified Boss I-I-Gor admin account."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 600,
+          "description": "Plain-text comment body."
+        },
+        "bossReplyText": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 600,
+          "description": "Optional official reply text from Boss I-I-Gor."
+        },
+        "bossReplyAuthor": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 24,
+          "description": "Display callsign for the Boss reply."
+        },
+        "bossReplyAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the Boss reply."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Public visibility flag for game comments."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when comment was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest comment update."
+        }
+      },
+      "required": [
+        "commentId",
+        "gameId",
+        "authorUid",
+        "authorName",
+        "authorAvatar",
+        "authorIsBoss",
+        "text",
+        "bossReplyText",
+        "bossReplyAuthor",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -517,6 +721,14 @@
     "/analytics_visits/{visitId}": {
       "schema": { "$ref": "#/entities/VisitEvent" },
       "description": "Write-only site visit counter log (readable exclusively by admin ex333m@gmail.com)."
+    },
+    "/daily_forged_games/{gameDocId}": {
+      "schema": { "$ref": "#/entities/DailyForgedGame" },
+      "description": "Permanent public archive of accumulated AI-scouted playable arcade games (YYYY-MM-DD and YYYY-MM-DD_N)."
+    },
+    "/game_comments/{commentId}": {
+      "schema": { "$ref": "#/entities/GameComment" },
+      "description": "Public per-game comments from authenticated players with official Boss I-I-Gor replies."
     }
   }
 }
