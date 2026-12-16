@@ -4,22 +4,22 @@
 
 | Date | ID | Game (RU / EN) | Inspired By | Atari 8-Bit Song | Archetype | Boss I-I-Gor Cheat |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-14 | `forged:2026-12-14` | **Астральный Швырятель** / Astral Slinger | Spacewar meets gravity golf in deep neon space. | ♫ Турецкий Марш / Turkish March | `gravity_sling` | И-И-горь Великий |
+| 2026-12-16 | `forged:2026-12-16` | **Неоновый Дрифт** / Neon Drift | Tron Lightcycles | ♫ Турецкий марш / Turkish March | `trail_racer` | И-И-горь: Процессорный Дрифт |
 | 2026-12-12 | `forged:2026-12-12` | **Грави-Воллей 88** / Gravi-Volley 88 | Arcade Volleyball × Slime Volleyball × Rocket League | ♫ Канкан / Can-Can | `ball_sport` | ЧЁРНАЯ ДЫРА И-И-ГОРЯ! |
 | 2026-12-11 | `forged:2026-12-11` | **Диск-Блиц 85** / Disc Blitz 85 | Windjammers × Lethal League × Boomerang Fu | ♫ В пещере горного короля / Hall of the Mountain King | `duel_arena` | ЗЕРКАЛЬНЫЙ ШТОРМ И-И-ГОРЯ! |
 
 ## Detailed Rules, Controls & Atari Chiptunes
 
-### Астральный Швырятель (Astral Slinger) — `forged:2026-12-14`
-- **Date:** 2026-12-14 | **Inspired by:** Spacewar meets gravity golf in deep neon space.
-- **Atari 8-Bit Song:** ♫ Турецкий Марш / Turkish March (Wolfgang Amadeus Mozart, 140 BPM)
-- **Tagline (RU):** Изогните траекторию вокруг сингулярности!
-- **Tagline (EN):** Bend the trajectory around the singularity!
-- **Rules (RU):** Используйте гравитацию черных дыр для запуска снарядов. Обходите препятствия, делайте крит-выстрелы по орбите и уничтожьте противника.
-- **Rules (EN):** Use black hole gravity to sling projectiles. Curve shots around wells for orbital crits and destroy your rival.
-- **Controls (RU):** WASD — движение корабля и прицеливание, Пробел — запуск снаряда, Shift — импульс.
-- **Controls (EN):** WASD - ship movement and aim, Space - sling projectile, Shift - thruster pulse.
-- **Boss I-I-Gor Cheat:** И-И-горь Великий (Ee-Ee-gor the Singular)
+### Неоновый Дрифт (Neon Drift) — `forged:2026-12-16`
+- **Date:** 2026-12-16 | **Inspired by:** Tron Lightcycles
+- **Atari 8-Bit Song:** ♫ Турецкий марш / Turkish March (W. A. Mozart, 140 BPM)
+- **Tagline (RU):** Оставь светящийся след или сгори в пламени!
+- **Tagline (EN):** Leave a glowing trail or burn in flames!
+- **Rules (RU):** Уворачивайся от световых следов противника, подбирай нитро и зажимай соперника в угол арены.
+- **Rules (EN):** Dodge rival light trails, collect nitro boosts, and trap your opponent against the arena walls.
+- **Controls (RU):** Игрок 1: A/D или стрелки Влево/Вправо для поворота, Пробел — Нитро. Игрок 2: J/L или 4/6 на нимпаде
+- **Controls (EN):** Player 1: A/D or Left/Right arrows to turn, Space for Nitro. Player 2: J/L or 4/6 on numpad
+- **Boss I-I-Gor Cheat:** И-И-горь: Процессорный Дрифт (Ee-Ee-gor: CPU Drift Master)
 
 ### Грави-Воллей 88 (Gravi-Volley 88) — `forged:2026-12-12`
 - **Date:** 2026-12-12 | **Inspired by:** Arcade Volleyball × Slime Volleyball × Rocket League
