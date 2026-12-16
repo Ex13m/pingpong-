@@ -2,6 +2,14 @@
 
 > Updated automatically each time the Arcade Agent creates and self-tests a new game + Atari chiptune.
 
+## 2026-12-16 — Квантовый Рывок (Quantum Dash)
+- **Game ID:** `forged:2026-12-16_2`
+- **Inspired by:** TowerFall × Samurai Gunn × Geometry Wars
+- **Atari 8-Bit Song:** ♫ Токката ре минор / Toccata in D Minor (J.S. Bach)
+- **Mechanic:** Сверхбыстрая 1v1 дуэль на шестиугольной арене с движущимися зеркалами и телепортом
+- **Summary (EN):** Hyper-fast 1v1 hex-arena duel with moving mirrors and phase-shift teleportation
+- **Self-Test QA:** Passed (schema, physics bounds, controls, Atari chiptune MIDI, Boss I-I-Gor hooks, simulation smoke test)
+
 ## 2026-12-16 — Неоновый Дрифт (Neon Drift)
 - **Game ID:** `forged:2026-12-16`
 - **Inspired by:** Tron Lightcycles
