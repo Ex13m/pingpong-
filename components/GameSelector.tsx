@@ -49,6 +49,7 @@ interface GameSelectorProps {
   agentLoading: boolean;
   agentError: string | null;
   onRunDailyAgent: (force: boolean, hint?: string) => void;
+  isAdmin?: boolean;
   theme: VisualTheme;
   modernDesign: ModernDesignConfig;
   isIgorMode: boolean;
@@ -260,6 +261,7 @@ export const GameSelector: React.FC<GameSelectorProps> = ({
   agentLoading,
   agentError,
   onRunDailyAgent,
+  isAdmin = false,
   theme,
   modernDesign,
   isIgorMode,
@@ -355,47 +357,49 @@ export const GameSelector: React.FC<GameSelectorProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <input
-            type="text"
-            value={agentHint}
-            onChange={(e) => setAgentHint(e.target.value.slice(0, 60))}
-            placeholder={
-              isEn ? 'Optional genre hint (e.g. disc duel)' : 'Идея для агента (напр. диски)'
-            }
-            aria-label={isEn ? 'Optional theme hint for daily agent' : 'Подсказка темы для ИИ-агента'}
-            className={`h-8 px-2.5 rounded-lg border text-xs w-44 sm:w-52 focus:outline-none ${
-              isAtari
-                ? 'bg-[#120d09] border-[#4b3826] text-[#f4efe6] placeholder:text-[#8f7e6b] focus:border-amber-400'
-                : 'bg-black/50 border-white/15 text-white placeholder:text-slate-400 focus:border-cyan-400'
-            }`}
-          />
-          <button
-            type="button"
-            disabled={agentLoading}
-            onClick={() => {
-              onRunDailyAgent(Boolean(todayGame) || Boolean(agentHint.trim()), agentHint.trim() || undefined);
-            }}
-            className={`h-8 px-3 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-55 ${
-              isAtari
-                ? 'bg-amber-500 hover:bg-amber-400 text-[#14100b]'
-                : 'bg-cyan-400 hover:bg-cyan-300 text-slate-950'
-            }`}
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${agentLoading ? 'animate-spin' : ''}`} />
-            {agentLoading
-              ? isEn
-                ? 'Forging...'
-                : 'Создаю игру...'
-              : todayGame
+        {isAdmin && (
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <input
+              type="text"
+              value={agentHint}
+              onChange={(e) => setAgentHint(e.target.value.slice(0, 60))}
+              placeholder={
+                isEn ? 'Optional genre hint (e.g. disc duel)' : 'Идея для агента (напр. диски)'
+              }
+              aria-label={isEn ? 'Optional theme hint for daily agent' : 'Подсказка темы для ИИ-агента'}
+              className={`h-8 px-2.5 rounded-lg border text-xs w-44 sm:w-52 focus:outline-none ${
+                isAtari
+                  ? 'bg-[#120d09] border-[#4b3826] text-[#f4efe6] placeholder:text-[#8f7e6b] focus:border-amber-400'
+                  : 'bg-black/50 border-white/15 text-white placeholder:text-slate-400 focus:border-cyan-400'
+              }`}
+            />
+            <button
+              type="button"
+              disabled={agentLoading}
+              onClick={() => {
+                onRunDailyAgent(Boolean(todayGame) || Boolean(agentHint.trim()), agentHint.trim() || undefined);
+              }}
+              className={`h-8 px-3 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-55 ${
+                isAtari
+                  ? 'bg-amber-500 hover:bg-amber-400 text-[#14100b]'
+                  : 'bg-cyan-400 hover:bg-cyan-300 text-slate-950'
+              }`}
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${agentLoading ? 'animate-spin' : ''}`} />
+              {agentLoading
                 ? isEn
-                  ? 'Scout New Game'
-                  : 'Найти новую игру'
-                : isEn
-                  ? 'Forge Today’s Game'
-                  : 'Создать игру дня'}
-          </button>
-        </div>
+                  ? 'Forging...'
+                  : 'Создаю игру...'
+                : todayGame
+                  ? isEn
+                    ? 'Scout New Game'
+                    : 'Найти новую игру'
+                  : isEn
+                    ? 'Forge Today’s Game'
+                    : 'Создать игру дня'}
+            </button>
+          </div>
+        )}
       </div>
 
       {agentError && (
@@ -499,9 +503,13 @@ export const GameSelector: React.FC<GameSelectorProps> = ({
             ? isEn
               ? 'No favorite games yet — tap the heart icon on any game card to save it here.'
               : 'В избранном пока пусто — нажмите на сердечко ❤️ прямо на карточке любой игры.'
-            : isEn
-              ? 'No daily agent games yet — click “Forge Today’s Game” above to scout and build one!'
-              : 'Пока нет игр от ежедневного агента — нажмите «Создать игру дня» выше!'}
+            : isAdmin
+              ? isEn
+                ? 'No daily agent games yet — click “Forge Today’s Game” above to scout and build one!'
+                : 'Пока нет игр от ежедневного агента — нажмите «Создать игру дня» выше!'
+              : isEn
+                ? 'New AI-forged arcade games appear here automatically on schedule.'
+                : 'Новые игры от ИИ-агента появляются здесь автоматически по расписанию.'}
         </div>
       )}
 

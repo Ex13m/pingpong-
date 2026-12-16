@@ -10562,6 +10562,144 @@ export const LANGUAGE_CATALOG: readonly BilingualEntry[] = [
     "category": "arenas_hud",
     "ru": "Выход",
     "en": "Exit"
+  },
+  {
+    "id": "daily_forge_v303_001",
+    "category": "arenas_hud",
+    "ru": "💥 ЦЕПНАЯ БОМБА! ГЛИТЧ СОПЕРНИКУ!",
+    "en": "💥 CHAIN BOMB! RIVAL GLITCHED!"
+  },
+  {
+    "id": "daily_forge_v303_002",
+    "category": "arenas_hud",
+    "ru": "⚡ ОВЕРДРАЙВ x3!",
+    "en": "⚡ OVERDRIVE x3!"
+  },
+  {
+    "id": "daily_forge_v303_003",
+    "category": "arenas_hud",
+    "ru": "🛡 ЭНЕРГО-ЩИТ!",
+    "en": "🛡 ENERGY SHIELD!"
+  },
+  {
+    "id": "daily_forge_v303_004",
+    "category": "arenas_hud",
+    "ru": "💚 +35 БРОНИ!",
+    "en": "💚 +35 ARMOR!"
+  },
+  {
+    "id": "daily_forge_v303_005",
+    "category": "arenas_hud",
+    "ru": "🔥 НИТРО-УСКОРЕНИЕ!",
+    "en": "🔥 NITRO BOOST!"
+  },
+  {
+    "id": "daily_forge_v303_006",
+    "category": "arenas_hud",
+    "ru": "⭐ 100 ЭНЕРГОЯДЕР! P1 +1",
+    "en": "⭐ 100 ENERGY CORES! P1 +1"
+  },
+  {
+    "id": "daily_forge_v303_007",
+    "category": "arenas_hud",
+    "ru": "⭐ СОПЕРНИК СОБРАЛ 100 ЯДЕР!",
+    "en": "⭐ RIVAL COLLECTED 100 CORES!"
+  },
+  {
+    "id": "daily_forge_v303_008",
+    "category": "arenas_hud",
+    "ru": "🔥 ОГНЕННОЕ КОЛЬЦО x1.3!",
+    "en": "🔥 FIRE RING x1.3!"
+  },
+  {
+    "id": "daily_forge_v303_009",
+    "category": "arenas_hud",
+    "ru": "⚡ ЛАЗЕРНЫЙ БАРЬЕР! +1",
+    "en": "⚡ LASER GATE KO! +1"
+  },
+  {
+    "id": "daily_forge_v303_010",
+    "category": "arenas_hud",
+    "ru": "⚡ СГОРЕЛ В ЛАЗЕРЕ!",
+    "en": "⚡ HIT BY LASER GATE!"
+  },
+  {
+    "id": "daily_forge_v303_011",
+    "category": "arenas_hud",
+    "ru": "💣 ВЗРЫВНОЙ НОКАУТ! +1",
+    "en": "💣 BLAST KO! +1"
+  },
+  {
+    "id": "daily_forge_v303_012",
+    "category": "arenas_hud",
+    "ru": "💣 ПОДРЫВ БОМБОЙ!",
+    "en": "💣 BLASTED BY BOMB!"
+  },
+  {
+    "id": "daily_forge_v303_013",
+    "category": "arenas_hud",
+    "ru": "⭐ 100 ОЧКОВ ВОЛНЫ! P1 +1",
+    "en": "⭐ 100 WAVE POINTS! P1 +1"
+  },
+  {
+    "id": "daily_forge_v303_014",
+    "category": "arenas_hud",
+    "ru": "⭐ СОПЕРНИК НАБРАЛ 100!",
+    "en": "⭐ RIVAL REACHED 100!"
+  },
+  {
+    "id": "daily_forge_v303_015",
+    "category": "arenas_hud",
+    "ru": "🌟 ОРБИТАЛЬНЫЙ КРИТ x2!",
+    "en": "🌟 ORBITAL CRIT x2!"
+  },
+  {
+    "id": "daily_agent_admin_001",
+    "category": "modals_alerts",
+    "ru": "Запускать генерацию игр может только администратор (Босс).",
+    "en": "Only the administrator (Boss) can trigger game generation."
+  },
+  {
+    "id": "daily_agent_admin_002",
+    "category": "games_selector",
+    "ru": "Новые игры от ИИ-агента появляются здесь автоматически по расписанию.",
+    "en": "New AI-forged arcade games appear here automatically on schedule."
+  },
+  {
+    "id": "daily_agent_admin_003",
+    "category": "modals_alerts",
+    "ru": "Требуется вход в аккаунт Босса (Google Auth).",
+    "en": "Boss account sign-in (Google Auth) is required."
+  },
+  {
+    "id": "daily_agent_admin_004",
+    "category": "modals_alerts",
+    "ru": "Недействительный токен авторизации.",
+    "en": "Invalid authorization token."
+  },
+  {
+    "id": "daily_agent_admin_005",
+    "category": "modals_alerts",
+    "ru": "Серверная проверка авторизации временно недоступна.",
+    "en": "Server authorization verification is temporarily unavailable."
+  },
+  {
+    "id": "daily_agent_admin_006",
+    "category": "modals_alerts",
+    "ru": "Сессия истекла — войдите через Google заново.",
+    "en": "Session expired — please sign in with Google again."
+  },
+  {
+    "id": "daily_agent_admin_007",
+    "category": "modals_alerts",
+    "ru": "Аккаунт не найден или отключён.",
+    "en": "Account not found or disabled."
+  },
+  {
+    "id": "daily_agent_admin_008",
+    "category": "modals_alerts",
+    "ru": "Не удалось проверить права администратора. Попробуйте ещё раз.",
+    "en": "Failed to verify administrator permissions. Please try again."
   }
 ] as const;
 

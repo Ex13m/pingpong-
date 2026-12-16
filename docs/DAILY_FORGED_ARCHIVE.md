@@ -1,10 +1,11 @@
 # Atari Arcade 72 — Daily AI-Forged Games Archive
 
-> Automatically maintained by the Autonomous Arcade Scout & Game Forge Agent. Total accumulated games: **3**.
+> Automatically maintained by the Autonomous Arcade Scout & Game Forge Agent. Total accumulated games: **4**.
 
 | Date | ID | Game (RU / EN) | Inspired By | Atari 8-Bit Song | Archetype | Boss I-I-Gor Cheat |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-16 | `forged:2026-12-16` | **Неоновый Дрифт** / Neon Drift | Tron Lightcycles | ♫ Турецкий марш / Turkish March | `trail_racer` | И-И-горь: Процессорный Дрифт |
+| 2026-12-14 | `forged:2026-12-14` | **Астральный Швырятель** / Astral Slinger | Spacewar × Gravity Golf | ♫ Ода к радости / Ode to Joy | `gravity_sling` | СИНГУЛЯРНОСТЬ И-И-ГОРЯ! |
 | 2026-12-12 | `forged:2026-12-12` | **Грави-Воллей 88** / Gravi-Volley 88 | Arcade Volleyball × Slime Volleyball × Rocket League | ♫ Канкан / Can-Can | `ball_sport` | ЧЁРНАЯ ДЫРА И-И-ГОРЯ! |
 | 2026-12-11 | `forged:2026-12-11` | **Диск-Блиц 85** / Disc Blitz 85 | Windjammers × Lethal League × Boomerang Fu | ♫ В пещере горного короля / Hall of the Mountain King | `duel_arena` | ЗЕРКАЛЬНЫЙ ШТОРМ И-И-ГОРЯ! |
 
@@ -17,9 +18,20 @@
 - **Tagline (EN):** Leave a glowing trail or burn in flames!
 - **Rules (RU):** Уворачивайся от световых следов противника, подбирай нитро и зажимай соперника в угол арены.
 - **Rules (EN):** Dodge rival light trails, collect nitro boosts, and trap your opponent against the arena walls.
-- **Controls (RU):** Игрок 1: A/D или стрелки Влево/Вправо для поворота, Пробел — Нитро. Игрок 2: J/L или 4/6 на нимпаде
-- **Controls (EN):** Player 1: A/D or Left/Right arrows to turn, Space for Nitro. Player 2: J/L or 4/6 on numpad
+- **Controls (RU):** WASD — повороты · Пробел/Shift — Гипер-Рывок · 1–4 — финты против И-И-горя
+- **Controls (EN):** WASD — steer · Space/Shift — Hyper Dash · 1–4 — anti-boss tricks
 - **Boss I-I-Gor Cheat:** И-И-горь: Процессорный Дрифт (Ee-Ee-gor: CPU Drift Master)
+
+### Астральный Швырятель (Astral Slinger) — `forged:2026-12-14`
+- **Date:** 2026-12-14 | **Inspired by:** Spacewar × Gravity Golf
+- **Atari 8-Bit Song:** ♫ Ода к радости / Ode to Joy (Ludwig van Beethoven, 134 BPM)
+- **Tagline (RU):** Изогните траекторию вокруг сингулярности!
+- **Tagline (EN):** Bend the trajectory around the singularity!
+- **Rules (RU):** Используй гравитацию чёрных дыр и порталы для запуска бомб. Закручивай выстрелы по орбите ради x2 крит-урона!
+- **Rules (EN):** Use black hole gravity and portals to sling bombs. Curve shots around wells for x2 orbital crits!
+- **Controls (RU):** WASD — движение и прицел · Пробел — запуск снаряда · Shift — Хроно-Ядро · 1–4 — финты
+- **Controls (EN):** WASD — move & aim · Space — sling bomb · Shift — Chrono Core · 1–4 — tricks
+- **Boss I-I-Gor Cheat:** СИНГУЛЯРНОСТЬ И-И-ГОРЯ! (I-I-GOR SINGULARITY!)
 
 ### Грави-Воллей 88 (Gravi-Volley 88) — `forged:2026-12-12`
 - **Date:** 2026-12-12 | **Inspired by:** Arcade Volleyball × Slime Volleyball × Rocket League

@@ -15,6 +15,7 @@ import {
   renderAutoChangelogMarkdown,
   renderForgedArchiveMarkdown,
 } from './server/githubAutoPublish.ts';
+import { verifyAdminRequestHeader } from './server/adminAuth.ts';
 
 const PORT = Number(process.env.PORT || 3000);
 const IS_PROD = process.env.NODE_ENV === 'production';
@@ -196,6 +197,11 @@ async function startServer() {
   });
 
   app.post('/api/daily-agent/sync', async (req: Request, res: Response) => {
+    const authCheck = await verifyAdminRequestHeader(req.headers.authorization);
+    if (!authCheck.ok) {
+      res.status(authCheck.status).json({ ok: false, error: authCheck.error });
+      return;
+    }
     await hydrateForgedGamesFromFirestoreOnce();
     const incoming = Array.isArray(req.body?.games) ? req.body.games.slice(0, 100) : [];
     mergeExternalForgedGames(incoming);
@@ -203,6 +209,16 @@ async function startServer() {
   });
 
   app.post('/api/daily-agent/run', async (req: Request, res: Response) => {
+    const authCheck = await verifyAdminRequestHeader(req.headers.authorization);
+    if (!authCheck.ok) {
+      res.status(authCheck.status).json({
+        ok: false,
+        error: authCheck.error,
+        status: getDailyAgentStatus(),
+      });
+      return;
+    }
+
     try {
       const force = req.body?.force === true;
       const hint = typeof req.body?.hint === 'string' ? req.body.hint.slice(0, 80) : '';

@@ -10,6 +10,14 @@
 - **Summary (EN):** Lightcycle cyber-drift duel with nitro boosts and smart wall cutoffs
 - **Self-Test QA:** Passed (schema, physics bounds, controls, Atari chiptune MIDI, Boss I-I-Gor hooks, simulation smoke test)
 
+## 2026-12-14 — Астральный Швырятель (Astral Slinger)
+- **Game ID:** `forged:2026-12-14`
+- **Inspired by:** Spacewar × Gravity Golf
+- **Atari 8-Bit Song:** ♫ Ода к радости / Ode to Joy (Ludwig van Beethoven)
+- **Mechanic:** Орбитальная дуэль с чёрными дырами, порталами и x2 критами по орбите.
+- **Summary (EN):** Orbital duel with black holes, portals, and x2 critical curvature shots.
+- **Self-Test QA:** Passed (schema, physics bounds, controls, Atari chiptune MIDI, Boss I-I-Gor hooks, simulation smoke test)
+
 ## 2026-12-12 — Грави-Воллей 88 (Gravi-Volley 88)
 - **Game ID:** `forged:2026-12-12`
 - **Inspired by:** Arcade Volleyball × Slime Volleyball × Rocket League

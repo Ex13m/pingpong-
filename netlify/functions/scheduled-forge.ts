@@ -24,5 +24,5 @@ export default async function handler(): Promise<void> {
 }
 
 export const config = {
-  schedule: '5 0 */3 * *',
+  schedule: '5 0 */2 * *',
 };

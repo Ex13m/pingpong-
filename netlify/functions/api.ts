@@ -10,6 +10,7 @@ import {
   renderAutoChangelogMarkdown,
   renderForgedArchiveMarkdown,
 } from '../../server/githubAutoPublish.ts';
+import { verifyAdminRequestHeader } from '../../server/adminAuth.ts';
 
 const CAPTCHA_HMAC_SECRET = process.env.CAPTCHA_SECRET || crypto.randomBytes(32).toString('hex');
 const CAPTCHA_TTL_MS = 5 * 60 * 1000;
@@ -213,6 +214,10 @@ export default async function handler(req: Request): Promise<Response> {
   }
 
   if (pathname === '/api/daily-agent/sync' && method === 'POST') {
+    const authCheck = await verifyAdminRequestHeader(req.headers.get('authorization'));
+    if (!authCheck.ok) {
+      return jsonResponse({ ok: false, error: authCheck.error }, authCheck.status);
+    }
     await hydrateForgedGamesFromFirestoreOnce();
     const body = await parseJsonBody(req);
     const incoming = body && Array.isArray(body.games) ? body.games.slice(0, 100) : [];
@@ -221,6 +226,13 @@ export default async function handler(req: Request): Promise<Response> {
   }
 
   if (pathname === '/api/daily-agent/run' && method === 'POST') {
+    const authCheck = await verifyAdminRequestHeader(req.headers.get('authorization'));
+    if (!authCheck.ok) {
+      return jsonResponse(
+        { ok: false, error: authCheck.error, status: getDailyAgentStatus() },
+        authCheck.status
+      );
+    }
     const body = await parseJsonBody(req);
     if (!body) {
       return jsonResponse({ ok: false, error: 'Некорректный JSON-запрос.' }, 400);

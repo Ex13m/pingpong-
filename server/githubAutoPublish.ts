@@ -100,9 +100,37 @@ export function writeLocalGeneratedDocs(games: ForgedGameSpec[]): void {
   }
 }
 
+function normalizeGitHubRepo(raw: string | undefined): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '';
+  const stripped = trimmed
+    .replace(/^https?:\/\/(www\.)?github\.com\//i, '')
+    .replace(/^github\.com\//i, '')
+    .replace(/\.git$/i, '')
+    .replace(/^\/+|\/+$/g, '');
+  const parts = stripped.split('/').filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0]}/${parts[1]}`;
+  }
+  return stripped;
+}
+
+function getGitHubToken(): string {
+  return (
+    process.env.GITHUB_TOKEN?.trim() ||
+    process.env.NETLIFY_GITHUB_TOKEN?.trim() ||
+    process.env.netlifyarcadeagent?.trim() ||
+    ''
+  );
+}
+
+function getGitHubRepo(): string {
+  return normalizeGitHubRepo(process.env.GITHUB_REPO || process.env.GITHUBREPO);
+}
+
 export function isGitHubAutoPublishConfigured(): boolean {
-  const token = process.env.GITHUB_TOKEN?.trim() || '';
-  const repo = process.env.GITHUB_REPO?.trim() || '';
+  const token = getGitHubToken();
+  const repo = getGitHubRepo();
   return Boolean(token) && /^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(repo);
 }
 
@@ -117,12 +145,16 @@ export interface GitHubHealthStatus {
 }
 
 export async function checkGitHubConnection(): Promise<GitHubHealthStatus> {
-  const token = process.env.GITHUB_TOKEN?.trim() || '';
-  const repo = process.env.GITHUB_REPO?.trim() || '';
+  const token = getGitHubToken();
+  const repo = getGitHubRepo();
   const branchRaw = process.env.GITHUB_BRANCH?.trim() || 'main';
   const branch = /^[a-zA-Z0-9_./-]+$/.test(branchRaw) ? branchRaw : 'main';
 
-  if (!token || !/^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(repo)) {
+  const hasValidRepo = /^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(repo);
+  if (!token || !hasValidRepo) {
+    const missing: string[] = [];
+    if (!token) missing.push('GITHUB_TOKEN');
+    if (!hasValidRepo) missing.push('GITHUB_REPO');
     return {
       configured: false,
       repo: repo || null,
@@ -130,7 +162,7 @@ export async function checkGitHubConnection(): Promise<GitHubHealthStatus> {
       reachable: false,
       branchExists: false,
       canPush: false,
-      error: 'GITHUB_TOKEN or GITHUB_REPO is not configured',
+      error: `${missing.join(' and ')} not configured`,
     };
   }
 
@@ -253,6 +285,53 @@ async function upsertGitHubFile(params: {
   return putJson.commit?.html_url ?? null;
 }
 
+async function fetchRemoteGitHubGames(
+  token: string,
+  repo: string,
+  branch: string
+): Promise<ForgedGameSpec[]> {
+  try {
+    const apiUrl = `https://api.github.com/repos/${repo}/contents/data/daily-forged-games.json?ref=${encodeURIComponent(branch)}`;
+    const headers: Record<string, string> = {
+      Accept: 'application/vnd.github+json',
+      'User-Agent': 'Atari-Arcade-72-Daily-Agent',
+      'X-GitHub-Api-Version': '2022-11-28',
+    };
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+    const res = await fetch(apiUrl, {
+      method: 'GET',
+      headers,
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!res.ok) return [];
+    const json = (await res.json()) as { content?: string; encoding?: string };
+    if (typeof json.content !== 'string') return [];
+    const decoded = Buffer.from(json.content.replace(/\s+/g, ''), 'base64').toString('utf8');
+    const parsed: unknown = JSON.parse(decoded);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is ForgedGameSpec =>
+        Boolean(item) &&
+        typeof item === 'object' &&
+        typeof (item as ForgedGameSpec).id === 'string' &&
+        typeof (item as ForgedGameSpec).dateKey === 'string'
+    );
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchLatestGitHubGames(): Promise<ForgedGameSpec[]> {
+  const repo = getGitHubRepo();
+  if (!/^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(repo)) return [];
+  const token = getGitHubToken();
+  const branchRaw = process.env.GITHUB_BRANCH?.trim() || 'main';
+  const branch = /^[a-zA-Z0-9_./-]+$/.test(branchRaw) ? branchRaw : 'main';
+  return fetchRemoteGitHubGames(token, repo, branch);
+}
+
 /**
  * Automatically writes updated local docs and (when GITHUB_TOKEN + GITHUB_REPO are set)
  * commits the updated game archive + docs + changelog directly to GitHub via the REST API.
@@ -263,8 +342,8 @@ export async function publishForgedReleaseArtifacts(
 ): Promise<GitHubPublishResult> {
   writeLocalGeneratedDocs(allGames);
 
-  const token = process.env.GITHUB_TOKEN?.trim() || '';
-  const repo = process.env.GITHUB_REPO?.trim() || '';
+  const token = getGitHubToken();
+  const repo = getGitHubRepo();
   const branchRaw = process.env.GITHUB_BRANCH?.trim() || 'main';
   const branch = /^[a-zA-Z0-9_./-]+$/.test(branchRaw) ? branchRaw : 'main';
 
@@ -278,10 +357,20 @@ export async function publishForgedReleaseArtifacts(
     };
   }
 
+  // Merge with existing GitHub archive so a cold container never drops previously published games
+  const remoteGames = await fetchRemoteGitHubGames(token, repo, branch);
+  const byId = new Map<string, ForgedGameSpec>();
+  for (const g of remoteGames) byId.set(g.id, g);
+  for (const g of allGames) byId.set(g.id, g);
+  byId.set(newGame.id, newGame);
+  const mergedGames = Array.from(byId.values())
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, 100);
+
   const commitMsg = `chore(daily-agent): add ${newGame.titleEn} (${newGame.id}) + update docs`;
-  const archiveJson = JSON.stringify(allGames, null, 2);
-  const archiveMd = renderForgedArchiveMarkdown(allGames);
-  const changelogMd = renderAutoChangelogMarkdown(allGames);
+  const archiveJson = JSON.stringify(mergedGames, null, 2);
+  const archiveMd = renderForgedArchiveMarkdown(mergedGames);
+  const changelogMd = renderAutoChangelogMarkdown(mergedGames);
 
   try {
     await upsertGitHubFile({

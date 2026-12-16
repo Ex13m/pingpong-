@@ -15,6 +15,7 @@ import type {
 } from '../types.ts';
 
 import {
+  fetchLatestGitHubGames,
   isGitHubAutoPublishConfigured,
   publishForgedReleaseArtifacts,
 } from './githubAutoPublish.ts';
@@ -33,17 +34,17 @@ function parsePositiveIntEnv(name: string, fallback: number, min: number, max: n
 }
 
 export function getAgentIntervalDays(): number {
-  // Default: 1 auto-generated game every 3 days (~10 games/month) to preserve monthly token budget
-  return parsePositiveIntEnv('AGENT_INTERVAL_DAYS', 3, 1, 30);
+  // Default: 1 auto-generated game every 2 days (~15 games/month) — lively cadence within monthly free token budget
+  return parsePositiveIntEnv('AGENT_INTERVAL_DAYS', 2, 1, 30);
 }
 
 export function getAgentMonthlyLimit(): number {
-  // Hard cap: max 12 games per calendar month so monthly Gemini token quota is never exceeded
-  return parsePositiveIntEnv('AGENT_MAX_MONTHLY_GAMES', 12, 1, 60);
+  // Hard cap: max 16 games per calendar month so monthly Gemini token quota is never exceeded
+  return parsePositiveIntEnv('AGENT_MAX_MONTHLY_GAMES', 16, 1, 60);
 }
 
 export function getAgentDailyLimit(): number {
-  return parsePositiveIntEnv('AGENT_MAX_DAILY_GAMES', 1, 1, 5);
+  return parsePositiveIntEnv('AGENT_MAX_DAILY_GAMES', 2, 1, 5);
 }
 
 const EXISTING_ARCADE_GAMES = [
@@ -117,7 +118,8 @@ const DAILY_SCOUT_ANGLES = [
 
 let gamesCache: ForgedGameSpec[] = [];
 let cacheLoaded = false;
-let firestoreHydrated = false;
+let lastExternalHydrateMs = 0;
+const EXTERNAL_HYDRATE_TTL_MS = 2 * 60 * 1000;
 let firestoreHydratePromise: Promise<void> | null = null;
 let isRunning = false;
 let lastRunAt: string | null = null;
@@ -633,65 +635,75 @@ function decodeFirestoreValue(val: unknown): unknown {
  */
 export async function hydrateForgedGamesFromFirestoreOnce(): Promise<void> {
   loadStoreFromDisk();
-  if (firestoreHydrated) return;
+  if (Date.now() - lastExternalHydrateMs < EXTERNAL_HYDRATE_TTL_MS) return;
   if (firestoreHydratePromise) return firestoreHydratePromise;
 
   firestoreHydratePromise = (async () => {
     try {
+      const mergedIncoming: unknown[] = [];
+
+      // 1. Hydrate latest games from GitHub archive (if configured) so newly auto-committed games appear immediately
+      const ghGames = await fetchLatestGitHubGames().catch(() => [] as ForgedGameSpec[]);
+      if (ghGames.length > 0) {
+        mergedIncoming.push(...ghGames);
+      }
+
+      // 2. Hydrate from Firestore public /daily_forged_games archive
       const cfgPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
-      if (!fs.existsSync(cfgPath)) return;
-      const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8')) as {
-        projectId?: string;
-        apiKey?: string;
-        firestoreDatabaseId?: string;
-      };
-      if (!cfg.projectId || !cfg.apiKey || !cfg.firestoreDatabaseId) return;
-
-      const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(cfg.projectId)}/databases/${encodeURIComponent(cfg.firestoreDatabaseId)}/documents:runQuery?key=${encodeURIComponent(cfg.apiKey)}`;
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          structuredQuery: {
-            from: [{ collectionId: 'daily_forged_games' }],
-            where: {
-              fieldFilter: {
-                field: { fieldPath: 'isPublic' },
-                op: 'EQUAL',
-                value: { booleanValue: true },
+      if (fs.existsSync(cfgPath)) {
+        const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8')) as {
+          projectId?: string;
+          apiKey?: string;
+          firestoreDatabaseId?: string;
+        };
+        if (cfg.projectId && cfg.apiKey && cfg.firestoreDatabaseId) {
+          const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(cfg.projectId)}/databases/${encodeURIComponent(cfg.firestoreDatabaseId)}/documents:runQuery?key=${encodeURIComponent(cfg.apiKey)}`;
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              structuredQuery: {
+                from: [{ collectionId: 'daily_forged_games' }],
+                where: {
+                  fieldFilter: {
+                    field: { fieldPath: 'isPublic' },
+                    op: 'EQUAL',
+                    value: { booleanValue: true },
+                  },
+                },
+                limit: MAX_STORED_GAMES,
               },
-            },
-            limit: MAX_STORED_GAMES,
-          },
-        }),
-        signal: AbortSignal.timeout(8000),
-      });
+            }),
+            signal: AbortSignal.timeout(8000),
+          });
 
-      if (!res.ok) return;
-      const rows = (await res.json()) as Array<{
-        document?: { fields?: Record<string, unknown> };
-      }>;
-      const hydrated: unknown[] = [];
-      for (const row of rows) {
-        const fields = row.document?.fields;
-        if (!fields) continue;
-        const plain: Record<string, unknown> = {};
-        for (const [k, v] of Object.entries(fields)) {
-          plain[k] = decodeFirestoreValue(v);
+          if (res.ok) {
+            const rows = (await res.json()) as Array<{
+              document?: { fields?: Record<string, unknown> };
+            }>;
+            for (const row of rows) {
+              const fields = row.document?.fields;
+              if (!fields) continue;
+              const plain: Record<string, unknown> = {};
+              for (const [k, v] of Object.entries(fields)) {
+                plain[k] = decodeFirestoreValue(v);
+              }
+              if (typeof plain.createdAtIso === 'string') {
+                plain.createdAt = plain.createdAtIso;
+              }
+              mergedIncoming.push(plain);
+            }
+          }
         }
-        if (typeof plain.createdAtIso === 'string') {
-          plain.createdAt = plain.createdAtIso;
-        }
-        hydrated.push(plain);
       }
-      if (hydrated.length > 0) {
-        mergeExternalForgedGames(hydrated);
-        console.log(`[DailyAgent] Hydrated ${hydrated.length} archived forged game(s) from Firestore.`);
+
+      if (mergedIncoming.length > 0) {
+        mergeExternalForgedGames(mergedIncoming);
       }
-      firestoreHydrated = true;
+      lastExternalHydrateMs = Date.now();
     } catch (err) {
       console.warn(
-        '[DailyAgent] Firestore archive hydration skipped:',
+        '[DailyAgent] External archive hydration skipped:',
         err instanceof Error ? err.message : err
       );
     } finally {
@@ -975,32 +987,36 @@ export async function runDailyGameForgeAgent(options?: {
       const enumAbilities = VALID_ABILITIES.filter((ab) => !recentAbilities.has(ab));
       const finalEnumAbilities = enumAbilities.length > 0 ? enumAbilities : VALID_ABILITIES;
 
+      const recentProjectiles = new Set(gamesCache.slice(0, 2).map((g) => g.projectileStyle));
+      const enumProjectiles = VALID_PROJECTILES.filter((p) => !recentProjectiles.has(p));
+      const finalEnumProjectiles = enumProjectiles.length > 0 ? enumProjectiles : VALID_PROJECTILES;
+
       const recentColors = gamesCache
         .slice(0, 3)
         .map((g) => `${g.accentHex}/${g.secondaryHex}`)
         .join(', ');
 
       // Single-call economical JSON game blueprint forge (uses gemini-3.5-flash-lite + ThinkingLevel.MINIMAL)
-      const forgePrompt = `Forge ONE original playable 1v1 arcade game blueprint in "Atari Arcade 72 & Boss I-I-Gor" style (${todayKey}), PLUS one famous recognizable classical/folk/retro song arranged in authentic Atari 8-bit chiptune MIDI.
+      const forgePrompt = `Forge ONE genuinely fun, inventive, visually unforgettable 1v1 arcade game blueprint in "Atari Arcade 72 & Boss I-I-Gor" style (${todayKey}), PLUS one famous recognizable classical/folk/retro song arranged in authentic Atari 8-bit chiptune MIDI.
 ${
   scoutBrief
     ? `Scout inspiration:\n${scoutBrief}\n`
-    : `Theme angle: "${angle}".${safeHint ? ` User spotlight: "${safeHint}".` : ''}\nAvoid duplicating: ${EXISTING_ARCADE_GAMES.join(', ')}.${previouslyForged ? ` Recent: ${previouslyForged}.` : ''}\nDraw inspiration from a real cult/retro/indie 1v1 arcade game and invent a fresh mechanical twist.\n`
+    : `Theme angle: "${angle}".${safeHint ? ` User spotlight: "${safeHint}".` : ''}\nAvoid duplicating: ${EXISTING_ARCADE_GAMES.join(', ')}.${previouslyForged ? ` Recent: ${previouslyForged}.` : ''}\nDraw inspiration from a beloved cult retro/indie arcade hit (e.g., Nidhogg, Windjammers, TowerFall, Lumines, Geometry Wars, Spacewar, WarioWare, Lethal League, Super Crate Box, Ballblazers, Joust) and invent a bold mechanical hook.\n`
 }
 Allowed fresh archetypes for THIS game (MUST pick one of these, strictly different from recent games): ${enumArchetypes.join(', ')}.
-Archetype reference:
-- "duel_arena": top-down 2D combat (WASD move, Space fire, Shift ability; ricochet/ring/mines/portals/mirrors/gates)
-- "ball_sport": 2D cyber court sport (side-view gravity volley with gravity>=0.55 or top-down puck/ball goals with gravity<=0.2)
-- "gravity_sling": curved orbital/ballistic shot duel around gravity wells/black holes/winds
-- "trail_racer": high-speed laser-trail / cyber-drift duel with nitro & traps
-- "grid_blitz": twin split-screen competitive puzzle-action boards sending hazards
-- "swarm_survival": dual-pilot bullet-hell wave duel
+Archetype reference (each has its OWN dedicated visual engine & unique mechanics):
+- "duel_arena": high-speed top-down combat with cover, powerup drops, angled hex/ring/portal ricochets, distinct laser/disc/bomb/wave weapons
+- "ball_sport": expressive 2D cyber sport (gravity volley with gravity>=0.55 & bonus fire-ring over net, OR top-down turbo puck/ball goals with gravity<=0.2)
+- "gravity_sling": orbital slingshot duel with giant swirling black holes, live curved trajectory preview, and x2 Orbital Crit damage when bending shots around gravity wells
+- "trail_racer": high-speed Tron lightcycle cyber-drift duel with golden Nitro Boost pads and smart light-wall cutoffs
+- "grid_blitz": twin 5x5 cyberpunk speed-puzzle duel with Gold x2 tiles, Bomb Chain tiles that send Glitch Locks to rival, and combo streaks
+- "swarm_survival": escalating Wave 1/2/3+ arcade bullet-hell score race with Chasers, Shielded Bombers, Star-Turrets, and Energy Core pickups
 
 Rules:
-1. Short punchy bilingual Russian + English cabinet titles (2-3 words max). Keep texts concise.
+1. Short punchy bilingual Russian + English cabinet titles (2-3 words max). Make the flavor & boss lines witty and memorable!
 2. Boss name: "И-И-горь" (RU) / "Ee-Ee-gor" (EN).
 3. Exactly 4 tricks (keys 1..4) mapped to ["power", "shield", "freeze", "ultimate"] with costs 25-50.
-4. Pick a FRESH vibrant neon hex color pair (accentHex, secondaryHex) visually distinct from recent palettes${recentColors ? ` (${recentColors})` : ''}, and accurate controlsRu/controlsEn matching the chosen archetype.
+4. Pick a FRESH high-contrast neon hex color pair (accentHex, secondaryHex) visually distinct from recent palettes${recentColors ? ` (${recentColors})` : ''}, and accurate controlsRu/controlsEn matching the chosen archetype.
 5. atariSong: Pick a DIFFERENT famous recognizable classical/folk/retro melody (avoid Bella Ciao, Korobeiniki, Kalinka${usedSongs ? `, and ${usedSongs}` : ''}) such as Turkish March, Ode to Joy, Für Elise, Flight of the Bumblebee, Sabre Dance, Can-Can, Katyusha, William Tell Overture, Carmen Habanera, Swan Lake, Toccata in D Minor, Entertainer, Greensleeves, etc. Provide accurate 32-element leadMidi (MIDI 55..84, 0=rest) and 32-element bassMidi (MIDI 36..58, 0=rest) plus bpm (115..165).`;
 
       const responseSchema = {
@@ -1034,7 +1050,7 @@ Rules:
               hazardIntensity: { type: Type.NUMBER },
               projectileStyle: {
                 type: Type.STRING,
-                enum: VALID_PROJECTILES,
+                enum: finalEnumProjectiles,
               },
               bounceCount: { type: Type.INTEGER },
               speedScale: { type: Type.NUMBER },

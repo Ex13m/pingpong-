@@ -655,7 +655,7 @@ service cloud.firestore {
 
       allow list: if existing().isPublic == true;
 
-      allow create: if isVerified() &&
+      allow create: if isAdmin() &&
         isValidForgedDocId(gameDocId) &&
         isValidForgedKeys(incoming()) &&
         isValidForgedMeta(incoming()) &&

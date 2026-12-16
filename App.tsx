@@ -1571,12 +1571,22 @@ const App: React.FC = () => {
 
   const handleRunDailyAgent = useCallback(
     async (force: boolean, hint?: string) => {
+      if (!isAdmin || !user) {
+        setAgentError(
+          translateText('Запускать генерацию игр может только администратор (Босс).', lang)
+        );
+        return;
+      }
       setAgentLoading(true);
       setAgentError(null);
       try {
+        const idToken = await user.getIdToken();
         const res = await fetch('/api/daily-agent/run', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${idToken}`,
+          },
           body: JSON.stringify({ force, hint: hint || undefined }),
         });
         const data = await readJsonSafely<{
@@ -1601,7 +1611,7 @@ const App: React.FC = () => {
           setDailyAgentStatus({ ...data.status, games: merged });
         }
         if (data.game) {
-          if (user?.emailVerified && !savedToFirestoreIdsRef.current.has(data.game.id)) {
+          if (user.emailVerified && !savedToFirestoreIdsRef.current.has(data.game.id)) {
             void saveDailyForgedGame(user, data.game).then((ok) => {
               if (ok && data.game) savedToFirestoreIdsRef.current.add(data.game.id);
             });
@@ -1623,7 +1633,7 @@ const App: React.FC = () => {
         setAgentLoading(false);
       }
     },
-    [user, lang, triggerStinger, handleTrackChange]
+    [isAdmin, user, lang, triggerStinger, handleTrackChange]
   );
 
   // Hydrate Daily Forged Games from bundled archive + backend + permanent Firestore archive on mount
@@ -1643,25 +1653,8 @@ const App: React.FC = () => {
           savedToFirestoreIdsRef.current.add(fg.id);
         }
 
-        let latestStatus: DailyAgentStatus | null =
+        const latestStatus: DailyAgentStatus | null =
           apiRes && typeof apiRes === 'object' && Array.isArray(apiRes.games) ? apiRes : null;
-
-        const seedToSync = mergeForgedGameLists(BUNDLED_FORGED_GAMES, firestoreGames);
-        if (latestStatus && seedToSync.length > 0) {
-          try {
-            const syncRes = await fetch('/api/daily-agent/sync', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ games: seedToSync }),
-            });
-            const synced = syncRes.ok ? await readJsonSafely<DailyAgentStatus>(syncRes) : null;
-            if (synced && Array.isArray(synced.games)) {
-              latestStatus = synced;
-            }
-          } catch {
-            // Fall through to client-side merge below
-          }
-        }
 
         const mergedList = mergeForgedGameLists(
           BUNDLED_FORGED_GAMES,
@@ -1692,9 +1685,9 @@ const App: React.FC = () => {
     }
   }, [forgedGames]);
 
-  // Persist ALL unsaved accumulated forged games to Firestore once a verified user is signed in
+  // Persist unsaved accumulated forged games to Firestore when signed in as verified Admin/Boss
   useEffect(() => {
-    if (!user?.emailVerified || forgedGames.length === 0) return;
+    if (!isAdmin || !user?.emailVerified || forgedGames.length === 0) return;
     const unsaved = forgedGames.filter((g) => !savedToFirestoreIdsRef.current.has(g.id));
     if (unsaved.length === 0) return;
     let cancelled = false;
@@ -1710,7 +1703,7 @@ const App: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [user, forgedGames]);
+  }, [isAdmin, user, forgedGames]);
 
   const avatarDirectory = useMemo(() => {
     const map: Record<string, string> = {};
@@ -2476,6 +2469,7 @@ const App: React.FC = () => {
               agentLoading={agentLoading}
               agentError={agentError}
               onRunDailyAgent={(force, hint) => void handleRunDailyAgent(force, hint)}
+              isAdmin={isAdmin}
               theme={theme}
               modernDesign={activeDesign}
               isIgorMode={isIgorTab}
