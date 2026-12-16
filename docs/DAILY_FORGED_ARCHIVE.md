@@ -1,15 +1,27 @@
 # Atari Arcade 72 — Daily AI-Forged Games Archive
 
-> Automatically maintained by the Autonomous Arcade Scout & Game Forge Agent. Total accumulated games: **4**.
+> Automatically maintained by the Autonomous Arcade Scout & Game Forge Agent. Total accumulated games: **5**.
 
 | Date | ID | Game (RU / EN) | Inspired By | Atari 8-Bit Song | Archetype | Boss I-I-Gor Cheat |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-16 | `forged:2026-12-16_2` | **Квантовый Рывок** / Quantum Dash | TowerFall × Samurai Gunn × Geometry Wars | ♫ Токката ре минор / Toccata in D Minor | `duel_arena` | Зеркальный Сбой |
 | 2026-12-16 | `forged:2026-12-16` | **Неоновый Дрифт** / Neon Drift | Tron Lightcycles | ♫ Турецкий марш / Turkish March | `trail_racer` | И-И-горь: Процессорный Дрифт |
 | 2026-12-14 | `forged:2026-12-14` | **Астральный Швырятель** / Astral Slinger | Spacewar × Gravity Golf | ♫ Ода к радости / Ode to Joy | `gravity_sling` | СИНГУЛЯРНОСТЬ И-И-ГОРЯ! |
 | 2026-12-12 | `forged:2026-12-12` | **Грави-Воллей 88** / Gravi-Volley 88 | Arcade Volleyball × Slime Volleyball × Rocket League | ♫ Канкан / Can-Can | `ball_sport` | ЧЁРНАЯ ДЫРА И-И-ГОРЯ! |
 | 2026-12-11 | `forged:2026-12-11` | **Диск-Блиц 85** / Disc Blitz 85 | Windjammers × Lethal League × Boomerang Fu | ♫ В пещере горного короля / Hall of the Mountain King | `duel_arena` | ЗЕРКАЛЬНЫЙ ШТОРМ И-И-ГОРЯ! |
 
 ## Detailed Rules, Controls & Atari Chiptunes
+
+### Квантовый Рывок (Quantum Dash) — `forged:2026-12-16_2`
+- **Date:** 2026-12-16 | **Inspired by:** TowerFall × Samurai Gunn × Geometry Wars
+- **Atari 8-Bit Song:** ♫ Токката ре минор / Toccata in D Minor (J.S. Bach, 132 BPM)
+- **Tagline (RU):** Минимализм, зеркала и фазовый клинок
+- **Tagline (EN):** Minimalism, mirrors, and phase blades
+- **Rules (RU):** Порази И-И-горя волновым клинком, используя рикошеты от движущихся зеркал и телепортацию. Побеждает первый, кто наберёт 5 фрагов!
+- **Rules (EN):** Strike Ee-Ee-gor with wave-blades using moving mirror ricochets and phase teleports. First to 5 frags wins!
+- **Controls (RU):** WASD / Стрелки — движение, Пробел — выстрел волной, E / Shift — фазовый телепорт, 1-4 — трюки
+- **Controls (EN):** WASD / Arrows — move, Space — fire wave-blade, E / Shift — phase teleport, 1-4 — tricks
+- **Boss I-I-Gor Cheat:** Зеркальный Сбой (Mirror Glitch)
 
 ### Неоновый Дрифт (Neon Drift) — `forged:2026-12-16`
 - **Date:** 2026-12-16 | **Inspired by:** Tron Lightcycles
