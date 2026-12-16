@@ -2,12 +2,12 @@
 
 > Updated automatically each time the Arcade Agent creates and self-tests a new game + Atari chiptune.
 
-## 2026-12-14 — Астральный Швырятель (Astral Slinger)
-- **Game ID:** `forged:2026-12-14`
-- **Inspired by:** Spacewar meets gravity golf in deep neon space.
-- **Atari 8-Bit Song:** ♫ Турецкий Марш / Turkish March (Wolfgang Amadeus Mozart)
-- **Mechanic:** Орбитальная дуэль с черными дырами и критами.
-- **Summary (EN):** Orbital duel with black holes and critical curvature shots.
+## 2026-12-16 — Неоновый Дрифт (Neon Drift)
+- **Game ID:** `forged:2026-12-16`
+- **Inspired by:** Tron Lightcycles
+- **Atari 8-Bit Song:** ♫ Турецкий марш / Turkish March (W. A. Mozart)
+- **Mechanic:** Дуэль световых мотоциклов с лазерными отсечками и нитро-ускорителями
+- **Summary (EN):** Lightcycle cyber-drift duel with nitro boosts and smart wall cutoffs
 - **Self-Test QA:** Passed (schema, physics bounds, controls, Atari chiptune MIDI, Boss I-I-Gor hooks, simulation smoke test)
 
 ## 2026-12-12 — Грави-Воллей 88 (Gravi-Volley 88)
