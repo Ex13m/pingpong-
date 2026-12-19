@@ -2,6 +2,14 @@
 
 > Updated automatically each time the Arcade Agent creates and self-tests a new game + Atari chiptune.
 
+## 2026-12-19 — Неон Сквош (Neon Squash)
+- **Game ID:** `forged:2026-12-19`
+- **Inspired by:** Ballblazers × Windjammers
+- **Atari 8-Bit Song:** ♫ Полет Шмеля / Flight of the Bumblebee (Nikolai Rimsky-Korsakov)
+- **Mechanic:** Аркадный спорт с высокой гравитацией и огненными кольцами над сеткой
+- **Summary (EN):** Arcade sports action with high gravity and fiery hoops over the net
+- **Self-Test QA:** Passed (schema, physics bounds, controls, Atari chiptune MIDI, Boss I-I-Gor hooks, simulation smoke test)
+
 ## 2026-12-16 — Квантовый Рывок (Quantum Dash)
 - **Game ID:** `forged:2026-12-16_2`
 - **Inspired by:** TowerFall × Samurai Gunn × Geometry Wars
