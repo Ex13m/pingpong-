@@ -1,9 +1,10 @@
 # Atari Arcade 72 — Daily AI-Forged Games Archive
 
-> Automatically maintained by the Autonomous Arcade Scout & Game Forge Agent. Total accumulated games: **5**.
+> Automatically maintained by the Autonomous Arcade Scout & Game Forge Agent. Total accumulated games: **6**.
 
 | Date | ID | Game (RU / EN) | Inspired By | Atari 8-Bit Song | Archetype | Boss I-I-Gor Cheat |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-19 | `forged:2026-12-19` | **Неон Сквош** / Neon Squash | Ballblazers × Windjammers | ♫ Полет Шмеля / Flight of the Bumblebee | `ball_sport` | И-И-горь |
 | 2026-12-16 | `forged:2026-12-16_2` | **Квантовый Рывок** / Quantum Dash | TowerFall × Samurai Gunn × Geometry Wars | ♫ Токката ре минор / Toccata in D Minor | `duel_arena` | Зеркальный Сбой |
 | 2026-12-16 | `forged:2026-12-16` | **Неоновый Дрифт** / Neon Drift | Tron Lightcycles | ♫ Турецкий марш / Turkish March | `trail_racer` | И-И-горь: Процессорный Дрифт |
 | 2026-12-14 | `forged:2026-12-14` | **Астральный Швырятель** / Astral Slinger | Spacewar × Gravity Golf | ♫ Ода к радости / Ode to Joy | `gravity_sling` | СИНГУЛЯРНОСТЬ И-И-ГОРЯ! |
@@ -11,6 +12,17 @@
 | 2026-12-11 | `forged:2026-12-11` | **Диск-Блиц 85** / Disc Blitz 85 | Windjammers × Lethal League × Boomerang Fu | ♫ В пещере горного короля / Hall of the Mountain King | `duel_arena` | ЗЕРКАЛЬНЫЙ ШТОРМ И-И-ГОРЯ! |
 
 ## Detailed Rules, Controls & Atari Chiptunes
+
+### Неон Сквош (Neon Squash) — `forged:2026-12-19`
+- **Date:** 2026-12-19 | **Inspired by:** Ballblazers × Windjammers
+- **Atari 8-Bit Song:** ♫ Полет Шмеля / Flight of the Bumblebee (Nikolai Rimsky-Korsakov, 150 BPM)
+- **Tagline (RU):** Отбей кибер-мяч сквозь гравитационный шторм!
+- **Tagline (EN):** Smash the cyber ball through the gravity sto
+- **Rules (RU):** Забивайте мяч в ворота соперника. Мяч ускоряется при каждом ударе. Игрок с наибольшим счетом побеждает по истечении времени.
+- **Rules (EN):** Score the ball into the opponent's goal. The ball accelerates with every hit. The player with the highest score wins when time expires.
+- **Controls (RU):** WASD / Стрелки для перемещения, Пробел для удара, Shift для рывка
+- **Controls (EN):** WASD / Arrows to move, Space to strike, Shift to dash
+- **Boss I-I-Gor Cheat:** И-И-горь (Ee-Ee-gor)
 
 ### Квантовый Рывок (Quantum Dash) — `forged:2026-12-16_2`
 - **Date:** 2026-12-16 | **Inspired by:** TowerFall × Samurai Gunn × Geometry Wars
