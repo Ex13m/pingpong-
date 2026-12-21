@@ -2,6 +2,14 @@
 
 > Updated automatically each time the Arcade Agent creates and self-tests a new game + Atari chiptune.
 
+## 2026-12-21 — Астрал Бросок (Astral Sling)
+- **Game ID:** `forged:2026-12-21`
+- **Inspired by:** Spacewar x Gravity Golf
+- **Atari 8-Bit Song:** ♫ Турецкий марш / Turkish March (W. A. Mozart)
+- **Mechanic:** Искривляй лучи вокруг черных дыр ради критического урона
+- **Summary (EN):** Bend beams around black holes for orbital critical damage
+- **Self-Test QA:** Passed (schema, physics bounds, controls, Atari chiptune MIDI, Boss I-I-Gor hooks, simulation smoke test)
+
 ## 2026-12-19 — Неон Сквош (Neon Squash)
 - **Game ID:** `forged:2026-12-19`
 - **Inspired by:** Ballblazers × Windjammers
