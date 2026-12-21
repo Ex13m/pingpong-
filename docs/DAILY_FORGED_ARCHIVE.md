@@ -1,9 +1,10 @@
 # Atari Arcade 72 — Daily AI-Forged Games Archive
 
-> Automatically maintained by the Autonomous Arcade Scout & Game Forge Agent. Total accumulated games: **6**.
+> Automatically maintained by the Autonomous Arcade Scout & Game Forge Agent. Total accumulated games: **7**.
 
 | Date | ID | Game (RU / EN) | Inspired By | Atari 8-Bit Song | Archetype | Boss I-I-Gor Cheat |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-21 | `forged:2026-12-21` | **Астрал Бросок** / Astral Sling | Spacewar x Gravity Golf | ♫ Турецкий марш / Turkish March | `gravity_sling` | И-И-горь |
 | 2026-12-19 | `forged:2026-12-19` | **Неон Сквош** / Neon Squash | Ballblazers × Windjammers | ♫ Полет Шмеля / Flight of the Bumblebee | `ball_sport` | И-И-горь |
 | 2026-12-16 | `forged:2026-12-16_2` | **Квантовый Рывок** / Quantum Dash | TowerFall × Samurai Gunn × Geometry Wars | ♫ Токката ре минор / Toccata in D Minor | `duel_arena` | Зеркальный Сбой |
 | 2026-12-16 | `forged:2026-12-16` | **Неоновый Дрифт** / Neon Drift | Tron Lightcycles | ♫ Турецкий марш / Turkish March | `trail_racer` | И-И-горь: Процессорный Дрифт |
@@ -12,6 +13,17 @@
 | 2026-12-11 | `forged:2026-12-11` | **Диск-Блиц 85** / Disc Blitz 85 | Windjammers × Lethal League × Boomerang Fu | ♫ В пещере горного короля / Hall of the Mountain King | `duel_arena` | ЗЕРКАЛЬНЫЙ ШТОРМ И-И-ГОРЯ! |
 
 ## Detailed Rules, Controls & Atari Chiptunes
+
+### Астрал Бросок (Astral Sling) — `forged:2026-12-21`
+- **Date:** 2026-12-21 | **Inspired by:** Spacewar x Gravity Golf
+- **Atari 8-Bit Song:** ♫ Турецкий марш / Turkish March (W. A. Mozart, 140 BPM)
+- **Tagline (RU):** Гравитационная дуэль на орбите
+- **Tagline (EN):** Orbital gravity slingshot duel
+- **Rules (RU):** Запускайте снаряды сквозь гравитационные аномалии. Обход черной дыры удваивает урон.
+- **Rules (EN):** Launch projectiles through gravity wells. Orbiting a black hole doubles your damage.
+- **Controls (RU):** WASD для наведения, Пробел для броска гравитационного снаряда.
+- **Controls (EN):** WASD to aim, Space to release gravity sling projectile.
+- **Boss I-I-Gor Cheat:** И-И-горь (Ee-Ee-gor)
 
 ### Неон Сквош (Neon Squash) — `forged:2026-12-19`
 - **Date:** 2026-12-19 | **Inspired by:** Ballblazers × Windjammers
