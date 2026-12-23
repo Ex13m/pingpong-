@@ -2,6 +2,14 @@
 
 > Updated automatically each time the Arcade Agent creates and self-tests a new game + Atari chiptune.
 
+## 2026-12-23 — Кибер След (Cyber Trail)
+- **Game ID:** `forged:2026-12-23`
+- **Inspired by:** Tron Lightcycles x Snake
+- **Atari 8-Bit Song:** ♫ Танец маленьких лебедей / Swan Lake Dance (Pyotr Ilyich Tchaikovsky)
+- **Mechanic:** Световые мотоциклы с турбо-ускорителями и умными ловушками из стен.
+- **Summary (EN):** High-speed lightcycle cyber-drift duel with nitro pads and smart wall cutoffs.
+- **Self-Test QA:** Passed (schema, physics bounds, controls, Atari chiptune MIDI, Boss I-I-Gor hooks, simulation smoke test)
+
 ## 2026-12-21 — Астрал Бросок (Astral Sling)
 - **Game ID:** `forged:2026-12-21`
 - **Inspired by:** Spacewar x Gravity Golf
