@@ -1,9 +1,10 @@
 # Atari Arcade 72 — Daily AI-Forged Games Archive
 
-> Automatically maintained by the Autonomous Arcade Scout & Game Forge Agent. Total accumulated games: **7**.
+> Automatically maintained by the Autonomous Arcade Scout & Game Forge Agent. Total accumulated games: **8**.
 
 | Date | ID | Game (RU / EN) | Inspired By | Atari 8-Bit Song | Archetype | Boss I-I-Gor Cheat |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-23 | `forged:2026-12-23` | **Кибер След** / Cyber Trail | Tron Lightcycles x Snake | ♫ Танец маленьких лебедей / Swan Lake Dance | `trail_racer` | И-И-горь Бот |
 | 2026-12-21 | `forged:2026-12-21` | **Астрал Бросок** / Astral Sling | Spacewar x Gravity Golf | ♫ Турецкий марш / Turkish March | `gravity_sling` | И-И-горь |
 | 2026-12-19 | `forged:2026-12-19` | **Неон Сквош** / Neon Squash | Ballblazers × Windjammers | ♫ Полет Шмеля / Flight of the Bumblebee | `ball_sport` | И-И-горь |
 | 2026-12-16 | `forged:2026-12-16_2` | **Квантовый Рывок** / Quantum Dash | TowerFall × Samurai Gunn × Geometry Wars | ♫ Токката ре минор / Toccata in D Minor | `duel_arena` | Зеркальный Сбой |
@@ -13,6 +14,17 @@
 | 2026-12-11 | `forged:2026-12-11` | **Диск-Блиц 85** / Disc Blitz 85 | Windjammers × Lethal League × Boomerang Fu | ♫ В пещере горного короля / Hall of the Mountain King | `duel_arena` | ЗЕРКАЛЬНЫЙ ШТОРМ И-И-ГОРЯ! |
 
 ## Detailed Rules, Controls & Atari Chiptunes
+
+### Кибер След (Cyber Trail) — `forged:2026-12-23`
+- **Date:** 2026-12-23 | **Inspired by:** Tron Lightcycles x Snake
+- **Atari 8-Bit Song:** ♫ Танец маленьких лебедей / Swan Lake Dance (Pyotr Ilyich Tchaikovsky, 132 BPM)
+- **Tagline (RU):** Оставь свой след в вечности или врежься в ст
+- **Tagline (EN):** Leave your light trail or crash into a wall!
+- **Rules (RU):** Управляйте световым байком, оставляя за собой опасный след. Используйте дрифт для крутых поворотов, подбирайте нитро-ускорители и загоните соперника в угол его собственной или вашей стены!
+- **Rules (EN):** Pilot your lightcycle leaving a deadly trail behind. Use drift for sharp turns, collect nitro boosts, and trap your rival into corners of walls!
+- **Controls (RU):** Игрок 1: Стрелки / A-D (поворот), Пробел (Дрифт). Игрок 2: Мышь / J-L (поворот), K (Дрифт).
+- **Controls (EN):** Player 1: Arrow keys / A-D (Steer), Space (Drift). Player 2: J-L (Steer), K (Drift).
+- **Boss I-I-Gor Cheat:** И-И-горь Бот (Ee-Ee-gor Bot)
 
 ### Астрал Бросок (Astral Sling) — `forged:2026-12-21`
 - **Date:** 2026-12-21 | **Inspired by:** Spacewar x Gravity Golf
