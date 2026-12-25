@@ -2,6 +2,14 @@
 
 > Updated automatically each time the Arcade Agent creates and self-tests a new game + Atari chiptune.
 
+## 2026-12-25 — Нео Сборка (Neo Blitz)
+- **Game ID:** `forged:2026-12-25`
+- **Inspired by:** Lumines x Puyo Puyo
+- **Atari 8-Bit Song:** ♫ Турецкий марш / Turkish March (W. A. Mozart)
+- **Mechanic:** Дуэль на разделенных сетках 5х5 с цепными взрывами и передачей блоков помех!
+- **Summary (EN):** Dual 5x5 grid puzzle combat with chain reactions and glitch locks!
+- **Self-Test QA:** Passed (schema, physics bounds, controls, Atari chiptune MIDI, Boss I-I-Gor hooks, simulation smoke test)
+
 ## 2026-12-23 — Кибер След (Cyber Trail)
 - **Game ID:** `forged:2026-12-23`
 - **Inspired by:** Tron Lightcycles x Snake
