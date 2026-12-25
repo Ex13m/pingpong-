@@ -1,9 +1,10 @@
 # Atari Arcade 72 — Daily AI-Forged Games Archive
 
-> Automatically maintained by the Autonomous Arcade Scout & Game Forge Agent. Total accumulated games: **8**.
+> Automatically maintained by the Autonomous Arcade Scout & Game Forge Agent. Total accumulated games: **9**.
 
 | Date | ID | Game (RU / EN) | Inspired By | Atari 8-Bit Song | Archetype | Boss I-I-Gor Cheat |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-25 | `forged:2026-12-25` | **Нео Сборка** / Neo Blitz | Lumines x Puyo Puyo | ♫ Турецкий марш / Turkish March | `grid_blitz` | И-И-горь Мастер Сетки |
 | 2026-12-23 | `forged:2026-12-23` | **Кибер След** / Cyber Trail | Tron Lightcycles x Snake | ♫ Танец маленьких лебедей / Swan Lake Dance | `trail_racer` | И-И-горь Бот |
 | 2026-12-21 | `forged:2026-12-21` | **Астрал Бросок** / Astral Sling | Spacewar x Gravity Golf | ♫ Турецкий марш / Turkish March | `gravity_sling` | И-И-горь |
 | 2026-12-19 | `forged:2026-12-19` | **Неон Сквош** / Neon Squash | Ballblazers × Windjammers | ♫ Полет Шмеля / Flight of the Bumblebee | `ball_sport` | И-И-горь |
@@ -14,6 +15,17 @@
 | 2026-12-11 | `forged:2026-12-11` | **Диск-Блиц 85** / Disc Blitz 85 | Windjammers × Lethal League × Boomerang Fu | ♫ В пещере горного короля / Hall of the Mountain King | `duel_arena` | ЗЕРКАЛЬНЫЙ ШТОРМ И-И-ГОРЯ! |
 
 ## Detailed Rules, Controls & Atari Chiptunes
+
+### Нео Сборка (Neo Blitz) — `forged:2026-12-25`
+- **Date:** 2026-12-25 | **Inspired by:** Lumines x Puyo Puyo
+- **Atari 8-Bit Song:** ♫ Турецкий марш / Turkish March (W. A. Mozart, 140 BPM)
+- **Tagline (RU):** Собери сет быстрее соперника в кибер-сетке!
+- **Tagline (EN):** Assemble the cyber grid before your rival!
+- **Rules (RU):** Составляйте комбинации цветных блоков на поле 5х5. Уничтожение блоков отправляет Глитч-Замки в сетку противника. Побеждает тот, кто заполнит поле соперника доверху.
+- **Rules (EN):** Form color matches on a 5x5 grid. Clearing lines sends Glitch Locks to your rival's board. The game ends when a player's grid overflows.
+- **Controls (RU):** Игрок 1: WASD для перемещения курсора, Пробел для вращения блока. Игрок 2: Стрелки, Ввод для вращения.
+- **Controls (EN):** Player 1: WASD to move cursor, Space to rotate block. Player 2: Arrow keys, Enter to rotate.
+- **Boss I-I-Gor Cheat:** И-И-горь Мастер Сетки (Ee-Ee-gor Gridmaster)
 
 ### Кибер След (Cyber Trail) — `forged:2026-12-23`
 - **Date:** 2026-12-23 | **Inspired by:** Tron Lightcycles x Snake
