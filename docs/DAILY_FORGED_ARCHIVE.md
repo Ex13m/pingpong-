@@ -1,9 +1,10 @@
 # Atari Arcade 72 — Daily AI-Forged Games Archive
 
-> Automatically maintained by the Autonomous Arcade Scout & Game Forge Agent. Total accumulated games: **9**.
+> Automatically maintained by the Autonomous Arcade Scout & Game Forge Agent. Total accumulated games: **10**.
 
 | Date | ID | Game (RU / EN) | Inspired By | Atari 8-Bit Song | Archetype | Boss I-I-Gor Cheat |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-27 | `forged:2026-12-27` | **Неон Нидхогг** / Neon Nidhogg | Nidhogg x Lethal League | ♫ Турецкий марш / Turkish March | `duel_arena` | И-И-горь Великий |
 | 2026-12-25 | `forged:2026-12-25` | **Нео Сборка** / Neo Blitz | Lumines x Puyo Puyo | ♫ Турецкий марш / Turkish March | `grid_blitz` | И-И-горь Мастер Сетки |
 | 2026-12-23 | `forged:2026-12-23` | **Кибер След** / Cyber Trail | Tron Lightcycles x Snake | ♫ Танец маленьких лебедей / Swan Lake Dance | `trail_racer` | И-И-горь Бот |
 | 2026-12-21 | `forged:2026-12-21` | **Астрал Бросок** / Astral Sling | Spacewar x Gravity Golf | ♫ Турецкий марш / Turkish March | `gravity_sling` | И-И-горь |
@@ -15,6 +16,17 @@
 | 2026-12-11 | `forged:2026-12-11` | **Диск-Блиц 85** / Disc Blitz 85 | Windjammers × Lethal League × Boomerang Fu | ♫ В пещере горного короля / Hall of the Mountain King | `duel_arena` | ЗЕРКАЛЬНЫЙ ШТОРМ И-И-ГОРЯ! |
 
 ## Detailed Rules, Controls & Atari Chiptunes
+
+### Неон Нидхогг (Neon Nidhogg) — `forged:2026-12-27`
+- **Date:** 2026-12-27 | **Inspired by:** Nidhogg x Lethal League
+- **Atari 8-Bit Song:** ♫ Турецкий марш / Turkish March (Wolfgang Amadeus Mozart, 140 BPM)
+- **Tagline (RU):** Пробейся к победе сквозь лазерную арэну!
+- **Tagline (EN):** Fierce fencing duels in a cyber-arena!
+- **Rules (RU):** Побеждает тот, кто пересечет границу противника. Удерживайте кнопку спецприема для щита.
+- **Rules (EN):** Reach the enemy zone to win. Hold special ability for temporary directional shield.
+- **Controls (RU):** WASD — движение, J — удар клинком, K — бросок лазера, L — рывок
+- **Controls (EN):** WASD - move, J - sword strike, K - throw laser disc, L - dash
+- **Boss I-I-Gor Cheat:** И-И-горь Великий (Ee-Ee-gor the Great)
 
 ### Нео Сборка (Neo Blitz) — `forged:2026-12-25`
 - **Date:** 2026-12-25 | **Inspired by:** Lumines x Puyo Puyo
