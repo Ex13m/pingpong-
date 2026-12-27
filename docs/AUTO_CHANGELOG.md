@@ -2,6 +2,14 @@
 
 > Updated automatically each time the Arcade Agent creates and self-tests a new game + Atari chiptune.
 
+## 2026-12-27 — Неон Нидхогг (Neon Nidhogg)
+- **Game ID:** `forged:2026-12-27`
+- **Inspired by:** Nidhogg x Lethal League
+- **Atari 8-Bit Song:** ♫ Турецкий марш / Turkish March (Wolfgang Amadeus Mozart)
+- **Mechanic:** Динамичная дуэль с мгновенным воскрешением и сменой фронта атаки при каждом убийстве
+- **Summary (EN):** High-octane duel with instant respawns and shifting battlelines on every kill
+- **Self-Test QA:** Passed (schema, physics bounds, controls, Atari chiptune MIDI, Boss I-I-Gor hooks, simulation smoke test)
+
 ## 2026-12-25 — Нео Сборка (Neo Blitz)
 - **Game ID:** `forged:2026-12-25`
 - **Inspired by:** Lumines x Puyo Puyo
