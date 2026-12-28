@@ -368,6 +368,8 @@ export async function publishForgedReleaseArtifacts(
     .slice(0, 100);
 
   const commitMsg = `chore(daily-agent): add ${newGame.titleEn} (${newGame.id}) + update docs`;
+  // Each contents API call pushes separately. Only the game data needs a deploy.
+  const docsCommitMsg = `${commitMsg} [skip netlify]`;
   const archiveJson = JSON.stringify(mergedGames, null, 2);
   const archiveMd = renderForgedArchiveMarkdown(mergedGames);
   const changelogMd = renderAutoChangelogMarkdown(mergedGames);
@@ -387,7 +389,7 @@ export async function publishForgedReleaseArtifacts(
       branch,
       filePath: 'docs/DAILY_FORGED_ARCHIVE.md',
       contentUtf8: archiveMd,
-      commitMessage: commitMsg,
+      commitMessage: docsCommitMsg,
     });
     const lastCommitUrl = await upsertGitHubFile({
       token,
@@ -395,7 +397,7 @@ export async function publishForgedReleaseArtifacts(
       branch,
       filePath: 'docs/AUTO_CHANGELOG.md',
       contentUtf8: changelogMd,
-      commitMessage: commitMsg,
+      commitMessage: docsCommitMsg,
     });
 
     const pushedAt = new Date().toISOString();
