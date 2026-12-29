@@ -2,6 +2,14 @@
 
 > Updated automatically each time the Arcade Agent creates and self-tests a new game + Atari chiptune.
 
+## 2026-12-29 — Магнитный Путь (Magnetic Track)
+- **Game ID:** `forged:2026-12-29`
+- **Inspired by:** Ballblazers × Windjammers
+- **Atari 8-Bit Song:** ♫ К Элизе / Fur Elise (Ludwig van Beethoven)
+- **Mechanic:** Кибернетический спорт с гравитационным притяжением и ускорением
+- **Summary (EN):** Cybernetic sport featuring gravitational pull and high-speed acceleration
+- **Self-Test QA:** Passed (schema, physics bounds, controls, Atari chiptune MIDI, Boss I-I-Gor hooks, simulation smoke test)
+
 ## 2026-12-27 — Неон Нидхогг (Neon Nidhogg)
 - **Game ID:** `forged:2026-12-27`
 - **Inspired by:** Nidhogg x Lethal League
