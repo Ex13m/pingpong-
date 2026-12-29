@@ -1,9 +1,10 @@
 # Atari Arcade 72 — Daily AI-Forged Games Archive
 
-> Automatically maintained by the Autonomous Arcade Scout & Game Forge Agent. Total accumulated games: **10**.
+> Automatically maintained by the Autonomous Arcade Scout & Game Forge Agent. Total accumulated games: **11**.
 
 | Date | ID | Game (RU / EN) | Inspired By | Atari 8-Bit Song | Archetype | Boss I-I-Gor Cheat |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-29 | `forged:2026-12-29` | **Магнитный Путь** / Magnetic Track | Ballblazers × Windjammers | ♫ К Элизе / Fur Elise | `ball_sport` | И-И-горь |
 | 2026-12-27 | `forged:2026-12-27` | **Неон Нидхогг** / Neon Nidhogg | Nidhogg x Lethal League | ♫ Турецкий марш / Turkish March | `duel_arena` | И-И-горь Великий |
 | 2026-12-25 | `forged:2026-12-25` | **Нео Сборка** / Neo Blitz | Lumines x Puyo Puyo | ♫ Турецкий марш / Turkish March | `grid_blitz` | И-И-горь Мастер Сетки |
 | 2026-12-23 | `forged:2026-12-23` | **Кибер След** / Cyber Trail | Tron Lightcycles x Snake | ♫ Танец маленьких лебедей / Swan Lake Dance | `trail_racer` | И-И-горь Бот |
@@ -16,6 +17,17 @@
 | 2026-12-11 | `forged:2026-12-11` | **Диск-Блиц 85** / Disc Blitz 85 | Windjammers × Lethal League × Boomerang Fu | ♫ В пещере горного короля / Hall of the Mountain King | `duel_arena` | ЗЕРКАЛЬНЫЙ ШТОРМ И-И-ГОРЯ! |
 
 ## Detailed Rules, Controls & Atari Chiptunes
+
+### Магнитный Путь (Magnetic Track) — `forged:2026-12-29`
+- **Date:** 2026-12-29 | **Inspired by:** Ballblazers × Windjammers
+- **Atari 8-Bit Song:** ♫ К Элизе / Fur Elise (Ludwig van Beethoven, 130 BPM)
+- **Tagline (RU):** Сражение нано-шаров в гравитационном вихре
+- **Tagline (EN):** Nano-ball combat inside a gravity vortex
+- **Rules (RU):** Забросьте тяжелый плазменный мяч в ворота соперника быстрее, чем время истечет. Используйте гравитационные зоны для обманных маневров.
+- **Rules (EN):** Score the heavy plasma ball into opponent's goal before time runs out. Use gravity wells for trick shots.
+- **Controls (RU):** WASD для перемещения, Пробел для удара или притяжения мяча, Shift для супер-рывка
+- **Controls (EN):** WASD to move, Space to strike or pull the ball, Shift for super dash
+- **Boss I-I-Gor Cheat:** И-И-горь (Ee-Ee-gor)
 
 ### Неон Нидхогг (Neon Nidhogg) — `forged:2026-12-27`
 - **Date:** 2026-12-27 | **Inspired by:** Nidhogg x Lethal League
