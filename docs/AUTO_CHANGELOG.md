@@ -2,6 +2,14 @@
 
 > Updated automatically each time the Arcade Agent creates and self-tests a new game + Atari chiptune.
 
+## 2026-12-31 — Звёздный Рой (Star Swarm 72)
+- **Game ID:** `forged:2026-12-31`
+- **Inspired by:** Geometry Wars × Super Crate Box
+- **Atari 8-Bit Song:** ♫ Танец с саблями / Sabre Dance (Aram Khachaturian)
+- **Mechanic:** Аркадная гонка на выживание с нарастающими волнами врагов и сбором энергоядер.
+- **Summary (EN):** Escalating wave-based bullet-hell score race with energy core pickups.
+- **Self-Test QA:** Passed (schema, physics bounds, controls, Atari chiptune MIDI, Boss I-I-Gor hooks, simulation smoke test)
+
 ## 2026-12-29 — Магнитный Путь (Magnetic Track)
 - **Game ID:** `forged:2026-12-29`
 - **Inspired by:** Ballblazers × Windjammers
