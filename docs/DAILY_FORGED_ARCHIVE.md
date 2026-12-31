@@ -4,7 +4,7 @@
 
 | Date | ID | Game (RU / EN) | Inspired By | Atari 8-Bit Song | Archetype | Boss I-I-Gor Cheat |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-31 | `forged:2026-12-31` | **Звёздный Рой** / Star Swarm 72 | Geometry Wars × Super Crate Box | ♫ Танец с саблями / Sabre Dance | `swarm_survival` | Протокол Роя |
+| 2026-12-31 | `forged:2026-12-31` | **Звездный Рывок** / Star Dash | Geometry Wars × Super Crate Box | ♫ Танец с саблями / Sabre Dance | `swarm_survival` | Рой-Матрица |
 | 2026-12-29 | `forged:2026-12-29` | **Магнитный Путь** / Magnetic Track | Ballblazers × Windjammers | ♫ К Элизе / Fur Elise | `ball_sport` | И-И-горь |
 | 2026-12-27 | `forged:2026-12-27` | **Неон Нидхогг** / Neon Nidhogg | Nidhogg x Lethal League | ♫ Турецкий марш / Turkish March | `duel_arena` | И-И-горь Великий |
 | 2026-12-25 | `forged:2026-12-25` | **Нео Сборка** / Neo Blitz | Lumines x Puyo Puyo | ♫ Турецкий марш / Turkish March | `grid_blitz` | И-И-горь Мастер Сетки |
@@ -19,16 +19,16 @@
 
 ## Detailed Rules, Controls & Atari Chiptunes
 
-### Звёздный Рой (Star Swarm 72) — `forged:2026-12-31`
+### Звездный Рывок (Star Dash) — `forged:2026-12-31`
 - **Date:** 2026-12-31 | **Inspired by:** Geometry Wars × Super Crate Box
-- **Atari 8-Bit Song:** ♫ Танец с саблями / Sabre Dance (Aram Khachaturian, 155 BPM)
-- **Tagline (RU):** Выживи в рое, хватай ядра, обгони И-И-горя!
-- **Tagline (EN):** Survive the swarm, grab cores, outscore Ee-E
-- **Rules (RU):** Уничтожайте волны врагов, собирайте энергоядра для очков и не дайте рою зажать вас в угол. Побеждает тот, кто наберёт больше очков!
-- **Rules (EN):** Blast escalating enemy waves, collect energy cores for bonus points, and avoid getting cornered. Highest score wins!
-- **Controls (RU):** WASD / Стрелки — движение, Мышь / Пробел — огонь, Shift — рывок, 1-4 — трюки.
-- **Controls (EN):** WASD / Arrows — move, Mouse / Space — shoot, Shift — dash, 1-4 — tricks.
-- **Boss I-I-Gor Cheat:** Протокол Роя (Swarm Protocol)
+- **Atari 8-Bit Song:** ♫ Танец с саблями / Sabre Dance (Aram Khachaturian, 156 BPM)
+- **Tagline (RU):** Удерживай ритм, обгоняй смерть в рое!
+- **Tagline (EN):** Hold the rhythm, outrun death in the swarm!
+- **Rules (RU):** Собирай энергоядра, уклоняйся от роя и переживи соперника в нарастающих волнах.
+- **Rules (EN):** Collect energy cores, dodge the swarm, and outlast your rival in escalating waves.
+- **Controls (RU):** WASD — движение, Пробел — выстрел, Shift — Телепорт, 1-4 — трюки.
+- **Controls (EN):** WASD — move, Space — shoot, Shift — Teleport, 1-4 — tricks.
+- **Boss I-I-Gor Cheat:** Рой-Матрица (Swarm-Matrix)
 
 ### Магнитный Путь (Magnetic Track) — `forged:2026-12-29`
 - **Date:** 2026-12-29 | **Inspired by:** Ballblazers × Windjammers
